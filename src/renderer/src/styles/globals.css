@@ -169,6 +169,10 @@
     scrollbar-width: thin;
     scrollbar-color: color-mix(in oklab, var(--foreground) 18%, transparent) transparent;
   }
+  /* While category lines slide (F100), the page's top bar stays above them. */
+  header.sticky {
+    view-transition-name: page-header;
+  }
   /* Recharts focus rings around SVG shapes look like glitches. */
   .recharts-wrapper *:focus,
   .recharts-surface:focus {
