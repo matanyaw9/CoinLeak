@@ -21,6 +21,8 @@ export const ERROR_MESSAGES = {
   BACKUP_DAMAGED: "The backup file is damaged.",
   FILE_NOT_SAVED: "Could not save the file there. Try another folder.",
   FILE_NOT_READ: "Could not read that file.",
+  // spec 46 B: two profiles never share a name
+  PROFILE_NAME_TAKEN: "Another profile already has this name.",
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;

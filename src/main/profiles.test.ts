@@ -106,6 +106,15 @@ describe("profiles.json", () => {
     expect(code(() => setCurrentProfile(dir, "nobody"))).toBe("BAD_REQUEST");
   });
 
+  it("refuses a name another profile has, whatever the case or outer spaces", () => {
+    const dana = addProfile(dir, "Dana");
+    expect(code(() => addProfile(dir, " dana "))).toBe("PROFILE_NAME_TAKEN");
+    expect(code(() => renameProfile(dir, dana.id, "ME"))).toBe("PROFILE_NAME_TAKEN");
+    // A new case of its own name is fine.
+    renameProfile(dir, dana.id, "DANA");
+    expect(readProfiles(dir).profiles.map((p) => p.name)).toEqual(["Me", "DANA"]);
+  });
+
   it("a broken list is a coded error and is left as it is", () => {
     writeFileSync(join(dir, "profiles.json"), "{ not json");
     expect(code(() => readProfiles(dir))).toBe("DATABASE");

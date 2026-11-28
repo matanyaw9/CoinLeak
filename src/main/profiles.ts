@@ -56,7 +56,7 @@ export function databasePath(dataDir: string, profile: Profile): string {
 
 export function addProfile(dataDir: string, name: string): Profile {
   const list = readProfiles(dataDir);
-  const profile = newProfile(list, cleanName(name));
+  const profile = newProfile(list, freeName(list, name, null));
   writeProfiles(dataDir, { ...list, profiles: [...list.profiles, profile] });
   return profile;
 }
@@ -95,7 +95,7 @@ export function addDemoProfile(dataDir: string): Profile {
 export function renameProfile(dataDir: string, id: string, name: string): void {
   const list = readProfiles(dataDir);
   const profile = findProfile(list, id);
-  profile.name = cleanName(name);
+  profile.name = freeName(list, name, id);
   writeProfiles(dataDir, list);
 }
 
@@ -154,6 +154,14 @@ function cleanName(name: unknown): string {
   if (typeof name !== "string") throw new CodedError("BAD_REQUEST");
   const clean = name.trim();
   if (clean.length === 0 || clean.length > NAME_MAX) throw new CodedError("BAD_REQUEST");
+  return clean;
+}
+
+/** A clean name no other profile has (spec 46 B); case and outer spaces do not make it different. */
+function freeName(list: ProfileList, name: unknown, id: string | null): string {
+  const clean = cleanName(name);
+  const lower = clean.toLowerCase();
+  if (list.profiles.some((p) => p.id !== id && p.name.toLowerCase() === lower)) throw new CodedError("PROFILE_NAME_TAKEN");
   return clean;
 }
 

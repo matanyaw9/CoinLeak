@@ -80,7 +80,6 @@ export function ProfilesSection() {
           <ProfileRow
             key={profile.id}
             profile={profile}
-            profiles={list.profiles}
             isCurrent={profile.id === list.current}
             busy={busy}
             startRenaming={shot === "profiles-rename" && profile.id === list.current}
@@ -125,7 +124,6 @@ export function ProfilesSection() {
 
 function ProfileRow(props: {
   profile: Profile;
-  profiles: Profile[];
   isCurrent: boolean;
   busy: boolean;
   startRenaming: boolean;
@@ -143,7 +141,6 @@ function ProfileRow(props: {
         {renaming ? (
           <NameBox
             profile={profile}
-            profiles={props.profiles}
             onDone={(hadFocus) => {
               // From the keyboard, focus goes back to this line's Rename button.
               if (hadFocus) renameButton.current?.focus();
@@ -179,19 +176,12 @@ function ProfileRow(props: {
   );
 }
 
-/** Why a new name for profile `id` is refused, or null. Case and outer spaces do not make a name different. */
-export function nameProblem(name: string, profiles: Profile[], id: string): "empty" | "taken" | null {
-  const clean = name.trim().toLowerCase();
-  if (clean === "") return "empty";
-  return profiles.some((x) => x.id !== id && x.name.toLowerCase() === clean) ? "taken" : null;
-}
-
 /**
  * The name as a text box (F96). Enter saves, Esc cancels, leaving the box
- * saves. A refused name keeps the box open with the reason under it.
- * `onDone` hears whether the box still had focus.
+ * saves. A refused name (main refuses one another profile has) keeps the box
+ * open with the reason under it. `onDone` hears whether the box still had focus.
  */
-function NameBox(props: { profile: Profile; profiles: Profile[]; onDone: (hadFocus: boolean) => void }) {
+function NameBox(props: { profile: Profile; onDone: (hadFocus: boolean) => void }) {
   const { profile } = props;
   const client = useQueryClient();
   const [name, setName] = useState(profile.name);
@@ -216,8 +206,7 @@ function NameBox(props: { profile: Profile; profiles: Profile[]; onDone: (hadFoc
     if (saving.current || closed.current) return;
     const clean = name.trim();
     if (clean === profile.name) return close();
-    const refused = nameProblem(clean, props.profiles, profile.id);
-    if (refused) return setProblem(p.nameProblem[refused]);
+    if (clean === "") return setProblem(p.emptyName);
     saving.current = true;
     try {
       await call("profiles:rename", { id: profile.id, name: clean });
