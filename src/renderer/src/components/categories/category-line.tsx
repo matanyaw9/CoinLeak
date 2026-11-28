@@ -19,6 +19,7 @@ import { Money } from "@/components/common/money";
 import { Highlight } from "@/components/layout/find-box";
 import { hasText } from "@/components/layout/find-text";
 import { BudgetLine, InsideNote } from "@/components/budgets/budget-line";
+import { DropGap } from "./drop-gap";
 import { TreeGuides } from "./tree-guides";
 import type { KnownPlaces } from "./known-places";
 
@@ -45,6 +46,7 @@ export function CategoryLine({
   dragging,
   dropTarget,
   over,
+  landing,
   onEdit,
   onMove,
   onAdd,
@@ -64,6 +66,8 @@ export function CategoryLine({
   /** A category the dragged one may drop into. */
   dropTarget: boolean;
   over: boolean;
+  /** F100: the dragged category, while the gap under this line shows it landing. */
+  landing: Category | null;
   onEdit: () => void;
   onMove: () => void;
   /** spec 34: adds a category inside this one; left out at level 3. */
@@ -136,27 +140,34 @@ export function CategoryLine({
       onFocus={onFocus}
       onBlur={onBlur}
       onKeyDown={onKeyDown}
-      className={cn(
-        "group flex ps-2 transition-colors",
-        dragging && "opacity-40",
-        dropTarget && "bg-primary/[0.03]",
-        over && "bg-primary/[0.09] ring-2 ring-primary/50 ring-inset",
-      )}
     >
-      <TreeGuides depth={depth} />
-      <div className="min-w-0 flex-1">
-        {budget ? (
-          <BudgetLine line={budget.line} name={category.name} nameOf={budget.nameOf} actions={actions}>
-            {main}
-          </BudgetLine>
-        ) : (
-          <div className="flex items-center gap-2 py-3 pe-5">
-            {main}
-            {actions}
-          </div>
+      <div
+        // F100: the name the line slides under when it changes places (use-sliding.ts).
+        style={{ viewTransitionName: `category-${category.id}` }}
+        className={cn(
+          "group flex ps-2 transition-colors",
+          dragging && "opacity-40",
+          dropTarget && "bg-primary/[0.03]",
+          over && "bg-primary/[0.09] ring-2 ring-primary/50 ring-inset",
         )}
-        {places && <PlacesLine places={places} query={query} deep={deep} />}
+      >
+        <TreeGuides depth={depth} />
+        <div className="min-w-0 flex-1">
+          {budget ? (
+            <BudgetLine line={budget.line} name={category.name} nameOf={budget.nameOf} actions={actions}>
+              {main}
+            </BudgetLine>
+          ) : (
+            <div className="flex items-center gap-2 py-3 pe-5">
+              {main}
+              {actions}
+            </div>
+          )}
+          {places && <PlacesLine places={places} query={query} deep={deep} />}
+        </div>
       </div>
+      {/* Inside the line's drop area, so the pointer over the gap keeps the target. */}
+      {dropProps && <DropGap moved={landing} depth={depth + 1} />}
     </div>
   );
 }

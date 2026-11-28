@@ -30,6 +30,8 @@ import { CategoryEditor, type EditorRequest } from "@/components/categories/cate
 import { CategoryLine } from "@/components/categories/category-line";
 import { TotalCard } from "@/components/budgets/total-card";
 import { DeleteDialog } from "@/components/categories/delete-dialog";
+import { DropGap } from "@/components/categories/drop-gap";
+import { useSliding } from "@/components/categories/use-sliding";
 import { MoveDialog, useMoveCategory } from "@/components/categories/move-dialog";
 import { useKnownPlaces } from "@/components/categories/known-places";
 import { hitsElsewhere, searchCategories } from "@/components/categories/category-search";
@@ -40,6 +42,8 @@ type OpenRequest =
   | { name: "move"; category: Category }
   | { name: "delete"; category: Category };
 type Open = OpenRequest & { key: number };
+/** The drop target under a drag: a line, or (`box`) a group's box around its lines. */
+type Over = { id: number | "top"; box: boolean } | null;
 
 export function CategoriesPage() {
   const month = usePeriod().choice.month;
@@ -51,12 +55,14 @@ export function CategoriesPage() {
   // Budgets are standing monthly amounts; only what was spent follows the month.
   const plan = useBudgetPlan(month);
   const lines = useMemo(() => new Map(plan.data?.lines.map((l) => [l.categoryId, l])), [plan.data]);
-  const index = useMemo(() => indexCategories(categories.data), [categories.data]);
-  const all = useMemo(() => (categories.data ?? []).filter((c) => !c.archived), [categories.data]);
+  // F100: what is drawn. It lags `categories.data` only while lines are about to slide.
+  const drawn = useSliding(categories.data);
+  const index = useMemo(() => indexCategories(drawn), [drawn]);
+  const all = useMemo(() => (drawn ?? []).filter((c) => !c.archived), [drawn]);
   const [dialog, setDialog] = useState<Open | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dragging, setDragging] = useState<Category | null>(null);
-  const [over, setOver] = useState<number | "top" | null>(null);
+  const [over, setOver] = useState<Over>(null);
   const mover = useMoveCategory();
   const q = search.trim();
   const placeNames = (id: number) => places.data?.get(id)?.names;
@@ -95,18 +101,19 @@ export function CategoriesPage() {
     return target.id !== dragging.parentId && dropIds.has(target.id);
   };
   // A line inside a group's box takes the drop first; when it cannot, the box does.
-  const dropProps = (target: Category | "top") => {
-    const key = target === "top" ? "top" : target.id;
+  const dropProps = (target: Category | "top", box = false) => {
+    const id = target === "top" ? "top" : target.id;
+    const here = over?.id === id && over.box === box;
     return {
       onDragOver: (e: DragEvent) => {
         if (!canDrop(target)) return;
         e.preventDefault();
         e.stopPropagation();
         e.dataTransfer.dropEffect = "move";
-        if (over !== key) setOver(key);
+        if (!here) setOver({ id, box });
       },
       onDragLeave: (e: DragEvent) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null) && over === key) setOver(null);
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null) && here) setOver(null);
       },
       onDrop: (e: DragEvent) => {
         if (!canDrop(target)) return;
@@ -150,7 +157,8 @@ export function CategoriesPage() {
         query={q}
         dragging={dragging?.id === c.id}
         dropTarget={canDrop(c)}
-        over={over === c.id}
+        over={over?.id === c.id}
+        landing={over?.id === c.id && !over.box ? dragging : null}
         onEdit={() => edit(c)}
         onMove={() => show({ name: "move", category: c })}
         onAdd={holds ? () => add(c.id, false) : undefined}
@@ -225,14 +233,17 @@ export function CategoriesPage() {
               {trees.map(({ root, kids }) => (
                 <section
                   key={root.id}
-                  {...dropProps(root)}
+                  {...dropProps(root, true)}
                   className={cn(
                     "-m-2 rounded-[1.75rem] p-2 transition-colors",
                     canDrop(root) && "outline-2 outline-dashed outline-primary/30",
-                    over === root.id && "bg-primary/[0.07] outline-primary/60",
+                    over?.id === root.id && "bg-primary/[0.07] outline-primary/60",
                   )}
                 >
-                  <List>{[root, ...kids].map(line)}</List>
+                  {/* Over the box but no line that takes it: the gap opens at the end, so no line under the pointer moves. */}
+                  <List end={<DropGap moved={over?.id === root.id && over.box ? dragging : null} depth={2} />}>
+                    {[root, ...kids].map(line)}
+                  </List>
                 </section>
               ))}
               {loose.length > 0 && <List>{loose.map((g) => line(g.root))}</List>}
@@ -241,7 +252,7 @@ export function CategoriesPage() {
                   {...dropProps("top")}
                   className={cn(
                     "flex h-16 items-center justify-center rounded-3xl border-2 border-dashed border-primary/30 text-sm text-muted-foreground transition-colors",
-                    over === "top" && "border-primary/60 bg-primary/[0.07] text-primary",
+                    over?.id === "top" && "border-primary/60 bg-primary/[0.07] text-primary",
                   )}
                 >
                   {s.catEdit.dropTop}
@@ -278,14 +289,19 @@ function kindName(k: CategoryKind): string {
   return k === "expense" ? s.categories.spending : k === "income" ? s.categories.income : kindLabel(k);
 }
 
-function List({ children }: { children: ReactNode }) {
-  return <div className="divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card">{children}</div>;
+function List({ children, end }: { children: ReactNode; end?: ReactNode }) {
+  return (
+    <div className="overflow-hidden rounded-3xl border border-border bg-card">
+      <div className="divide-y divide-border">{children}</div>
+      {end}
+    </div>
+  );
 }
 
 /**
  * Screenshot aid: `?shot=edit-Groceries`, `?shot=move-Bars`, `?shot=delete-Bars`
- * or `?shot=new-group` opens that dialog; `?shot=drag-Bars-Lifestyle` shows
- * Bars being dragged over the Lifestyle group (categories found by name).
+ * or `?shot=new-group` opens that dialog; `?shot=drag-Bars-Restaurants` shows
+ * Bars being dragged over the Restaurants line (categories found by name).
  * Spec 21: `?shot=find-<text>` types a search.
  */
 function useDemoShot(
@@ -294,7 +310,7 @@ function useDemoShot(
   setKind: (k: CategoryKind) => void,
   show: (o: OpenRequest) => void,
   setDragging: (c: Category | null) => void,
-  setOver: (id: number | null) => void,
+  setOver: (over: Over) => void,
   setSearch: (text: string) => void,
 ) {
   const ready = all.length > 0;
@@ -315,7 +331,14 @@ function useDemoShot(
       if (what === "delete") show({ name: "delete", category: c });
       if (what === "drag") {
         setDragging(c);
-        setOver(all.find((x) => x.name === b)?.id ?? null);
+        const target = all.find((x) => x.name === b);
+        setOver(target ? { id: target.id, box: false } : null);
+        // Once drawn: finish the gap's opening (the hidden screenshot window runs no
+        // animations) and bring its line to the middle.
+        setTimeout(() => {
+          for (const a of document.getAnimations()) if (a instanceof CSSTransition) a.finish();
+          document.querySelector(`[style*="category-${target?.id};"]`)?.scrollIntoView({ block: "center" });
+        }, 100);
       }
     }, 400);
     return () => clearTimeout(id);
