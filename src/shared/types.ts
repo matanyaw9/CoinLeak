@@ -997,23 +997,25 @@ export interface FileSaved {
   transactions: number;
 }
 
-// ---- spec 41 B: restore, choose what to keep (F93) ----
+// ---- spec 41 B, 46 A: restore, choose what to keep (F93, F99) ----
 
-/** The parts of a backup the user brings over. Categories always come. */
+/** The parts of a backup the user brings over. Rules need categories. */
 export interface RestoreKeep {
   /** With their accounts, notes and balances. */
   transactions: boolean;
+  /** With the budgets. Left out, the new profile gets the default categories. */
+  categories: boolean;
   /** With their exceptions. */
   rules: boolean;
-  /** Each category's and the monthly total. */
-  budgets: boolean;
 }
 
 /** What came over: counts after trimming (Trash not counted), null for a part left out. */
 export interface RestoreCounts {
   transactions: number | null;
   rules: number | null;
-  budgets: boolean;
+  categories: boolean;
+  /** Rows that lost their category; null when categories came over or transactions did not. */
+  uncategorized: number | null;
 }
 
 /** The new profile a restore made, and what it brought over. */
