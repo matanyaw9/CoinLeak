@@ -1245,7 +1245,7 @@ export const s = {
     nothing: (shows: string) => `Nothing ticked, so the chart shows: ${shows}`,
   },
 
-  // spec 39
+  // spec 39, spec 46 A
   backup: {
     title: "Backup and export",
     hint: "Move your data to another computer, or open your transactions in Excel.",
@@ -1278,25 +1278,28 @@ export const s = {
     totalOver: (amount: string) => `Your category budgets are now ${amount} over the total`,
   },
 
-  // spec 41 B
+  // spec 41 B, spec 46 A
   restoreChoice: {
     title: "What to bring over",
     parts: {
       transactions: { label: "Transactions", hint: "With their accounts, notes and balances" },
+      categories: { label: "Categories", hint: "Budgets included" },
       rules: { label: "Rules", hint: "With their exceptions" },
-      budgets: { label: "Budgets", hint: "Each category's and the monthly total" },
     },
-    categories: "Categories always come: your rows and rules use them.",
+    locked: "Stays ticked with Rules: rules sort into your categories",
+    without:
+      "Without Categories you get the default ones. A transaction keeps its category if a default has the same name.",
     cancel: "Cancel",
     next: "Continue",
-    done: (brought: { transactions: number | null; rules: number | null; budgets: boolean }) => {
+    done: (brought: { transactions: number | null; rules: number | null; categories: boolean }) => {
       const parts = [
         brought.transactions === null ? null : plural(brought.transactions, "transaction", "transactions"),
+        brought.categories ? "categories and budgets" : null,
         brought.rules === null ? null : plural(brought.rules, "rule", "rules"),
-        brought.budgets ? "budgets" : null,
       ];
       return `Restored: ${parts.filter((p) => p !== null).join(", ")}`;
     },
+    uncategorized: (n: number) => `${plural(n, "transaction arrives", "transactions arrive")} uncategorized.`,
   },
 
   // spec 41 A
