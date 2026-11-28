@@ -4,6 +4,7 @@ dist/
 release/
 *.log
 .DS_Store
+__pycache__/
 # Real personal data never enters the repo.
 data/
 *.db
@@ -16,6 +17,10 @@ fixtures/raw/
 *.xlsx
 *.xls
 .env*
+# One exception: the vetted UI/UX Pro Max skill ships public design tables
+# (colors, fonts, UX rules). No personal data lives in this folder.
+!/.claude/skills/ui-ux-pro-max/data/
+!/.claude/skills/ui-ux-pro-max/data/**/*.csv
 
 # Agent worktrees and local Claude Code state
 .claude/worktrees/
