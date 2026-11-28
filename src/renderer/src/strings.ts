@@ -793,7 +793,7 @@ export const s = {
     rename: "Rename",
     // spec 46 B: the name is a box in place
     renameHint: "Double-click to rename",
-    nameProblem: { empty: "Type a name.", taken: "Another profile already has this name." },
+    emptyName: "Type a name.",
     cancel: "Cancel",
     delete: "Delete",
     deleteTitle: (name: string) => `Delete ${name}?`,
