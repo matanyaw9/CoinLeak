@@ -110,7 +110,7 @@ in the existing stylesheet if needed.
    a `view-transition-name` per line is the simple way. No new
    dependency. With "reduce motion" there is no animation.
 3. `npm run check` green. Screenshot, light: mid-drag with the gap
-   (`?shot=drag-Bars-Lifestyle`).
+   (`?shot=drag-Bars-Restaurants`).
 
 ## All parts
 

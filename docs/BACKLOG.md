@@ -16,6 +16,11 @@ Nothing open.
   `lib/roving.ts` since the wave 14 review fixes): Enter or Space probably
   moves the focus without setting the choice, or the choice is reset
   before Save. Add a test that picks the parent by keyboard and saves.
+  **Spec 46 C: not reproduced.** Real key events in the built app ("New
+  category" then arrows, Enter or Space; the "+" on Restaurants; Edit;
+  Move) all saved inside Restaurants. One keyboard route gives a top level
+  "Hi": type the name and press Enter before picking a parent (Enter
+  creates at once). Asked the owner which way they went in.
 
 ## From wave 14 (specs 34 and 36) and its merge
 
