@@ -1,7 +1,7 @@
-// Settings > Backup and export (spec 39): back up the open profile, restore
-// a backup as a new profile (spec 41 B: after choosing what to bring over),
-// export transactions as CSV. Main opens the
-// dialogs and keeps every path; the window only shows what happened.
+// Settings > Backup and export (spec 39): export the open profile as a backup
+// file, export transactions as CSV. Also the restore flow the Welcome screen
+// and Add profile use (spec 46 A): choose what to bring over, then main opens
+// the dialog and keeps every path; the window only shows what happened.
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -18,10 +18,11 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/misc";
 import { useCurrentProfile } from "@/components/layout/use-profiles";
+import { cn } from "@/lib/utils";
 
 const b = s.backup;
 const c = s.restoreChoice;
-const PARTS = ["transactions", "rules", "budgets"] as const;
+const PARTS = ["transactions", "categories", "rules"] as const;
 /** What came over, set before the window reloads after a restore; Settings says it once on the new page. */
 const RESTORED_KEY = "coinleak.restored";
 /** True while that reload is on its way, so this page does not use up the message. */
@@ -29,7 +30,7 @@ let reloading = false;
 const TOAST_WAIT = 400;
 
 /**
- * Asks main to restore a backup (Settings and the Welcome screen). Main
+ * Asks main to restore a backup (Welcome screen and Add profile). Main
  * switches to the new profile; the window then reloads on Settings, where
  * the message waits. A refusal is said at once; Cancel says nothing.
  */
@@ -46,7 +47,7 @@ export async function restoreBackup(keep: RestoreKeep): Promise<void> {
   }
 }
 
-type Action = "backup" | "restore" | "csv";
+type Action = "backup" | "csv";
 
 export function BackupSection() {
   const profile = useCurrentProfile();
@@ -68,7 +69,7 @@ export function BackupSection() {
     return () => clearTimeout(id);
   }, [profileName]);
 
-  // Demo screenshot aids: `?shot=backup` scrolls here, `backup-choose` opens the restore choices; the others
+  // Demo screenshot aids: `?shot=backup` scrolls here, `backup-choose` shows the restore choices; the others
   // fake a result, never opening a file dialog.
   useEffect(() => {
     if (profileName === undefined || !shot?.startsWith("backup")) return;
@@ -77,7 +78,7 @@ export function BackupSection() {
       const fileName = `CoinLeak backup ${profileName} ${toIsoDate(new Date())}.coinleak`;
       if (shot === "backup-done") savedToast(b.saved, { fileName, transactions: 4213 }, Infinity);
       if (shot === "backup-refused") toast.error(ERROR_MESSAGES.BACKUP_TOO_NEW, { duration: Infinity });
-      if (shot === "backup-restored") showRestored({ transactions: 1234, rules: 12, budgets: true }, Infinity);
+      if (shot === "backup-restored") showRestored({ transactions: 1234, rules: null, categories: false, uncategorized: 87 }, Infinity);
       if (shot === "backup-choose") setChoosing(true);
     }, TOAST_WAIT);
     return () => clearTimeout(id);
@@ -126,27 +127,27 @@ export function BackupSection() {
           </div>
         </div>
       </Card>
-      {choosing && (
-        <RestoreDialog
-          onClose={() => setChoosing(false)}
-          onContinue={(keep) => {
-            setChoosing(false);
-            run("restore", () => restoreBackup(keep));
-          }}
-        />
-      )}
+      {/* Only the screenshot aid opens it here: restoring starts from Add profile (spec 46 A). */}
+      {choosing && <RestoreDialog onClose={() => setChoosing(false)} onContinue={() => setChoosing(false)} />}
     </div>
   );
 }
 
 /**
- * "What to bring over" (spec 41 B), before the file picker; Settings and the
- * Welcome screen. Shown only while open, so everything starts ticked. Space
- * or Enter on a tick box ticks it (the dialog rule), Enter on Continue continues,
- * Esc cancels.
+ * "What to bring over" (spec 41 B, 46 A), before the file picker. Shown only
+ * while open, so everything starts ticked. Rules need categories, so while
+ * Rules is ticked, Categories stays ticked. Space or Enter on a tick box ticks
+ * it (the dialog rule), Enter on Continue continues, Esc cancels.
  */
 export function RestoreDialog(props: { onClose: () => void; onContinue: (keep: RestoreKeep) => void }) {
-  const [keep, setKeep] = useState<RestoreKeep>({ transactions: true, rules: true, budgets: true });
+  const [keep, setKeep] = useState<RestoreKeep>({ transactions: true, categories: true, rules: true });
+  const isLocked = (part: keyof RestoreKeep) => part === "categories" && keep.rules;
+  const tick = (part: keyof RestoreKeep) => {
+    if (isLocked(part)) return;
+    const next = { ...keep, [part]: !keep[part] };
+    if (next.rules) next.categories = true;
+    setKeep(next);
+  };
   return (
     <Dialog open onOpenChange={(open) => !open && props.onClose()}>
       <DialogContent className="max-w-md p-7">
@@ -155,19 +156,26 @@ export function RestoreDialog(props: { onClose: () => void; onContinue: (keep: R
           {PARTS.map((part) => (
             <label key={part} className="flex items-start gap-3 py-1.5 text-sm">
               <Checkbox
-                className="mt-0.5"
+                className={cn("mt-0.5", isLocked(part) && "cursor-default opacity-50")}
                 checked={keep[part]}
-                onClick={() => setKeep({ ...keep, [part]: !keep[part] })}
-                aria-label={c.parts[part].label}
+                onClick={() => tick(part)}
+                // A locked box stays on the Tab path, and its name says why it does not untick.
+                aria-label={isLocked(part) ? `${c.parts[part].label}. ${c.locked}` : c.parts[part].label}
               />
               <span className="flex flex-col">
                 <span>{c.parts[part].label}</span>
                 <span className="text-xs text-muted-foreground">{c.parts[part].hint}</span>
+                {isLocked(part) && (
+                  <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                    <LockKeyhole className="size-3 shrink-0" strokeWidth={1.75} />
+                    {c.locked}
+                  </span>
+                )}
               </span>
             </label>
           ))}
         </div>
-        <DialogDescription className="mt-3 leading-relaxed">{c.categories}</DialogDescription>
+        <DialogDescription className="mt-3 leading-relaxed">{c.without}</DialogDescription>
         <div className="mt-6 flex justify-end gap-2">
           <Button variant="ghost" onClick={props.onClose}>
             {c.cancel}
@@ -181,13 +189,14 @@ export function RestoreDialog(props: { onClose: () => void; onContinue: (keep: R
   );
 }
 
-/** "Backed up 4,213 transactions" with the file's name, never its folder. */
+/** "Exported 4,213 transactions" with the file's name, never its folder. */
 function savedToast(title: (n: number) => string, saved: FileSaved, duration?: number): void {
   toast.success(title(saved.transactions), { description: saved.fileName, duration });
 }
 
 function showRestored(brought: RestoreCounts, duration = 12_000): void {
-  toast.success(c.done(brought), { description: b.restoredBody, duration });
+  const description = brought.uncategorized ? `${c.uncategorized(brought.uncategorized)} ${b.restoredBody}` : b.restoredBody;
+  toast.success(c.done(brought), { description, duration });
 }
 
 function Row(props: { icon: LucideIcon; title: string; body: string; children: React.ReactNode }) {
@@ -206,7 +215,7 @@ function Row(props: { icon: LucideIcon; title: string; body: string; children: R
   );
 }
 
-/** While one action waits on its dialog, all three wait; the running one spins. */
+/** While one action waits on its dialog, both wait; the running one spins. */
 function ActionButton(props: {
   busy: Action | null;
   action: Action;

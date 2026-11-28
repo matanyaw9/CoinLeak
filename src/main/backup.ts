@@ -150,14 +150,16 @@ async function restore(deps: BackupDeps, args: unknown): Promise<RestoredProfile
   return { ...profile, brought };
 }
 
-/** Three yes or no answers, at least one yes. */
+/** Three yes or no answers, at least one yes, and never rules without their categories. */
 function checkKeep(args: unknown): RestoreKeep {
-  const { transactions, rules, budgets } = (args ?? {}) as Partial<Record<keyof RestoreKeep, unknown>>;
-  if (typeof transactions !== "boolean" || typeof rules !== "boolean" || typeof budgets !== "boolean") {
+  const { transactions, categories, rules } = (args ?? {}) as Partial<Record<keyof RestoreKeep, unknown>>;
+  if (typeof transactions !== "boolean" || typeof categories !== "boolean" || typeof rules !== "boolean") {
     throw new CodedError("BAD_REQUEST");
   }
-  if (!transactions && !rules && !budgets) throw new CodedError("BAD_REQUEST");
-  return { transactions, rules, budgets };
+  if (!transactions && !categories && !rules) throw new CodedError("BAD_REQUEST");
+  // Rules point at categories.
+  if (rules && !categories) throw new CodedError("BAD_REQUEST");
+  return { transactions, categories, rules };
 }
 
 /** A private copy of the chosen file in the data folder. The user's own file is only read. */
