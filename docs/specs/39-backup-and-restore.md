@@ -71,6 +71,9 @@ Read first: `AGENTS.md` (non-negotiables), `REQUIREMENTS.md` sections 3,
 
 ### Restore
 
+> Changed by spec 46: "Back up now" is "Export profile", and restoring
+> starts from Add profile (Settings has no restore row).
+
 4. **"Restore from backup"** (Settings, and a small link on the first-run
    Welcome screen: "Moving from another computer? Restore a backup").
    Main opens the native open dialog (`.coinleak` files). The backup is

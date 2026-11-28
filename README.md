@@ -33,8 +33,9 @@ test pages but nobody has confirmed them with a real account yet. If one
 works (or not) for you, "Report a bug or an idea" in Settings opens a
 GitHub issue.
 
-**Back up:** Settings, Backup and export, "Back up now" saves one file you
-can restore on another computer.
+**Move to another computer:** Settings, Backup and export, "Export profile"
+saves one file. On the other computer, Settings, Profiles, "Add a profile",
+"Restore from a .coinleak file" (or "Restore a backup" on the first screen).
 
 ## Privacy
 

@@ -65,6 +65,10 @@ the files under your part's Owns and what they import.
 
 ## Part B: restore, choose what to keep (agent `round3-restore`)
 
+> Changed by spec 46 A (F99): the parts are Transactions, Categories
+> (budgets included) and Rules; categories no longer always come, and
+> restoring starts from Add profile.
+
 ### Owns
 
 - `src/core/db/backup.ts` and its test, or a new `src/core/db/restore.ts`
