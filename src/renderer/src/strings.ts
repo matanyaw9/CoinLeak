@@ -791,8 +791,9 @@ export const s = {
     namePlaceholder: "For example: Dana, or Business",
     create: "Add",
     rename: "Rename",
-    renameTitle: "Rename profile",
-    save: "Save",
+    // spec 46 B: the name is a box in place
+    renameHint: "Double-click to rename",
+    nameProblem: { empty: "Type a name.", taken: "Another profile already has this name." },
     cancel: "Cancel",
     delete: "Delete",
     deleteTitle: (name: string) => `Delete ${name}?`,
@@ -803,8 +804,16 @@ export const s = {
     deleteFresh: "It is your last profile, so CoinLeak starts a new, empty profile called Me.",
     demoName: "Demo: made-up numbers",
     demoHint: "Sync is off in this profile.",
-    addDemo: "Add the Demo profile",
-    addDemoHint: "A profile full of made-up money, to try things without touching yours.",
+    // spec 46 B: the three ways in the Add dialog
+    ways: {
+      empty: { label: "Start empty", hint: "A new profile with nothing in it. You give it a name." },
+      restore: {
+        label: "Restore from a .coinleak file",
+        hint: "Opens a backup as a new profile, so nothing you have now changes. This is how you move to a new computer.",
+      },
+      demo: { label: "Try the Demo", hint: "A profile full of made-up money, to try things without touching yours." },
+    },
+    demoTaken: "You already have the Demo profile.",
     resetDemo: "Reset demo data",
     resetDone: "The demo data is fresh again.",
     syncOff: "Demo: made-up numbers. Sync is off in this profile.",
