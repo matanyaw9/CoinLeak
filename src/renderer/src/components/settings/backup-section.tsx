@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArchiveRestore, DatabaseBackup, FileSpreadsheet, LoaderCircle, LockKeyhole, type LucideIcon } from "lucide-react";
+import { DatabaseBackup, FileSpreadsheet, LoaderCircle, LockKeyhole, type LucideIcon } from "lucide-react";
 import { ERROR_MESSAGES } from "@shared/errors";
 import type { FileSaved, RestoreCounts, RestoreKeep } from "@shared/types";
 import { s } from "@/strings";
@@ -110,11 +110,6 @@ export function BackupSection() {
           <Row icon={DatabaseBackup} title={b.backupTitle} body={b.backupBody(profile.name)}>
             <ActionButton busy={busy} action="backup" variant="default" onClick={() => save("backup")}>
               {b.backupButton}
-            </ActionButton>
-          </Row>
-          <Row icon={ArchiveRestore} title={b.restoreTitle} body={b.restoreBody}>
-            <ActionButton busy={busy} action="restore" onClick={() => setChoosing(true)}>
-              {b.restoreButton}
             </ActionButton>
           </Row>
           <Row icon={FileSpreadsheet} title={b.csvTitle} body={b.csvBody}>
