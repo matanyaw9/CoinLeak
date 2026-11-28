@@ -189,7 +189,7 @@ overwritten by a sync.
 - **Finance accounts and sync** (was "Money accounts", F77) (named so to tell them apart from the
   computer login): providers, accounts and card mode, last sync,
   Sync buttons with progress.
-- **Settings**: theme (system, light, dark), data folder location, backup and restore (a new profile), CSV export (spec 39).
+- **Settings**: theme (system, light, dark), data folder location, export a profile and restore one as a new profile (spec 39; from Add profile, spec 46), CSV export (spec 39).
 
 ## 7. Architecture
 
@@ -230,6 +230,7 @@ migrations are never edited.
 | 17 | `43-show-all-rule-undo-cleanup` | Merged 2026-11-27. Show all on every chart (F61), exact rule Undo, screenshot hooks. Owner tests section 15 |
 | 18 | `44-whole-review-fixes` | Merged 2026-11-27. Whole-code review fixes: exact card-bill Undo, refunds as money back, quit during sync, shared limits, pattern guard. Owner tests section 16 |
 | 19 | `45-flow-keys-and-queries-split` | Merged 2026-11-27. Money flow from the keyboard; ledger queries split (pure move). Owner tests section 17 |
+| 20 | `46-owner-test-fixes` | Started 2026-11-28. Owner test fixes: restore parts Transactions, Categories, Rules (F99); Export profile (F97); Add profile asks how (F98); rename in place (F96); category parent by keyboard; drag animation (F100) |
 | later | | Net worth, investments and loans (F67, absorbs F58; a design note first), Splitwise shared bills (F95, plan in `docs/research/splitwise.md`, owner decisions first), Hebrew UI, pockets, AI helper (opt-in) |
 
 ## 9. Open questions
