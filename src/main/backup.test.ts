@@ -29,7 +29,7 @@ vi.mock("@core/db", async (importOriginal) => {
 });
 
 /** Everything ticked, as the dialog opens. */
-const ALL = { transactions: true, rules: true, budgets: true };
+const ALL = { transactions: true, categories: true, rules: true };
 
 let root: string;
 let dataDir: string;
@@ -121,7 +121,7 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe("Back up now", () => {
+describe("Export profile", () => {
   it("writes the open profile to the chosen file and answers with its name only", async () => {
     const ask = setup();
     chosen = join(outside, "b.coinleak");
@@ -224,16 +224,21 @@ describe("Restore from backup", () => {
   it("brings over only what was chosen, and says how much", async () => {
     const ask = setup();
     chosen = otherComputerBackup();
-    expect((await ask["backup:restore"](ALL))?.brought).toEqual({ transactions: 1, rules: 0, budgets: true });
+    expect((await ask["backup:restore"](ALL))?.brought).toEqual({
+      transactions: 1,
+      rules: 0,
+      categories: true,
+      uncategorized: null,
+    });
     expect(descriptions(getDb())).toEqual(["Laptop row"]);
 
-    const rulesOnly = await ask["backup:restore"]({ transactions: false, rules: true, budgets: false });
-    expect(rulesOnly?.brought).toEqual({ transactions: null, rules: 0, budgets: false });
+    const rulesOnly = await ask["backup:restore"]({ transactions: false, categories: true, rules: true });
+    expect(rulesOnly?.brought).toEqual({ transactions: null, rules: 0, categories: true, uncategorized: null });
     expect(readProfiles(dataDir).current).toBe(rulesOnly?.id);
     expect(descriptions(getDb())).toEqual([]);
   });
 
-  it("refuses a choice that is not three yes or no answers with one yes, before any dialog", async () => {
+  it("refuses a choice that is not three yes or no answers, before any dialog", async () => {
     const ask = setup();
     chosen = otherComputerBackup();
     const bad = [
@@ -242,10 +247,20 @@ describe("Restore from backup", () => {
       "all",
       {},
       { transactions: true, rules: true },
-      { transactions: 1, rules: true, budgets: true },
-      { transactions: false, rules: false, budgets: false },
+      { transactions: 1, categories: true, rules: true },
     ];
     for (const args of bad) expect(await code(ask["backup:restore"](args as never))).toBe("BAD_REQUEST");
+    expect(dialogs.openBackup).not.toHaveBeenCalled();
+    expect(readProfiles(dataDir).profiles).toHaveLength(1);
+  });
+
+  it.each([
+    ["nothing kept", { transactions: false, categories: false, rules: false }],
+    ["rules without categories", { transactions: true, categories: false, rules: true }],
+  ])("refuses %s, before any dialog", async (_what, keep) => {
+    const ask = setup();
+    chosen = otherComputerBackup();
+    expect(await code(ask["backup:restore"](keep))).toBe("BAD_REQUEST");
     expect(dialogs.openBackup).not.toHaveBeenCalled();
     expect(readProfiles(dataDir).profiles).toHaveLength(1);
   });

@@ -1254,30 +1254,27 @@ export const s = {
     nothing: (shows: string) => `Nothing ticked, so the chart shows: ${shows}`,
   },
 
-  // spec 39
+  // spec 39, spec 46 A
   backup: {
     title: "Backup and export",
     hint: "Move your data to another computer, or open your transactions in Excel.",
-    backupTitle: "Back up this profile",
+    backupTitle: "Export this profile",
     backupBody: (name: string) =>
-      `One file with everything in ${name}: transactions, categories, rules, notes, budgets, accounts and settings.`,
-    backupButton: "Back up now",
-    restoreTitle: "Restore from backup",
-    restoreBody: "Opens a backup as a new profile, so nothing you have now changes. This is how you move to a new computer.",
-    restoreButton: "Restore from backup",
+      `One file with everything in ${name}: transactions, categories, rules, notes, budgets, accounts and settings. To bring it back, use Add profile.`,
+    backupButton: "Export profile",
     csvTitle: "Export transactions (CSV)",
     csvBody: "For Excel or another spreadsheet. A CSV is not a backup: it cannot bring rules, notes or budgets back.",
     csvButton: "Export CSV",
     plainTitle: "The backup file is not encrypted",
     plainBody:
       "Anyone who opens it can read your transactions. Keep it on your own drive or a USB stick. Do not email it or put it in a shared folder.",
-    saved: (n: number) => `Backed up ${plural(n, "transaction", "transactions")}`,
+    saved: (n: number) => `Exported the profile with ${plural(n, "transaction", "transactions")}`,
     exported: (n: number) => `Exported ${plural(n, "transaction", "transactions")}`,
     restoredBody: "Sync once to log in to your banks on this computer.",
     welcomeAsk: "Moving from another computer?",
     welcomeLink: "Restore a backup",
     failed: {
-      backup: "Failed to back up.",
+      backup: "Failed to export the profile.",
       restore: "Failed to restore the backup.",
       csv: "Failed to export the transactions.",
     },
@@ -1290,25 +1287,28 @@ export const s = {
     totalOver: (amount: string) => `Your category budgets are now ${amount} over the total`,
   },
 
-  // spec 41 B
+  // spec 41 B, spec 46 A
   restoreChoice: {
     title: "What to bring over",
     parts: {
       transactions: { label: "Transactions", hint: "With their accounts, notes and balances" },
+      categories: { label: "Categories", hint: "Budgets included" },
       rules: { label: "Rules", hint: "With their exceptions" },
-      budgets: { label: "Budgets", hint: "Each category's and the monthly total" },
     },
-    categories: "Categories always come: your rows and rules use them.",
+    locked: "Stays ticked with Rules: rules sort into your categories",
+    without:
+      "Without Categories you get the default ones. A transaction keeps its category if a default has the same name.",
     cancel: "Cancel",
     next: "Continue",
-    done: (brought: { transactions: number | null; rules: number | null; budgets: boolean }) => {
+    done: (brought: { transactions: number | null; rules: number | null; categories: boolean }) => {
       const parts = [
         brought.transactions === null ? null : plural(brought.transactions, "transaction", "transactions"),
+        brought.categories ? "categories and budgets" : null,
         brought.rules === null ? null : plural(brought.rules, "rule", "rules"),
-        brought.budgets ? "budgets" : null,
       ];
       return `Restored: ${parts.filter((p) => p !== null).join(", ")}`;
     },
+    uncategorized: (n: number) => `${plural(n, "transaction arrives", "transactions arrive")} uncategorized.`,
   },
 
   // spec 41 A
