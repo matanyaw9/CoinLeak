@@ -530,3 +530,19 @@ the app grid. Use the Demo profile or a spare one for 1 to 3.
    Tab to the parent list, pick Restaurants with the arrow keys, then
    Save. It should land under Restaurants. If it does not, tell me the
    exact keys you pressed, in order.
+
+## 19. Wave 21: troubleshooting report (spec 47)
+
+1. **The report.** Settings, About, "Troubleshooting report". It shows
+   the whole report in a box: versions, your system, counts, banks by
+   name with days since their last good sync, then the log. Read it: no
+   transaction, amount, account number, category, rule or profile name,
+   and no folder path. Copy, then paste it somewhere: same text. Save as
+   file: the toast names the file.
+2. **Keyboard.** Tab reaches the box (arrow keys scroll it), then Close,
+   Save as file, Copy. Esc closes. `?` lists it under Settings.
+3. **A failure shows up.** Start a sync and close the bank window before
+   logging in. Open the report again: a `sync failed` line names the bank,
+   the stage and a code.
+4. **Delete everything** (only on a spare data folder, or skip): the log
+   files go too.
