@@ -377,7 +377,7 @@ describe("removeLeftoverProfiles (app start)", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       expect(() => removeLeftoverProfiles(join(root, "missing"))).not.toThrow();
-      expect(warn).toHaveBeenCalledWith("[sync] could not look for old sync browser profiles");
+      expect(String(warn.mock.calls[0]?.[0])).toMatch(/ sync scan_failed$/);
     } finally {
       warn.mockRestore();
     }

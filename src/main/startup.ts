@@ -2,13 +2,17 @@
 // will not open still lets the window open: every screen then shows the fixed
 // DATABASE message, and Settings can still delete everything.
 
-import { toAppError } from "@shared/errors";
+import { toAppError, type ErrorCode } from "@shared/errors";
+import { logEvent } from "./log";
 
 /** Opens the database, or logs only the error code and carries on without one. */
-export function openAtStartup(open: () => void, log: (line: string) => void = console.error): void {
+export function openAtStartup(
+  open: () => void,
+  log: (code: ErrorCode) => void = (code) => logEvent("db", "open_failed", { code }),
+): void {
   try {
     open();
   } catch (e) {
-    log(`[db] could not open the data file: ${toAppError(e).code}`);
+    log(toAppError(e).code);
   }
 }

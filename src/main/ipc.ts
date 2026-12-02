@@ -4,6 +4,7 @@
 import { ipcMain, type WebContents } from "electron";
 import { CodedError, toAppError, type Result } from "@shared/errors";
 import { CHANNELS, type Args, type Channel, type EventName, type IpcEvents, type Res } from "@shared/ipc";
+import { logEvent } from "./log";
 
 export type Handlers = { [C in Channel]: (args: Args<C>) => Res<C> | Promise<Res<C>> };
 
@@ -18,7 +19,7 @@ export function registerIpc(handlers: Handlers, isTrustedUrl: (url: string) => b
         return { ok: true, value: await handler(args) };
       } catch (e) {
         // Log the code only: library errors can carry bank text or secrets.
-        console.error(`[ipc] ${channel} failed: ${e instanceof CodedError ? e.code : "UNKNOWN"}`);
+        logEvent("ipc", "failed", { channel, code: e instanceof CodedError ? e.code : "UNKNOWN" });
         return { ok: false, error: toAppError(e) };
       }
     });

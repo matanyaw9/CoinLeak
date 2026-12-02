@@ -11,6 +11,7 @@ import { CodedError, type ErrorCode } from "@shared/errors";
 import type { EnabledProviderId } from "@shared/providers";
 import { BlockedCounter, hostResolverRules, isAllowedUrl } from "./allowlist";
 import { findBrowser } from "./find-browser";
+import { logEvent } from "../log";
 
 export const PROFILE_PREFIX = "coinleak-sync-";
 const STALE_PROFILE_MS = 60 * 60 * 1000;
@@ -141,7 +142,7 @@ export function removeLeftoverProfiles(root: string = tmpdir()): void {
       .filter((e) => e.isDirectory() && e.name.startsWith(PROFILE_PREFIX))
       .map((e) => join(root, e.name));
   } catch {
-    console.warn("[sync] could not look for old sync browser profiles");
+    logEvent("sync", "scan_failed");
     return;
   }
   for (const path of leftovers) {
@@ -149,7 +150,7 @@ export function removeLeftoverProfiles(root: string = tmpdir()): void {
       rmSync(path, { recursive: true, force: true });
     } catch {
       // The others still go; the next start or sync tries this one again.
-      console.warn("[sync] could not delete an old sync browser profile");
+      logEvent("sync", "old_profile_not_deleted");
     }
   }
 }
@@ -201,7 +202,7 @@ async function deleteProfile(dir: string, forgetExitHook: () => void): Promise<v
     forgetExitHook();
   } catch {
     // Keep the exit hook so it is retried when the app exits.
-    console.warn("[sync] could not delete the sync browser profile yet");
+    logEvent("sync", "profile_not_deleted");
   }
 }
 

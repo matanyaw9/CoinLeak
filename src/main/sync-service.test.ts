@@ -214,7 +214,7 @@ describe("sync service", () => {
       expect(log).toHaveBeenCalledTimes(1);
       const line = String(log.mock.calls[0]?.[0]);
       expect(line).toMatch(
-        /^\[sync\] visaCal mode=full loginMs=4200 downloadMs=31000 saveMs=\d+ accounts=1 rows=1$/,
+        / sync timing provider=visaCal mode=full loginMs=4200 downloadMs=31000 saveMs=\d+ accounts=1 rows=1$/,
       );
       expect(line).not.toContain("קפה");
       expect(line).not.toContain("4320");
