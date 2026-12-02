@@ -1,0 +1,151 @@
+// The one place main writes a log line (spec 47, F101). Only fixed words and
+// numbers get through: every field has a checker, and a value that fails it
+// is written as "?". Never text from a user, a bank, a library or the OS.
+
+import { appendFileSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { ERROR_MESSAGES } from "@shared/errors";
+import { CHANNELS } from "@shared/ipc";
+import { isProviderId } from "@shared/providers";
+import { ROUTE_NAMES, WINDOW_FAILURES, type SyncStage } from "@shared/types";
+
+export const LOG_FILE = "coinleak.log";
+export const OLD_LOG_FILE = "coinleak.1.log";
+const MAX_LOG_BYTES = 1024 * 1024;
+
+type Level = "log" | "warn" | "error";
+
+/** Every area and event there is, with how loudly it goes to the console. */
+const EVENTS = {
+  app: { start_failed: "error", uncaught: "error" },
+  ipc: { failed: "error" },
+  sync: {
+    stage: "log",
+    timing: "log",
+    failed: "error",
+    scan_failed: "warn",
+    old_profile_not_deleted: "warn",
+    profile_not_deleted: "warn",
+  },
+  backup: { saved: "log", exported: "log", restored: "log", restore_failed: "error" },
+  security: { blocked: "warn" },
+  window: { failed: "error", dropped: "warn" },
+  db: { open_failed: "error" },
+} as const satisfies Record<string, Record<string, Level>>;
+
+export type LogArea = keyof typeof EVENTS;
+type EventOf<A extends LogArea> = keyof (typeof EVENTS)[A] & string;
+
+const STAGES: Record<SyncStage, true> = {
+  opening_browser: true,
+  waiting_for_login: true,
+  downloading: true,
+  saving: true,
+  done: true,
+  failed: true,
+};
+
+const isOneOf = (list: readonly string[]) => (v: unknown) => typeof v === "string" && list.includes(v);
+const isCount = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0;
+// "index.js:123:45", five at most, comma between; none is fine.
+const FRAME = "[A-Za-z0-9_.-]+\\.js:\\d+:\\d+";
+const FRAMES = new RegExp(`^(${FRAME}(,${FRAME}){0,4})?$`);
+
+/** Each field key and what it may hold. A key not listed here is written as `key=?`. */
+const CHECKS: Record<string, (v: unknown) => boolean> = {
+  code: (v) => typeof v === "string" && Object.hasOwn(ERROR_MESSAGES, v),
+  provider: (v) => isProviderId(v),
+  stage: (v) => typeof v === "string" && Object.hasOwn(STAGES, v),
+  mode: isOneOf(["quick", "full"]),
+  channel: isOneOf(CHANNELS),
+  route: isOneOf(ROUTE_NAMES),
+  failure: isOneOf(WINDOW_FAILURES),
+  via: isOneOf(["exception", "rejection"]),
+  frames: (v) => typeof v === "string" && FRAMES.test(v),
+  loginMs: isCount,
+  downloadMs: isCount,
+  saveMs: isCount,
+  accounts: isCount,
+  rows: isCount,
+  transactions: isCount,
+  n: isCount,
+};
+
+export type LogFields = Partial<Record<string, unknown>>;
+
+let logDir: string | undefined;
+let appVersion = "?";
+
+/** Where the log file goes and which version to stamp. Until called, lines go to the console only. */
+export function initLog(dataDir: string, version: string): void {
+  logDir = dataDir;
+  appVersion = /^[0-9A-Za-z.+-]{1,20}$/.test(version) ? version : "?";
+}
+
+export function logEvent<A extends LogArea>(area: A, event: EventOf<A>, fields: LogFields = {}): void {
+  const level: Level = (EVENTS[area] as Record<string, Level>)[event] ?? "log";
+  const line = `${new Date().toISOString()} ${appVersion} ${area} ${event}${fieldText(fields)}`;
+  console[level](line);
+  writeLine(line);
+}
+
+function fieldText(fields: LogFields): string {
+  let text = "";
+  for (const [key, value] of Object.entries(fields)) {
+    // A key we never listed is a mistake in the code, and could be anything.
+    const name = /^[A-Za-z]{1,20}$/.test(key) ? key : "?";
+    const check = Object.hasOwn(CHECKS, key) ? CHECKS[key] : undefined;
+    const ok = check !== undefined && check(value);
+    text += ` ${name}=${ok ? (typeof value === "number" ? Math.round(value) : String(value)) : "?"}`;
+  }
+  return text;
+}
+
+/** Appends one line. Never throws: a log that cannot be written must not break the app. */
+function writeLine(line: string): void {
+  if (!logDir) return;
+  try {
+    const path = join(logDir, LOG_FILE);
+    if (sizeOf(path) > MAX_LOG_BYTES) {
+      rmSync(join(logDir, OLD_LOG_FILE), { force: true });
+      renameSync(path, join(logDir, OLD_LOG_FILE));
+    }
+    appendFileSync(path, `${line}\n`, { mode: 0o600 });
+  } catch {
+    // Nothing to do: the console line above is still there.
+  }
+}
+
+function sizeOf(path: string): number {
+  try {
+    return statSync(path).size;
+  } catch {
+    return 0;
+  }
+}
+
+/** The last `n` lines, oldest first, across the old file and the current one. */
+export function readLogTail(n: number): string[] {
+  if (!logDir) return [];
+  const lines: string[] = [];
+  for (const name of [OLD_LOG_FILE, LOG_FILE]) {
+    try {
+      lines.push(...readFileSync(join(logDir, name), "utf8").split("\n").filter((l) => l !== ""));
+    } catch {
+      // A missing file is normal.
+    }
+  }
+  return lines.slice(-n);
+}
+
+/** Up to five of our own stack frames as `index.js:<line>:<col>`, never a path or the error's text. */
+export function framesOf(error: unknown): string {
+  const stack = error instanceof Error ? error.stack : undefined;
+  if (typeof stack !== "string") return "";
+  const frames: string[] = [];
+  for (const m of stack.matchAll(/[\\/]out[\\/]main[\\/]([A-Za-z0-9_.-]+\.js):(\d+):(\d+)/g)) {
+    frames.push(`${m[1]}:${m[2]}:${m[3]}`);
+    if (frames.length === 5) break;
+  }
+  return frames.join(",");
+}
