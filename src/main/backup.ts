@@ -186,10 +186,11 @@ function copyIntoDataFolder(dataDir: string, source: string): string {
 
 /** "Restored 2026-11-25", or "Restored 2026-11-25 (2)" when that name is taken. */
 function restoredName(list: ProfileList, today: string): string {
-  const taken = new Set(list.profiles.map((p) => p.name));
+  // Case does not make a name different (spec 46 B).
+  const taken = new Set(list.profiles.map((p) => p.name.toLowerCase()));
   const base = `Restored ${today}`;
   let name = base;
-  for (let n = 2; taken.has(name); n++) name = `${base} (${n})`;
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} (${n})`;
   return name;
 }
 
