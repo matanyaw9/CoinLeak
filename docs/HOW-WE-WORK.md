@@ -58,6 +58,28 @@ you get up.**
   folders) stays on each computer. That is on purpose: real data never
   goes to GitHub. Each computer syncs its own bank data.
 
+## The everyday loop (since 2026-12-03)
+
+Development runs on the home server; you use CoinLeak with your real data
+on your PC.
+
+**The lead, on the server:** fixes, runs `npm run check`, pushes `dev`,
+then tells you in plain words what changed and what to try, and says when
+`package-lock.json` changed.
+
+**You, on the PC:**
+
+1. `git -C ~/Projects/CoinLeak pull`
+2. `npm ci`, only when the lead said `package-lock.json` changed.
+3. Start CoinLeak from the app grid and use it.
+
+**When something goes wrong:** paste into the lead session the steps you
+took and the troubleshooting report (Settings, About, Troubleshooting
+report, Copy). The lead never asks for your database, a backup, or a
+screenshot of real data, and never copies your data to the server. If
+real data gets pasted by accident, the lead does not quote, save or
+commit it.
+
 ## What "reviewing" means for you
 
 You do not review code. You review **behavior** and **feel**:
