@@ -5,7 +5,7 @@
 
 import { CodedError, type ErrorCode } from "@shared/errors";
 import { isEnabledProvider, type EnabledProviderId } from "@shared/providers";
-import type { IsoDate, ProviderId, ScrapedAccount, SyncMode, SyncStage } from "@shared/types";
+import type { IsoDate, ProviderId, ScrapedAccount, SyncStage } from "@shared/types";
 import { withSyncBrowser, type SyncBrowserOptions, type SyncSession } from "./browser";
 import { codeForResult, toCodedError } from "./errors";
 import { effectiveStartDate, requestStart } from "./history";
@@ -29,31 +29,6 @@ export interface SyncDownload {
   /** How long each step took, for the timing log (spec 32). */
   timings: { loginMs: number; downloadMs: number };
 }
-
-export interface SyncTiming {
-  provider: EnabledProviderId;
-  mode: SyncMode;
-  loginMs: number;
-  downloadMs: number;
-  saveMs: number;
-  accounts: number;
-  rows: number;
-}
-
-/**
- * The one log line per sync (spec 32): fixed words, the provider id, the mode
- * and whole numbers. Never text, amounts, account numbers or URLs.
- */
-export function timingLine(t: SyncTiming): string {
-  const n = (value: number): number => (Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0);
-  const provider = isEnabledProvider(t.provider) ? t.provider : "unknown";
-  const mode = t.mode === "full" ? "full" : "quick";
-  return (
-    `[sync] ${provider} mode=${mode} loginMs=${n(t.loginMs)} downloadMs=${n(t.downloadMs)} ` +
-    `saveMs=${n(t.saveMs)} accounts=${n(t.accounts)} rows=${n(t.rows)}`
-  );
-}
-
 export interface SyncOptions {
   onProgress?: (stage: SyncStage) => void;
   signal?: AbortSignal;
