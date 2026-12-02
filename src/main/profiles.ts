@@ -129,8 +129,8 @@ export function removeDatabaseFiles(path: string): void {
   for (const file of [path, `${path}-wal`, `${path}-shm`]) rmSync(file, { force: true });
 }
 
-/** Files CoinLeak makes in the data folder: the list (and its temp file) and each database's three files. */
-const OUR_FILE = /^(profiles\.json(\.tmp)?|[a-z0-9-]+\.db(-wal|-shm)?)$/;
+/** Files CoinLeak makes in the data folder: the list (and its temp file), each database's three files and the two log files. */
+const OUR_FILE = /^(profiles\.json(\.tmp)?|[a-z0-9-]+\.db(-wal|-shm)?|coinleak(\.1)?\.log)$/;
 
 /**
  * "Delete everything" (spec 23): every file CoinLeak made in the data folder,

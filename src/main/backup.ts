@@ -12,6 +12,7 @@ import { exportTransactionsCsv, israelToday } from "@core/ledger";
 import { CodedError } from "@shared/errors";
 import type { ProfileList, RestoreCounts, RestoreKeep, RestoredProfile } from "@shared/types";
 import type { Handlers } from "./ipc";
+import { logEvent } from "./log";
 import {
   addRestoredProfile,
   currentProfile,
@@ -21,7 +22,7 @@ import {
   setCurrentProfile,
 } from "./profiles";
 
-export type SaveKind = "backup" | "csv";
+export type SaveKind = "backup" | "csv" | "report";
 
 /** The native dialogs. The app uses Electron's; tests pass fakes. */
 export interface FileDialogs {
@@ -31,8 +32,8 @@ export interface FileDialogs {
   openBackup(): Promise<string | null>;
 }
 
-const EXTENSION: Record<SaveKind, string> = { backup: "coinleak", csv: "csv" };
-const FILTER_NAME: Record<SaveKind, string> = { backup: "CoinLeak backup", csv: "CSV for Excel" };
+const EXTENSION: Record<SaveKind, string> = { backup: "coinleak", csv: "csv", report: "txt" };
+const FILTER_NAME: Record<SaveKind, string> = { backup: "CoinLeak backup", csv: "CSV for Excel", report: "Troubleshooting report" };
 const filter = (kind: SaveKind): FileFilter => ({ name: FILTER_NAME[kind], extensions: [EXTENSION[kind]] });
 
 export const electronDialogs: FileDialogs = {
@@ -86,7 +87,7 @@ export function backupHandlers(deps: BackupDeps): Pick<Handlers, BackupChannel> 
       if (!path) return null;
       refuseDataFolder(dataDir, path);
       const { transactions } = writeBackup(getDb(), path);
-      console.log(`[backup] saved a backup of ${transactions} transactions`);
+      logEvent("backup", "saved", { transactions });
       return { fileName: basename(path), transactions };
     },
     "backup:exportCsv": async () => {
@@ -95,7 +96,7 @@ export function backupHandlers(deps: BackupDeps): Pick<Handlers, BackupChannel> 
       refuseDataFolder(dataDir, path);
       const { text, rows } = exportTransactionsCsv(getDb());
       writeWholeFile(path, text);
-      console.log(`[backup] exported ${rows} transactions as CSV`);
+      logEvent("backup", "exported", { rows });
       return { fileName: basename(path), transactions: rows };
     },
     "backup:restore": (keep) => restore(deps, keep),
@@ -129,7 +130,9 @@ async function restore(deps: BackupDeps, args: unknown): Promise<RestoredProfile
     profile = addRestoredProfile(dataDir, restoredName(list, israelToday(deps.now())), copy);
   } catch (e) {
     removeDatabaseFiles(copy);
-    throw e instanceof CodedError ? e : new CodedError("DATABASE");
+    const failure = e instanceof CodedError ? e : new CodedError("DATABASE");
+    logEvent("backup", "restore_failed", { code: failure.code });
+    throw failure;
   }
 
   setCurrentProfile(dataDir, profile.id);
@@ -144,9 +147,10 @@ async function restore(deps: BackupDeps, args: unknown): Promise<RestoredProfile
     } finally {
       deleteProfile(dataDir, profile.id);
     }
+    logEvent("backup", "restore_failed", { code: "DATABASE" });
     throw new CodedError("DATABASE");
   }
-  console.log("[backup] restored a backup as a new profile");
+  logEvent("backup", "restored");
   return { ...profile, brought };
 }
 
@@ -204,7 +208,7 @@ export function defaultName(what: string, profile: string, day: string, extensio
 }
 
 /** Nothing is saved into the data folder, where a file could replace a profile's database. */
-function refuseDataFolder(dataDir: string, path: string): void {
+export function refuseDataFolder(dataDir: string, path: string): void {
   if (realFolder(dirname(path)) === realFolder(dataDir)) throw new CodedError("FILE_NOT_SAVED");
 }
 
@@ -217,7 +221,7 @@ function realFolder(dir: string): string {
 }
 
 /** Writes a temp file next to `path`, then renames it into place, so a failed save never leaves half a file. */
-function writeWholeFile(path: string, text: string): void {
+export function writeWholeFile(path: string, text: string): void {
   const temp = join(dirname(path), `.${basename(path)}.${randomBytes(6).toString("hex")}.tmp`);
   try {
     writeFileSync(temp, text, { mode: 0o600 });

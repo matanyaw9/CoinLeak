@@ -2,6 +2,8 @@
 // all logic lives in core (ledger), the sync service and the profile list.
 // Every ledger call reads the open profile's database through `getDb()`.
 
+import { clipboard } from "electron";
+import { arch, platform, release } from "node:os";
 import type { Db } from "@core/db";
 import {
   createCategory,
@@ -48,6 +50,7 @@ import type { Channel } from "@shared/ipc";
 import { backupHandlers, electronDialogs, type FileDialogs } from "./backup";
 import { openAppLink } from "./links";
 import type { Handlers } from "./ipc";
+import { diagHandlers, type DiagDeps } from "./report";
 import {
   addDemoProfile,
   addProfile,
@@ -82,6 +85,9 @@ export interface HandlerDeps {
   dialogs?: FileDialogs;
   /** F27, F28: opens a page in the browser; Electron's unless a test passes a fake. */
   openExternal?: (url: string) => Promise<void>;
+  /** Spec 47: the clipboard and the system facts; the real ones unless a test passes fakes. */
+  writeClipboard?: (text: string) => void;
+  system?: DiagDeps["system"];
 }
 
 export function createHandlers(deps: HandlerDeps): Handlers {
@@ -99,17 +105,16 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       now,
     }),
     "app:info": () => ({ version, dataDir, dev }),
-    // spec 47: placeholders until Part A wires the log and the report.
-    "diag:report": () => {
-      throw new CodedError("UNKNOWN");
-    },
-    "diag:copy": () => {
-      throw new CodedError("UNKNOWN");
-    },
-    "diag:save": () => {
-      throw new CodedError("UNKNOWN");
-    },
-    "diag:windowError": () => null,
+    // spec 47: the troubleshooting report and window failures
+    ...diagHandlers({
+      version,
+      dataDir,
+      getDb,
+      dialogs: deps.dialogs ?? electronDialogs,
+      now,
+      writeClipboard: deps.writeClipboard ?? ((text) => clipboard.writeText(text)),
+      system: deps.system ?? runningSystem,
+    }),
     "app:openLink": (args) => openAppLink(args?.link, deps.openExternal),
     "accounts:list": () => listAccounts(getDb()),
     "accounts:setCardMode": ({ accountId, mode }) => {
@@ -293,5 +298,16 @@ function profileHandlers(deps: HandlerDeps): Pick<Handlers, ProfileChannel> {
       reloadWindow();
       return null;
     },
+  };
+}
+
+/** What the report says about the machine: versions and the OS name, release and architecture only. */
+function runningSystem(): ReturnType<DiagDeps["system"]> {
+  return {
+    electron: process.versions.electron ?? "?",
+    chrome: process.versions.chrome ?? "?",
+    osName: platform(),
+    osRelease: release(),
+    arch: arch(),
   };
 }
