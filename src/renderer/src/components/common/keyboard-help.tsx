@@ -9,12 +9,12 @@ import { pageName } from "@/components/layout/app-sidebar";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { KeyHint } from "./key-hint";
 
-const GROUPS: ShortcutGroup[] = ["anywhere", "lists", "rows", "transactions", "trash", "dialogs", "charts", "budgets"];
+const GROUPS: ShortcutGroup[] = ["anywhere", "lists", "rows", "transactions", "trash", "dialogs", "charts", "budgets", "settings"];
 
 function what(k: Shortcut, mac: boolean): string {
   if (k.to !== undefined) return s.keys.goTo(pageName(k.to));
   if (k.id === "dialogOk") return s.keys.okLine(keyFor("dialogSubmit", mac));
-  return s.keys.does[k.id] ?? s.listKeys.does[k.id] ?? k.id;
+  return s.keys.does[k.id] ?? s.listKeys.does[k.id] ?? s.report.does[k.id] ?? k.id;
 }
 
 export function KeyboardHelp({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -29,7 +29,7 @@ export function KeyboardHelp({ open, onOpenChange }: { open: boolean; onOpenChan
             {GROUPS.map((group) => (
               <section key={group} className="mb-6 break-inside-avoid last:mb-0">
                 <h3 className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-                  {s.keys.groups[group] ?? s.listKeys.groups[group]}
+                  {s.keys.groups[group] ?? s.listKeys.groups[group] ?? s.report.groups[group]}
                 </h3>
                 <ul className="mt-2 divide-y divide-border/70">
                   {SHORTCUTS.filter((k) => k.group === group).map((k) => (

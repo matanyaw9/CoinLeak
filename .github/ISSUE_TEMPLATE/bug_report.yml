@@ -58,3 +58,11 @@ body:
     attributes:
       label: Computer
       description: For example "Windows 11, Edge" or "Fedora 43, Chromium".
+  - type: textarea
+    id: troubleshooting-report
+    attributes:
+      label: Troubleshooting report
+      description: |
+        Optional, and it helps. In CoinLeak open Settings, About, Troubleshooting report, read it, then press Copy and paste it here.
+        It holds the version, your system, counts and the last events. It holds no transactions, amounts, account numbers or names.
+      render: text

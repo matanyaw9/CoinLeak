@@ -38,10 +38,12 @@ export type ShortcutId =
   | "budgetSave"
   | "budgetRevert"
   | "budgetRaise"
-  | "budgetCancel";
+  | "budgetCancel"
+  | "reportRead"
+  | "reportClose";
 
 /** Where a key works. `rows`: the rows of Transactions and of Trash. */
-export type ShortcutGroup = "anywhere" | "lists" | "rows" | "transactions" | "trash" | "dialogs" | "charts" | "budgets";
+export type ShortcutGroup = "anywhere" | "lists" | "rows" | "transactions" | "trash" | "dialogs" | "charts" | "budgets" | "settings";
 
 export interface Shortcut {
   id: ShortcutId;
@@ -103,6 +105,9 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "budgetRevert", group: "budgets", listed: true, label: "Esc" },
   { id: "budgetRaise", group: "budgets", listed: true, label: "Enter" },
   { id: "budgetCancel", group: "budgets", listed: true, label: "Esc" },
+  // spec 47: the Troubleshooting report dialog in Settings, About.
+  { id: "reportRead", group: "settings", listed: true, label: "Tab" },
+  { id: "reportClose", group: "settings", listed: true, label: "Esc" },
 ];
 
 export const PAGE_KEYS = SHORTCUTS.filter((k): k is Shortcut & { key: string; to: string } => k.to !== undefined && k.key !== undefined);

@@ -156,7 +156,7 @@ describe("keys on rows", () => {
 
   it("lists every row key, with the same Delete for Trash", () => {
     const listed = SHORTCUTS.filter((k) => k.listed).map((k) => k.id);
-    expect(listed).toEqual(["listMove", "listJump", "listTab", "rowToggle", "rowExtend", "rowMenu", "deleteForGood", "chartMonth", "chooserTick", "chooserApply", "chooserRemove", "flowNames", "budgetMove", "budgetSave", "budgetRevert", "budgetRaise", "budgetCancel"]);
+    expect(listed).toEqual(["listMove", "listJump", "listTab", "rowToggle", "rowExtend", "rowMenu", "deleteForGood", "chartMonth", "chooserTick", "chooserApply", "chooserRemove", "flowNames", "budgetMove", "budgetSave", "budgetRevert", "budgetRaise", "budgetCancel", "reportRead", "reportClose"]);
     expect(keyFor("deleteRows", false)).toBe("Delete");
     expect(keyFor("deleteForGood", true)).toBe("Delete");
     expect(keyFor("ignoreRows", false)).toBe("I");
@@ -253,5 +253,18 @@ describe("Ctrl+F (spec 17)", () => {
     expect(isFindKey(press("f"), false)).toBe(false);
     expect(isFindKey(press("f", { ctrlKey: true, shiftKey: true }), false)).toBe(false);
     expect(isFindKey(press("g", { ctrlKey: true }), false)).toBe(false);
+  });
+});
+
+// Spec 47: the Troubleshooting report dialog's keys are listed under Settings.
+describe("the settings group", () => {
+  it("lists the report dialog's keys, every line named", () => {
+    const group = SHORTCUTS.filter((k) => k.group === "settings");
+    expect(group.map((k) => [k.id, keyLabel(k, false)])).toEqual([
+      ["reportRead", "Tab"],
+      ["reportClose", "Esc"],
+    ]);
+    expect(s.report.groups["settings"]).toBeTruthy();
+    for (const k of group) expect(s.report.does[k.id]).toBeTruthy();
   });
 });
