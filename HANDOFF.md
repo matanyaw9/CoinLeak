@@ -16,7 +16,6 @@ Development moved to the home server `lenovoserver-lan` (`~/Projects/CoinLeak`, 
 ## Where we stopped
 - Server and laptop both at this commit on `dev`, 13 ahead of `origin/dev` (wave 20 and this handoff are not on GitHub yet).
 - Wave 20 has no Opus review yet (one per round, as usual).
-- Waiting on the owner for the server setup (see Next steps 1).
 - Merged worktrees under `.claude/worktrees/` on the laptop can still be removed; owner has not answered yet. The server has none.
 
 ## Open questions / decisions for the user
@@ -27,10 +26,7 @@ Development moved to the home server `lenovoserver-lan` (`~/Projects/CoinLeak`, 
 - **Worktrees:** delete the merged ones under `.claude/worktrees/` on the laptop?
 
 ## Next steps
-1. Owner finishes the server setup:
-   - Run once on the server (needs their password): `sudo apt install -y libgtk-3-0t64 libgbm1 libasound2t64 libatspi2.0-0t64 fontconfig fonts-noto-core wine`. Then the lead checks a screenshot and `npm run dist:win` there; wine may also need 32-bit support.
-   - Add the server's deploy key on GitHub (repo Settings, Deploy keys, "Allow write access"). Then `git push` from the server works.
-   - Start Claude on the server in `~/Projects/CoinLeak` (a session opened before 2026-12-02 does not see the copied skills and memory).
+1. Server setup, done by the owner and checked 2026-12-03: the apt packages are in (Electron finds all its libraries, fonts, wine 10) and the deploy key works (`git push origin dev` from the server). Still to check here: one screenshot and `npm run dist:win` (wine may need 32-bit support).
 2. On the server: one Opus review of wave 20, fix findings, push `dev`.
 3. Owner tests the wave 20 fixes on the laptop (`git pull server dev`, or from GitHub after step 2, then `npm run dev`), plus 16.1. The rest of `docs/OWNER-TESTS.md` stays open:
    - Home: 8.1 (own), 8.2, 12.7, 12.8, 14.2, 15.1, 16.2, 17.1, 17.2
