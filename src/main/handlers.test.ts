@@ -237,6 +237,14 @@ describe("delete data (spec 23)", () => {
     expect(files()).toEqual(["coinleak.db", "profiles.json"]);
   });
 
+  it("also deletes the two log files (spec 47)", async () => {
+    const ask = setup();
+    writeFileSync(join(dir, "coinleak.log"), "line");
+    writeFileSync(join(dir, "coinleak.1.log"), "older line");
+    await ask("profiles:wipeAll", undefined);
+    expect(files()).toEqual(["coinleak.db", "profiles.json"]);
+  });
+
   it("refuses both while a sync runs and keeps the data", async () => {
     const ask = setup();
     ingest(getDb(), [bank([txn({ date: "2026-03-02", amount: -5000, description: "חנות" })])], { now: NOW });
