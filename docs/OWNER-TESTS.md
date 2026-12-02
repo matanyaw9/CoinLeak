@@ -499,3 +499,34 @@ Restart `npm run dev` first.
    and its first name has the focus (the next Tab goes on to the next card).
    Space presses a name like Enter.
 3. Nothing else should look different: the ledger split is a pure move.
+
+## 18. Wave 20 (spec 46)
+
+Pull first (`git -C ~/Projects/CoinLeak pull`), then start CoinLeak from
+the app grid. Use the Demo profile or a spare one for 1 to 3.
+
+1. **Restore only some parts (F99).** Settings, Profiles, Add profile,
+   "Restore from a .coinleak file". Three tick boxes: Transactions,
+   Categories (budgets included), Rules. Tick Rules: Categories ticks and
+   locks, with a note why. Untick Rules: Categories unlocks. Restore once
+   with only Transactions: the new profile has the default categories, no
+   budgets, and the message says how many transactions arrive
+   uncategorized.
+2. **Export profile (F97).** Settings, Backup: the button says "Export
+   profile". There is no "Restore from backup" row there any more.
+3. **Add a profile three ways (F98).** Add profile opens one window: Empty,
+   From a backup, Try the Demo. Up and Down move, Enter picks, Esc closes
+   and focus returns to Add profile. With a Demo already there, Try the
+   Demo is greyed out.
+4. **Rename in place (F96).** Double-click a profile's name: it becomes a
+   text box. Enter saves, Esc cancels, clicking away saves. The Rename
+   button does the same from the keyboard. A name another profile has
+   (even in other capitals) is refused with a short reason under the box.
+5. **Dragging categories (F100).** Categories: drag a category over
+   another. A gap opens under the target, one step in, showing a faint
+   copy of what you drag: that is where it lands. Drop: the lines slide
+   to their new places. The Move dialog slides them too.
+6. **Keyboard parent (not reproduced).** Add category, type a name, then
+   Tab to the parent list, pick Restaurants with the arrow keys, then
+   Save. It should land under Restaurants. If it does not, tell me the
+   exact keys you pressed, in order.
