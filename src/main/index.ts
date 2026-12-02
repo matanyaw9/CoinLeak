@@ -9,6 +9,7 @@ import { createDemoDatabase } from "@core/demo";
 import { ingest } from "@core/ledger";
 import { CodedError, ERROR_MESSAGES, toAppError } from "@shared/errors";
 import { createHandlers } from "./handlers";
+import { framesOf, initLog, logEvent } from "./log";
 import { currentProfile, databasePath, DEMO_PROFILE, readProfiles, writeProfiles } from "./profiles";
 import { emit, registerIpc } from "./ipc";
 import { runSync } from "./sync";
@@ -34,6 +35,13 @@ const dataDir =
     ? mkdtempSync(join(tmpdir(), "coinleak-shot-"))
     : (process.env["COINLEAK_DATA_DIR"] ?? join(app.getPath("userData"), "data"));
 
+initLog(dataDir, app.getVersion());
+// Log where an uncaught error came from (our own frames only). The monitor
+// only watches: it does not stop Electron from handling the error as before.
+process.on("uncaughtExceptionMonitor", (error, origin) => {
+  logEvent("app", "uncaught", { via: origin === "unhandledRejection" ? "rejection" : "exception", frames: framesOf(error) });
+});
+
 app.enableSandbox();
 registerAppScheme();
 hardenAllWebContents(devServerUrl);
@@ -57,7 +65,7 @@ if (!screenshotRun && !app.requestSingleInstanceLock()) {
 
 /** Never a hidden app with no window: say so and quit. The code only, never the error's text. */
 function failedToStart(e: unknown): void {
-  console.error(`[app] start failed: ${toAppError(e).code}`);
+  logEvent("app", "start_failed", { code: toAppError(e).code });
   dialog.showErrorBox("CoinLeak could not start", ERROR_MESSAGES.UNKNOWN);
   app.quit();
 }
@@ -96,7 +104,7 @@ function start(): void {
     runSync,
     ingest,
     emit: (progress) => {
-      console.log(`[sync] ${progress.provider}: ${progress.stage}`);
+      logEvent("sync", "stage", { provider: progress.provider, stage: progress.stage });
       // A sync cancelled by quitting reports after its window is gone.
       if (mainWindow && !mainWindow.isDestroyed()) emit(mainWindow.webContents, "sync:progress", progress);
     },

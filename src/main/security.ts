@@ -3,6 +3,7 @@
 
 import { app, type Session } from "electron";
 import { cspDev, isAllowedRequest, isAppUrl } from "./policy";
+import { logEvent } from "./log";
 
 export function hardenSession(ses: Session, devServerUrl?: string): void {
   ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
@@ -11,7 +12,7 @@ export function hardenSession(ses: Session, devServerUrl?: string): void {
 
   ses.webRequest.onBeforeRequest((details, callback) => {
     const allowed = isAllowedRequest(details.url, devServerUrl);
-    if (!allowed) console.warn(`[security] blocked a ${details.resourceType} request`);
+    if (!allowed) logEvent("security", "blocked");
     callback({ cancel: !allowed });
   });
 

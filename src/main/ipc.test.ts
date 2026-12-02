@@ -89,7 +89,7 @@ describe("registerIpc", () => {
     expect(result).toEqual({ ok: false, error: { code: "UNKNOWN", message: "Something went wrong." } });
     expect(JSON.stringify(result)).not.toContain("SECRET");
     expect(log).toHaveBeenCalledTimes(1);
-    expect(log.mock.calls[0]).toEqual(["[ipc] transactions:list failed: UNKNOWN"]);
+    expect(String(log.mock.calls[0]?.[0])).toMatch(/ ipc failed channel=transactions:list code=UNKNOWN$/);
   });
 });
 

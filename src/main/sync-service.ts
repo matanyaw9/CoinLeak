@@ -6,7 +6,8 @@ import { isEnabledProvider } from "@shared/providers";
 import type { ProviderId, ScrapedAccount, SyncMode, SyncProgress, SyncResult, SyncStage } from "@shared/types";
 import type { Db } from "@core/db";
 import type { IngestOptions } from "@core/ledger";
-import { timingLine, type SyncDownload, type SyncOptions } from "./sync";
+import { logEvent } from "./log";
+import type { SyncDownload, SyncOptions } from "./sync";
 import { planSync } from "./sync-range";
 
 export interface SyncServiceDeps {
@@ -71,7 +72,11 @@ export function createSyncService(deps: SyncServiceDeps): SyncService & Stoppabl
       if (current) throw new CodedError("SYNC_IN_PROGRESS");
       // How far back to go: the profile's syncFrom (spec 23), quick or full (spec 32).
       const { startDate, scope } = planSync(deps.getDb(), provider, mode, now());
-      const stage = (s: SyncStage): void => deps.emit({ provider, stage: s, scope });
+      let lastStage: SyncStage | undefined;
+      const stage = (s: SyncStage): void => {
+        lastStage = s;
+        deps.emit({ provider, stage: s, scope });
+      };
       const controller = new AbortController();
       current = controller;
       let markEnded = (): void => {};
@@ -87,18 +92,19 @@ export function createSyncService(deps: SyncServiceDeps): SyncService & Stoppabl
         const result = deps.ingest(deps.getDb(), accounts, { now: now(), provider, since, judgePending });
         stage("done");
         // Fixed words and numbers only: never row text or amounts in the log.
-        console.log(
-          timingLine({
-            provider,
-            mode: scope.mode,
-            ...download.timings,
-            saveMs: Date.now() - savingAt,
-            accounts: result.accounts,
-            rows: accounts.reduce((n, a) => n + a.transactions.length, 0),
-          }),
-        );
+        logEvent("sync", "timing", {
+          provider,
+          mode: scope.mode,
+          loginMs: download.timings.loginMs,
+          downloadMs: download.timings.downloadMs,
+          saveMs: Date.now() - savingAt,
+          accounts: result.accounts,
+          rows: accounts.reduce((n, a) => n + a.transactions.length, 0),
+        });
         return result;
       } catch (e) {
+        const code = e instanceof CodedError ? e.code : "DATABASE";
+        logEvent("sync", "failed", { provider, stage: lastStage, code });
         stage("failed");
         throw e instanceof CodedError ? e : new CodedError("DATABASE");
       } finally {
