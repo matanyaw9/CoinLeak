@@ -1022,3 +1022,23 @@ export interface RestoreCounts {
 export interface RestoredProfile extends Profile {
   brought: RestoreCounts;
 }
+
+// ---- spec 47: troubleshooting log and report (F101) ----
+
+/** The pages a window failure can name in the log. Anything else is logged as "other". */
+export const ROUTE_NAMES = ["home", "transactions", "categories", "rules", "accounts", "trash", "settings", "welcome", "other"] as const;
+export type RouteName = (typeof ROUTE_NAMES)[number];
+
+/** How the window failed: a screen crashed while drawing, an uncaught error, a promise nobody caught. */
+export const WINDOW_FAILURES = ["render", "error", "rejection"] as const;
+export type WindowFailure = (typeof WINDOW_FAILURES)[number];
+
+/** The report, exactly as it will be copied or saved. */
+export interface TroubleshootingReport {
+  text: string;
+}
+
+/** A report main saved where the user chose: its name only, never the folder. */
+export interface ReportSaved {
+  fileName: string;
+}

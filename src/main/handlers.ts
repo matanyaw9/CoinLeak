@@ -99,6 +99,17 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       now,
     }),
     "app:info": () => ({ version, dataDir, dev }),
+    // spec 47: placeholders until Part A wires the log and the report.
+    "diag:report": () => {
+      throw new CodedError("UNKNOWN");
+    },
+    "diag:copy": () => {
+      throw new CodedError("UNKNOWN");
+    },
+    "diag:save": () => {
+      throw new CodedError("UNKNOWN");
+    },
+    "diag:windowError": () => null,
     "app:openLink": (args) => openAppLink(args?.link, deps.openExternal),
     "accounts:list": () => listAccounts(getDb()),
     "accounts:setCardMode": ({ accountId, mode }) => {

@@ -23,6 +23,10 @@ import type {
   DateRange,
   ExclusionState,
   FileSaved,
+  ReportSaved,
+  RouteName,
+  TroubleshootingReport,
+  WindowFailure,
   GroupFlow,
   PeriodCurve,
   SummedCurve,
@@ -225,6 +229,15 @@ export interface IpcContract {
   "transactions:markPaidBack": { args: { rowId: number; purchaseId: number }; result: PaidBackResult };
   /** Removes the link and the category: the row is back in Needs review. */
   "transactions:clearPaidBack": { args: { rowId: number }; result: { updated: number } };
+  // ---- spec 47: troubleshooting log and report (F101). Main keeps the text; the window never sends it back. ----
+  /** Builds the report from the log and fixed facts, and keeps it as the one Copy and Save use. */
+  "diag:report": { args: undefined; result: TroubleshootingReport };
+  /** Puts the last built report on the clipboard. BAD_REQUEST when none was built. */
+  "diag:copy": { args: undefined; result: null };
+  /** Asks where to save, then writes the last built report. Null when the user cancels. */
+  "diag:save": { args: undefined; result: ReportSaved | null };
+  /** A window failure: a fixed kind and the page it happened on. Main checks both and logs one line. */
+  "diag:windowError": { args: { failure: WindowFailure; route: RouteName }; result: null };
   // ---- spec 39: backup, restore and CSV export (F56). The window never sends a path. ----
   /** Asks where to save, then writes the open profile to one backup file. Null when the user cancels. */
   "backup:create": { args: undefined; result: FileSaved | null };
@@ -322,6 +335,10 @@ export const CHANNELS = [
   "backup:create",
   "backup:restore",
   "backup:exportCsv",
+  "diag:report",
+  "diag:copy",
+  "diag:save",
+  "diag:windowError",
 ] as const satisfies readonly Channel[];
 
 // Main and preload register only CHANNELS, so a channel missing here would
