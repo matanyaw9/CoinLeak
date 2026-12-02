@@ -1336,6 +1336,9 @@ export const s = {
     star: "Star CoinLeak on GitHub",
     license: "CoinLeak is free and open source (MIT).",
     failed: "Failed to open the page.",
+    // spec 47
+    report: "Troubleshooting report",
+    reportHint: "Lists the version, your system, counts and the last events, with no transactions, amounts or names. You read it first. CoinLeak never sends it.",
   },
 
   // spec 42 B
@@ -1360,6 +1363,27 @@ export const s = {
   moneyBack: {
     /** After the amount: "₪300 back". */
     word: "back",
+  },
+
+  // spec 47 (F101)
+  report: {
+    title: "Troubleshooting report",
+    intro: "This is everything in the report.",
+    loading: "Preparing the report…",
+    failed: "Failed to prepare the report.",
+    copy: "Copy",
+    copied: "Copied",
+    copyFailed: "Failed to copy the report.",
+    save: "Save as file",
+    saved: (name: string) => `Saved ${name}`,
+    saveFailed: "Failed to save the report.",
+    close: "Close",
+    boxLabel: "The troubleshooting report, in full",
+    groups: { settings: "Troubleshooting report" } as Record<string, string>,
+    does: {
+      reportRead: "Move to the report text, then to its buttons",
+      reportClose: "Close the report",
+    } as Record<string, string>,
   },
 };
 
