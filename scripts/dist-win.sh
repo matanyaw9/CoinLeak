@@ -8,7 +8,8 @@ cd "$(dirname "$0")/.."
 export WINEPREFIX="${COINLEAK_WINEPREFIX:-$HOME/.cache/coinleak-wine}"
 if [ ! -d "$WINEPREFIX" ]; then
   WINEDLLOVERRIDES="mscoree,mshtml=" WINEDEBUG=-all wineboot --init
-  wineserver --wait
+  # Ubuntu keeps wineserver out of PATH.
+  "$(command -v wineserver || echo /usr/lib/x86_64-linux-gnu/wine/wineserver)" --wait
 fi
 
 npm run build
