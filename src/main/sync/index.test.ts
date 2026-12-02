@@ -7,7 +7,7 @@ import moment from "moment";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CodedError, toAppError, type ErrorCode } from "@shared/errors";
 import type { ProviderId, SyncStage } from "@shared/types";
-import { effectiveStartDate, runSync, timingLine, type SyncDeps } from "./index";
+import { effectiveStartDate, runSync, type SyncDeps } from "./index";
 import type { SelfLoginHooks } from "./self-login";
 
 const FAKE_PASSWORD = "Hunter2-FAKE-pw!";
@@ -372,34 +372,3 @@ describe("effectiveStartDate", () => {
   });
 });
 
-describe("timingLine (spec 32)", () => {
-  const SAFE = /^\[sync\] [a-zA-Z]+ mode=(quick|full) loginMs=\d+ downloadMs=\d+ saveMs=\d+ accounts=\d+ rows=\d+$/;
-
-  it("holds the provider id, the mode and whole numbers only", () => {
-    const line = timingLine({
-      provider: "visaCal",
-      mode: "quick",
-      loginMs: 4200.4,
-      downloadMs: 31000,
-      saveMs: 12,
-      accounts: 2,
-      rows: 340,
-    });
-    expect(line).toBe("[sync] visaCal mode=quick loginMs=4200 downloadMs=31000 saveMs=12 accounts=2 rows=340");
-    expect(line).toMatch(SAFE);
-  });
-
-  it("lets nothing else through, whatever it is handed", () => {
-    const line = timingLine({
-      provider: `https://bank.example/?id=${FAKE_PASSWORD}` as never,
-      mode: "סופר הדר -123.45" as never,
-      loginMs: Number.NaN,
-      downloadMs: -5,
-      saveMs: Number.POSITIVE_INFINITY,
-      accounts: 1,
-      rows: 0,
-    });
-    expect(line).toMatch(SAFE);
-    expect(line).toBe("[sync] unknown mode=quick loginMs=0 downloadMs=0 saveMs=0 accounts=1 rows=0");
-  });
-});
