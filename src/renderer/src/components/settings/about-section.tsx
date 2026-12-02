@@ -1,8 +1,8 @@
 // Settings > About CoinLeak (spec 42 A): the version, three buttons that open
 // fixed GitHub pages in the browser (F27, F28), the licence and the credits.
 
-import { useEffect, useRef } from "react";
-import { Bug, Download, Star, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Bug, ClipboardList, Download, Star, type LucideIcon } from "lucide-react";
 import type { AppLink } from "@shared/types";
 import { s } from "@/strings";
 import { call } from "@/lib/api";
@@ -11,6 +11,7 @@ import { useAppInfo } from "@/lib/hooks";
 import { useShot } from "@/lib/shot";
 import { Card, Label } from "@/components/common/card";
 import { Button } from "@/components/ui/button";
+import { ReportDialog } from "./report-dialog";
 
 const a = s.about;
 
@@ -33,23 +34,25 @@ export function AboutSection() {
   const info = useAppInfo();
   const ref = useRef<HTMLDivElement>(null);
   const shot = useShot();
+  const [reporting, setReporting] = useState(shot === "report");
 
   // Demo screenshot aid: `?shot=about` scrolls here, once the cards above have loaded.
   useEffect(() => {
-    if (shot !== "about") return;
+    if (shot !== "about" && shot !== "report") return;
     const id = setTimeout(() => ref.current?.scrollIntoView({ block: "end" }), 800);
     return () => clearTimeout(id);
   }, [shot]);
 
   return (
     <div ref={ref}>
-      <AboutCard version={info.data?.version ?? ""} />
+      <AboutCard version={info.data?.version ?? ""} onReport={() => setReporting(true)} />
+      {reporting && <ReportDialog onClose={() => setReporting(false)} />}
     </div>
   );
 }
 
 /** No hooks, so its test can press the buttons without a browser. */
-export function AboutCard({ version }: { version: string }) {
+export function AboutCard({ version, onReport }: { version: string; onReport: () => void }) {
   return (
     <Card className="p-7">
       <Label>{a.title}</Label>
@@ -64,6 +67,13 @@ export function AboutCard({ version }: { version: string }) {
             {hint && <p className="mt-1.5 text-sm text-muted-foreground">{hint}</p>}
           </div>
         ))}
+      </div>
+      <div className="mt-5">
+        <Button variant="outline" size="sm" onClick={onReport}>
+          <ClipboardList />
+          {a.report}
+        </Button>
+        <p className="mt-1.5 text-sm text-muted-foreground">{a.reportHint}</p>
       </div>
       <div className="mt-5 border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground">
         <p>{a.license}</p>

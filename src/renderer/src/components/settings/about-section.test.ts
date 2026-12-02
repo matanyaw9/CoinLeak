@@ -25,11 +25,13 @@ function buttons(node: ReactNode): { words: string; press: () => void }[] {
   return [{ words, press: () => onClick?.() }];
 }
 
-const card = () => buttons(AboutCard({ version: "1.2.3" }));
+const onReport = vi.fn();
+const card = () => buttons(AboutCard({ version: "1.2.3", onReport }));
 
 beforeEach(() => {
   vi.mocked(call).mockReset().mockResolvedValue(null);
   vi.mocked(toast.error).mockReset();
+  onReport.mockReset();
 });
 
 describe("About CoinLeak", () => {
@@ -44,8 +46,16 @@ describe("About CoinLeak", () => {
     expect(vi.mocked(call).mock.calls).toEqual([["app:openLink", { link }]]);
   });
 
-  it("has these three buttons and no others", () => {
-    expect(card().map((b) => b.words)).toEqual([s.about.updates, s.about.feedback, s.about.star]);
+  it("has these buttons and no others", () => {
+    expect(card().map((b) => b.words)).toEqual([s.about.updates, s.about.feedback, s.about.star, s.about.report]);
+  });
+
+  it("opens the troubleshooting report without asking main for anything yet", () => {
+    card()
+      .find((b) => b.words === s.about.report)
+      ?.press();
+    expect(onReport).toHaveBeenCalledOnce();
+    expect(vi.mocked(call)).not.toHaveBeenCalled();
   });
 
   it("says the coded message when the page cannot be opened", async () => {
