@@ -1,8 +1,8 @@
 // Home hero: what was spent in the period in one big sentence, how that
 // compares with the period before, and income, spending and what was left,
 // plus what moved to savings when anything did (specs 14 and 16). When
-// spending and savings outran income, it says by how much, in the warning
-// color the money flow uses for the same amount.
+// spending outran income, it says by how much in the warning color the money
+// flow uses; when only savings moves did, it says so plainly (no warning).
 // Look adapted from Spent (github.com/Shaya16/Spent), src/components/dashboard/hero-card.tsx.
 
 import { Link } from "react-router";
@@ -14,6 +14,7 @@ import { daysInMonth, monthOf, parseDate } from "@/lib/month";
 import { formatDayLong, ils } from "@/lib/format";
 import { Card } from "@/components/common/card";
 import { Money } from "@/components/common/money";
+import { leftReason } from "@/components/common/left-words";
 import { rangeLabel, type PeriodWords } from "./period-words";
 
 export function HeroCard({
@@ -34,6 +35,7 @@ export function HeroCard({
   const left = summary.left;
   const spent = summary.spending > 0;
   const moved = summary.transfers;
+  const reason = leftReason(summary);
   const isThisMonth = calendar && ongoing && summary.from.endsWith("-01") && monthOf(summary.from) === monthOf(summary.to);
 
   const topLine = isThisMonth
@@ -94,10 +96,16 @@ export function HeroCard({
         </p>
       )}
 
-      {shortfall > 0 && (
+      {shortfall > 0 && reason !== "savings" && (
         <p className="mt-3 flex items-center gap-2.5 font-heading text-2xl tracking-tight text-status-over" data-testid="overspent">
           <TriangleAlert className="size-5 shrink-0" />
           {(ongoing ? s.periodHome.overspentSoFar : s.periodHome.overspent)(ils(shortfall, { decimals: false }))}
+        </p>
+      )}
+      {/* Only savings moves outran income: plain words, no warning. */}
+      {shortfall > 0 && reason === "savings" && (
+        <p className="mt-3 text-base text-muted-foreground" data-testid="savings-beyond">
+          {s.periodHome.savingsBeyondIncome(ils(shortfall, { decimals: false }))}
         </p>
       )}
 
@@ -108,8 +116,11 @@ export function HeroCard({
         <Kpi label={s.home.spent} hint={s.home.spentHint}>
           <Money amount={summary.spending} />
         </Kpi>
-        <Kpi label={ongoing ? s.home.leftSoFar : s.home.left} hint={left < 0 ? s.home.overspent : s.home.leftHint}>
-          <Money amount={left} className={left < 0 ? "text-status-over" : "text-foreground"} />
+        <Kpi
+          label={ongoing ? s.home.leftSoFar : s.home.left}
+          hint={reason === "overspent" ? s.home.overspent : reason === "savings" ? s.home.belowFromSavings : s.home.leftHint}
+        >
+          <Money amount={left} className={reason === "overspent" ? "text-status-over" : "text-foreground"} />
         </Kpi>
         {moved !== 0 && (
           <Kpi
