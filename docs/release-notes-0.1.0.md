@@ -37,8 +37,9 @@ Optional: check the download in PowerShell with
 Tested with real accounts: **Discount Bank** and **Cal**. The others are
 marked "Experimental": they work against test pages, but nobody has
 confirmed them with a real account yet. If yours works (or not), Settings,
-"Report a bug or an idea" opens a GitHub issue. Nothing is sent from the
-app.
+"Report a bug or an idea" opens a GitHub issue; Settings, About,
+"Troubleshooting report" gives a short text with no personal data to paste
+into it. Nothing is sent from the app.
 
 ### Updates
 
