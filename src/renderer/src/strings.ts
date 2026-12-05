@@ -127,7 +127,7 @@ export const s = {
     belowFromSavings: "Because of savings, not spending",
     incomeHint: "Salary and other money in",
     spentHint: "After refunds, card bills counted once",
-    leftHint: "After spending and savings",
+    leftHint: "Income minus spending",
     review: (n: number) => `${plural(n, "transaction needs", "transactions need")} a look`,
     curveTitle: "Spending through the month",
     curveByDay: (day: number, month: string) => `by day ${day} in ${month}`,

@@ -361,7 +361,8 @@ export function periodSummary(db: Db, args: DateRange, opts: { now?: Date } = {}
     series,
     inProgress,
     previous: { ...before, spending: prevSpending, sameTime, series: prev.series },
-    left: t.income - t.spending - t.transfers,
+    // Income minus spending: money moved to savings is shown next to it, not taken off (owner, 2026-12-06).
+    left: t.income - t.spending,
     comparison: compareSpending(t.spending, sameTime),
     average: monthAverageCurve(db, range, undefined, opts.now),
   };
