@@ -62,14 +62,12 @@ export function seedDemo(db: Db, today: Date): void {
   // About six months of history up to today, card bills included.
   const drafts = makeDrafts(todayIso);
 
-  createCategory(db, { name: "Rent", kind: "expense", parentId: categoryId(db, "Home & Bills"), emoji: "🔑", color: "#9CBF7C" });
   // spec 34: level 3 examples. New profiles no longer get these (F94), so the Demo makes its own.
   for (const [parent, name, emoji, color] of [
-    ["Groceries", "Weekly shop", "🥦", "#74AC76"],
-    ["Groceries", "Top-up", "🥛", "#96C696"],
-    ["Groceries", "Specialty food", "🧀", "#A9BE78"],
-    ["Transport", "Bus", "🚍", "#5BA4CC"],
-    ["Transport", "Train", "🚆", "#74BEDA"],
+    ["Supermarket", "Weekly shop", "🥦", "#74AC76"],
+    ["Supermarket", "Top-up", "🥛", "#96C696"],
+    ["Public transport", "Bus", "🚍", "#5BA4CC"],
+    ["Public transport", "Train", "🚆", "#74BEDA"],
   ] as const) {
     createCategory(db, { name, kind: "expense", parentId: categoryId(db, parent), emoji, color });
   }
@@ -105,10 +103,10 @@ export function seedDemo(db: Db, today: Date): void {
   // Sorted by hand: Bit transfers to friends, and one big dentist bill.
   const byText = (text: string) => listTransactions(db, { search: text }).map((r) => r.id);
   const bits = byText("העברה ב-BIT").filter((id, i) => i > 0);
-  if (bits.length > 0) updateTransactions(db, bits, { categoryId: categoryId(db, "Gifts & Donations") }, now);
+  if (bits.length > 0) updateTransactions(db, bits, { categoryId: categoryId(db, "Gifts & donations") }, now);
   updateTransactions(db, byText("מרפאת שיניים"), { categoryId: categoryId(db, "Health") }, now);
   // spec 34: rows on level 3 categories. Big supermarket trips are the weekly
-  // shop, AM:PM is a top-up, Rav-Kav loads are the bus; the rest stay on Groceries.
+  // shop, AM:PM is a top-up, Rav-Kav loads are the bus; the rest stay on Supermarket.
   const weekly = [...listTransactions(db, { search: "שופרסל" }), ...listTransactions(db, { search: "רמי לוי" })]
     .filter((r) => r.amount <= -30_000)
     .map((r) => r.id);
@@ -145,13 +143,13 @@ export function seedDemo(db: Db, today: Date): void {
  * the third well under. Round ₪10 amounts, like a person would type.
  * spec 37: then nested budgets and a total, as the Budgets page would have
  * them: two level 3 budgets inside the first, each subcategory's group and
- * Home & Bills at their usual month (at least what sits inside), and a
+ * Home at their usual month (at least what sits inside), and a
  * total that leaves about a sixth still to split.
  */
 function addBudgets(db: Db, today: IsoDate): void {
   const { from, until } = monthBounds(today.slice(0, 7));
   // Rent and bills are fixed amounts, a poor show for a budget.
-  const bills = categoryId(db, "Home & Bills");
+  const bills = categoryId(db, "Home");
   // Level 2 only (spec 34): none sits inside another, so no budget holds a bigger one.
   const all = listCategories(db);
   const topLevel = new Set(all.filter((c) => c.parentId === null).map((c) => c.id));
@@ -201,11 +199,11 @@ const later = (a: IsoDate, b: IsoDate): IsoDate => (a > b ? a : b);
 /** Rows typed into the cash wallet, the days after the ATM withdrawal (`ATM_DAYS_AGO`). */
 const ATM_DAYS_AGO = 6;
 const CASH: { daysAgo: number; amount: Agorot; description: string; category?: string; note?: string }[] = [
-  { daysAgo: 5, amount: -1800, description: "קפה ברחוב", category: "Coffee & Cafes" },
-  { daysAgo: 4, amount: -6400, description: "שוק הכרמל", category: "Groceries", note: "Fruit and vegetables for the week" },
-  { daysAgo: 3, amount: -3200, description: "פלאפל", category: "Restaurants", note: "Lunch with Noa" },
+  { daysAgo: 5, amount: -1800, description: "קפה ברחוב", category: "Small treats" },
+  { daysAgo: 4, amount: -6400, description: "שוק הכרמל", category: "Local groceries", note: "Fruit and vegetables for the week" },
+  { daysAgo: 3, amount: -3200, description: "פלאפל", category: "Restaurants & cafes", note: "Lunch with Noa" },
   { daysAgo: 2, amount: 20000, description: "מזומן מסבתא", note: "Birthday money" },
-  { daysAgo: 1, amount: -1000, description: "חניה ברחוב", category: "Parking" },
+  { daysAgo: 1, amount: -1000, description: "חניה ברחוב", category: "Car" },
 ];
 
 function makeDrafts(today: IsoDate): Draft[] {
@@ -263,6 +261,9 @@ function makeDrafts(today: IsoDate): Draft[] {
       add(day(14), { account: "everyday", amount: -39900, description: "איקאה נתניה", memo: "תשלומים", installment: { number: i - 1, total: 6 } });
     }
     if (i === 2) add(day(22), { account: "everyday", amount: 15990, description: "ZARA", memo: "זיכוי" });
+    // A corner shop no rule knows: a few uncategorized rows to review (spec 48 B shows the offer counting them).
+    add(day(2), { account: "everyday", amount: -1800, description: "קיוסק אבי" });
+    add(day(4), { account: "everyday", amount: -2400, description: "קיוסק אבי" });
 
     // The online card: subscriptions and shopping abroad.
     add(day(12), { account: "online", amount: -2190, description: "SPOTIFY" });

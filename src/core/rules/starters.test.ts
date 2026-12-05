@@ -2,7 +2,8 @@
 // categories the user renamed or removed, and become ordinary list rules.
 
 import { describe, expect, it } from "vitest";
-import { openDatabase, type Db } from "../db";
+import { DatabaseSync } from "node:sqlite";
+import { MIGRATIONS, type Db } from "../db";
 import { ingest } from "../ledger/ingest";
 import { NOW, bank, card, categoryId, charge, idOf, snapshot, txn } from "../testing/ledger";
 import { lastRunId, ruleFields, textValues } from "../testing/rules";
@@ -15,8 +16,23 @@ import { listTransactions } from "../ledger/queries";
 import { CARD_SPENDS } from "../demo/shops";
 import { normalizeText } from "./match";
 
+/**
+ * A new profile as it was before 0018 (spec 48): the starter lists still point at the old default
+ * categories, which existing profiles keep. A request for the lead: point them at the new tree.
+ */
+function oldDefaults(): Db {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON;");
+  db.exec("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)");
+  for (const m of MIGRATIONS.filter((x) => x.version < 18)) {
+    db.exec(m.sql);
+    db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, '')").run(m.version);
+  }
+  return db;
+}
+
 function ledger(): Db {
-  const db = openDatabase(":memory:");
+  const db = oldDefaults();
   ingest(
     db,
     [
@@ -171,7 +187,7 @@ describe("investment and savings starter lists", () => {
   const listOf = (key: string) => STARTER_LISTS.find((l) => l.key === key);
 
   it("point at the seeded Investments and Savings, and are offered on a fresh profile", () => {
-    const db = openDatabase(":memory:");
+    const db = oldDefaults();
     const offered = starterPreview(db).lists;
     expect(offered.find((l) => l.key === "investments")?.categoryId).toBe(categoryId(db, "Investments"));
     expect(offered.find((l) => l.key === "savings")?.categoryId).toBe(categoryId(db, "Savings"));
@@ -180,7 +196,7 @@ describe("investment and savings starter lists", () => {
   });
 
   it("make a buy and a sale at a listed broker, and a deposit both ways, count as neither", () => {
-    const db = openDatabase(":memory:");
+    const db = oldDefaults();
     ingest(
       db,
       [

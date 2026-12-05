@@ -304,7 +304,13 @@ export function TransactionRow({
                   sign={moneyIn}
                   className={cn(
                     "text-[17px] leading-none",
-                    !counted ? "text-muted-foreground/70" : moneyIn ? "text-status-on-track" : "text-foreground",
+                    !counted
+                      ? "text-muted-foreground/70"
+                      : row.flow === "transfer"
+                        ? "text-kind-transfer"
+                        : moneyIn
+                          ? "text-status-on-track"
+                          : "text-foreground",
                     ignored && "line-through decoration-muted-foreground/60 decoration-1",
                   )}
                 />
