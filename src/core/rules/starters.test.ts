@@ -18,12 +18,13 @@ import { normalizeText } from "./match";
 
 /**
  * A new profile as it was before 0018 (spec 48): the old default tree, which existing profiles keep.
+ * Later migrations that touch no categories (0020, spec 55) still run.
  */
 function oldDefaults(): Db {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON;");
   db.exec("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)");
-  for (const m of MIGRATIONS.filter((x) => x.version < 18)) {
+  for (const m of MIGRATIONS.filter((x) => x.version < 18 || x.version > 19)) {
     db.exec(m.sql);
     db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, '')").run(m.version);
   }
