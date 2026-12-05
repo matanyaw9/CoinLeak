@@ -66,6 +66,7 @@ import {
 } from "./profiles";
 import { syncRanges } from "./sync-range";
 import type { SyncService } from "./sync-service";
+import { createUpdates, type UpdatesService } from "./updates";
 
 export interface HandlerDeps {
   version: string;
@@ -85,6 +86,8 @@ export interface HandlerDeps {
   dialogs?: FileDialogs;
   /** F27, F28: opens a page in the browser; Electron's unless a test passes a fake. */
   openExternal?: (url: string) => Promise<void>;
+  /** Spec 51: the updater; one that is never supported unless main passes the real one. */
+  updates?: UpdatesService;
   /** Spec 47: the clipboard and the system facts; the real ones unless a test passes fakes. */
   writeClipboard?: (text: string) => void;
   system?: DiagDeps["system"];
@@ -95,6 +98,8 @@ export function createHandlers(deps: HandlerDeps): Handlers {
   const now = deps.now ?? (() => new Date());
   return {
     ...profileHandlers(deps),
+    // spec 51: in-app updates
+    ...updateHandlers(deps.updates ?? unsupportedUpdates()),
     // spec 39: backup, restore and CSV export
     ...backupHandlers({
       dataDir,
@@ -309,4 +314,30 @@ function runningSystem(): ReturnType<DiagDeps["system"]> {
     osRelease: release(),
     arch: arch(),
   };
+}
+
+type UpdateChannel = Extract<Channel, `updates:${string}`>;
+
+/** In-app updates (spec 51): every channel only asks the updates service. */
+function updateHandlers(updates: UpdatesService): Pick<Handlers, UpdateChannel> {
+  return {
+    "updates:get": () => updates.get(),
+    "updates:check": () => updates.check(),
+    "updates:download": () => updates.download(),
+    "updates:install": () => {
+      updates.install();
+      return null;
+    },
+    "updates:setAutoCheck": (args) => {
+      if (typeof args?.on !== "boolean") throw new CodedError("BAD_REQUEST");
+      updates.setAutoCheck(args.on);
+      return null;
+    },
+    "updates:autoCheck": () => updates.autoCheck(),
+  };
+}
+
+/** For callers that pass no updater (tests): it never checks and never touches a file or the network. */
+function unsupportedUpdates(): UpdatesService {
+  return createUpdates({ supported: false, loadUpdater: () => Promise.reject(new Error("unsupported")), settingsPath: "", emit: () => undefined });
 }
