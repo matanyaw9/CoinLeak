@@ -119,7 +119,7 @@ export function QuickAdd({
         value={form.parentId ?? ""}
         onChange={(e) => setForm({ ...form, parentId: e.target.value === "" ? null : Number(e.target.value) })}
         aria-label={s.picker.formInside}
-        className="h-9 w-full rounded-lg border border-border bg-transparent px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="h-9 w-full rounded-lg border border-border bg-popover px-2 text-sm text-popover-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         <option value="">{s.picker.topLevel}</option>
         {places.map((p) => (
