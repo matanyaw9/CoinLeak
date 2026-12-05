@@ -14,9 +14,6 @@ import { createHandlers } from "./handlers";
 import { currentProfile, databasePath, readProfiles } from "./profiles";
 import type { SyncService } from "./sync-service";
 
-// Seeding the Demo profile takes a few seconds on a slow machine (the Windows CI runner hit 5 s).
-vi.setConfig({ testTimeout: 30_000 });
-
 let dir: string;
 let db: Db | undefined;
 let syncing = false;
