@@ -12,5 +12,7 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts", "src/**/*.test.tsx", "scripts/**/*.test.ts"],
     environment: "node",
+    // Tests that build the Demo profile take several seconds on the Windows CI runner.
+    testTimeout: 30_000,
   },
 });
