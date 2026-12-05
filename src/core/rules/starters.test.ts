@@ -89,7 +89,7 @@ describe("starter lists", () => {
 
   it("skip categories the user renamed or removed", () => {
     const db = ledger();
-    db.prepare("UPDATE categories SET name = 'Cafes' WHERE name = 'Coffee & Cafes'").run();
+    db.prepare("UPDATE categories SET name = 'Coffee shops' WHERE name = 'Coffee & Cafes'").run();
     db.prepare("UPDATE categories SET archived = 1 WHERE name = 'Subscriptions'").run();
     db.prepare("DELETE FROM categories WHERE name = 'Health'").run();
     expect(keys(db)).toEqual([
@@ -190,8 +190,8 @@ describe("investment and savings starter lists", () => {
     const offered = starterPreview(db).lists;
     expect(offered.find((l) => l.key === "investments")?.categoryId).toBe(categoryId(db, "Investments"));
     expect(offered.find((l) => l.key === "savings")?.categoryId).toBe(categoryId(db, "Savings"));
-    expect(listOf("investments")?.places.map((p) => p.parent)).toEqual([null, "Savings & Investments"]);
-    expect(listOf("savings")?.places.map((p) => p.parent)).toEqual([null, "Savings & Investments"]);
+    expect(listOf("investments")?.places.map((p) => p.parent)).toEqual(["Savings & Investments", null]);
+    expect(listOf("savings")?.places.map((p) => p.parent)).toEqual(["Savings & Investments", null]);
   });
 
   it("make a buy and a sale at a listed broker, and a deposit both ways, count as neither", () => {
@@ -232,19 +232,19 @@ describe("investment and savings starter lists", () => {
 // Spec 49: a new profile has the new default tree; the lists find it, old profiles keep the old places.
 describe("starter lists on the new default categories", () => {
   const NEW_PLACES: Record<string, string> = {
-    supermarkets: "Supermarket",
-    cafes: "Restaurants & cafes",
-    restaurants: "Restaurants & cafes",
-    fuel: "Car",
-    parking: "Car",
-    publicTransport: "Public transport",
+    supermarkets: "Groceries",
+    cafes: "Cafes",
+    restaurants: "Restaurants",
+    fuel: "Fuel",
+    parking: "Parking",
+    publicTransport: "Public Transport",
     pharmacies: "Health",
-    telecom: "Bills & utilities",
+    telecom: "Bills & Utilities",
     streaming: "Subscriptions",
     investments: "Investments",
     savings: "Savings",
   };
-  /** A profile just made: every migration, so the new default tree (0018). */
+  /** A profile just made: every migration, so the owner's tree (0019). */
   function newDb(): Db {
     const db = new DatabaseSync(":memory:");
     db.exec("PRAGMA foreign_keys = ON;");
@@ -264,16 +264,18 @@ describe("starter lists on the new default categories", () => {
   it("adds each list's rules to the new place, two lists sharing one category share its one list rule", () => {
     const db = newDb();
     const all = STARTER_LISTS.map((l) => l.key);
-    // 11 lists land in 9 categories: cafes + restaurants, fuel + parking.
-    expect(addStarters(db, { keys: all }).rules).toBe(9);
+    // Each of the 11 lists has its own place in the owner's tree.
+    expect(addStarters(db, { keys: all }).rules).toBe(11);
     const rules = listRules(db);
     expect(rules.map((r) => placeOf(db, r.setCategoryId as number)).sort()).toEqual(
       [...new Set(Object.values(NEW_PLACES))].sort(),
     );
-    const car = rules.find((r) => r.setCategoryId === categoryId(db, "Car"));
-    expect(car && textValues(car)).toEqual(expect.arrayContaining(["Paz", "Pango"]));
-    const cafes = rules.find((r) => r.setCategoryId === categoryId(db, "Restaurants & cafes"));
-    expect(cafes && textValues(cafes)).toEqual(expect.arrayContaining(["Aroma", "McDonald"]));
+    const fuel = rules.find((r) => r.setCategoryId === categoryId(db, "Fuel"));
+    expect(fuel && textValues(fuel)).toEqual(expect.arrayContaining(["Paz"]));
+    const cafes = rules.find((r) => r.setCategoryId === categoryId(db, "Cafes"));
+    expect(cafes && textValues(cafes)).toEqual(expect.arrayContaining(["Aroma"]));
+    const restaurants = rules.find((r) => r.setCategoryId === categoryId(db, "Restaurants"));
+    expect(restaurants && textValues(restaurants)).toEqual(expect.arrayContaining(["McDonald"]));
     // Nothing is left to offer.
     expect(keys(db)).toEqual([]);
   });
@@ -282,10 +284,10 @@ describe("starter lists on the new default categories", () => {
     const db = newDb();
     ingest(db, [bank([txn({ date: "2026-03-01", amount: -12000, description: "שופרסל דיל" })])], { now: NOW });
     addStarters(db, { keys: ["supermarkets"] });
-    expect(ruleFields(db, idOf(db, "שופרסל דיל"))).toMatchObject({ category_id: categoryId(db, "Supermarket") });
+    expect(ruleFields(db, idOf(db, "שופרסל דיל"))).toMatchObject({ category_id: categoryId(db, "Groceries") });
   });
 
-  it("previews the shared category's rows once", () => {
+  it("previews each list's own rows, both lists counted", () => {
     const db = newDb();
     ingest(
       db,
