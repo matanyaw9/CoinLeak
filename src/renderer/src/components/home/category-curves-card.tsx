@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { chartAnimation, type TooltipRow } from "@/components/charts/chart-tooltip";
 import { CategoryChooser, type ChooserDemo } from "./category-chooser";
 import { chooserItems, tickDraft } from "./chooser";
-import { pathAfterClick, pathBack } from "./chart-click";
+import { pathAfterClick, pathBack, tooltipIndex } from "./chart-click";
 import { liveChoice, sumName, type CurveChoice } from "./curve-selection";
 import { ChartMenu, JumpTooltip, TipPopup, useTip } from "./hover-tip";
 import { shotCompare, useCurveCategories, useCurveCompare, usePeriodCurveSum, usePeriodCurves } from "./period-data";
@@ -326,7 +326,7 @@ export function CategoryCurvesCard({
                     if (!tip) lastLit.current = null;
                   }}
                   onMouseMove={(st, e) => {
-                    const i = typeof st.activeTooltipIndex === "number" ? st.activeTooltipIndex : null;
+                    const i = tooltipIndex(st.activeTooltipIndex) ?? null;
                     if (i === null) return;
                     // Same day: the tooltip stays where it is, so the pointer can reach its Jump button.
                     if (tip && tip.value.i === i) showAt({ i, key: lastLit.current }, tip.x, tip.y, tip.flip);

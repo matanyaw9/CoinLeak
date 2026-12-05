@@ -27,6 +27,7 @@ import { Card, CardHeader } from "@/components/common/card";
 import { EmptyState } from "@/components/common/empty-state";
 import { Money } from "@/components/common/money";
 import { chartAnimation, ChartTooltip } from "@/components/charts/chart-tooltip";
+import { tooltipIndex as hoveredIndex } from "./chart-click";
 import { useMonthlyNet } from "./period-data";
 
 /** `net` is null for a month that came out even, so it draws no bar. */
@@ -42,7 +43,6 @@ const colorOf = (net: number) => (net > 0 ? SAVED : OVER);
 const signed = (amount: number) => ils(amount, { sign: true, decimals: false });
 const whole = (amount: number) => ils(amount, { decimals: false });
 /** Recharts names the month under the pointer by its index, as a number or a numeric string. */
-const indexOf = (index: unknown): number | undefined => (index == null || index === "" ? undefined : Number(index));
 const monthTitle = (row: MonthNet) => (row.partial ? s.net.soFar(formatMonth(row.month)) : formatMonth(row.month));
 
 export function NetCard({ range, onMonth }: { range: DateRange; onMonth: (month: IsoMonth) => void }) {
@@ -106,9 +106,9 @@ export function NetCard({ range, onMonth }: { range: DateRange; onMonth: (month:
                   margin={{ top: 4, right: 8, bottom: 0, left: 0 }}
                   barCategoryGap="28%"
                   maxBarSize={72}
-                  onMouseMove={(st) => setHover(indexOf(st.activeTooltipIndex) ?? null)}
+                  onMouseMove={(st) => setHover(hoveredIndex(st.activeTooltipIndex) ?? null)}
                   onMouseLeave={() => setHover(null)}
-                  onClick={(st) => pick(indexOf(st.activeTooltipIndex))}
+                  onClick={(st) => pick(hoveredIndex(st.activeTooltipIndex))}
                 >
                   <CartesianGrid vertical={false} stroke="var(--border)" />
                   <XAxis

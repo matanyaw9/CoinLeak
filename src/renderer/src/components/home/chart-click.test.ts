@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { Category } from "@shared/types";
 import { indexCategories } from "@/lib/categories";
-import { clickOf, pathAfterClick, pathBack } from "./chart-click";
+import { clickOf, pathAfterClick, pathBack, tooltipIndex } from "./chart-click";
 
 const cat = (id: number, parentId: number | null): Category =>
   ({ id, name: `c${id}`, parentId, kind: "expense", emoji: null, color: null, archived: false }) as Category;
@@ -33,5 +33,15 @@ describe("a click on a category", () => {
     expect(pathBack([1, 3])).toEqual([1]);
     expect(pathBack([1])).toEqual([]);
     expect(pathBack([])).toEqual([]);
+  });
+});
+
+describe("tooltipIndex", () => {
+  it("reads Recharts' index, text or number, and nothing else", () => {
+    expect(tooltipIndex("3")).toBe(3);
+    expect(tooltipIndex(0)).toBe(0);
+    expect(tooltipIndex(null)).toBeUndefined();
+    expect(tooltipIndex("")).toBeUndefined();
+    expect(tooltipIndex("x")).toBeUndefined();
   });
 });
