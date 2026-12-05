@@ -139,3 +139,18 @@ describe("framesOf", () => {
     expect(framesOf(undefined)).toBe("");
   });
 });
+
+describe("spec 51: update lines", () => {
+  it("lets a plain version through and writes anything else as ?", () => {
+    logEvent("update", "available", { version: "0.1.3" });
+    logEvent("update", "available", { version: "https://evil.example/0.1.3" });
+    logEvent("update", "downloaded", { version: "0.1.3-beta" });
+    logEvent("update", "failed", { code: "UPDATE_FAILED" });
+    const text = lines().join("\n");
+    expect(text).toContain("update available version=0.1.3");
+    expect(text).toContain("update available version=?");
+    expect(text).toContain("update downloaded version=?");
+    expect(text).toContain("update failed code=UPDATE_FAILED");
+    expect(text).not.toContain("evil");
+  });
+});

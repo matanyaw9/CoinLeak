@@ -1042,3 +1042,19 @@ export interface TroubleshootingReport {
 export interface ReportSaved {
   fileName: string;
 }
+
+// ---- spec 51: in-app updates (F108) ----
+
+/** A version the updater may show or log: three plain numbers, never text from the network. */
+export const UPDATE_VERSION = /^\d+\.\d+\.\d+$/;
+
+/** Where the update stands. `unsupported`: dev runs and anything but the installed Windows app. */
+export type UpdateState =
+  | { kind: "unsupported" }
+  | { kind: "idle" }
+  | { kind: "checking" }
+  | { kind: "upToDate" }
+  | { kind: "available"; version: string }
+  | { kind: "downloading"; percent: number }
+  | { kind: "ready"; version: string }
+  | { kind: "failed" };

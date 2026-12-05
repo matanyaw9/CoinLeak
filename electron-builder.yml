@@ -51,3 +51,11 @@ nsis:
   # No version in the name: releases/latest/download/CoinLeak-Setup.exe then
   # always gives the newest one (owner, 2026-12-05).
   artifactName: CoinLeak-Setup.${ext}
+
+# In-app updates (spec 51): packs app-update.yml so the installed app knows
+# where to look. CI still builds with --publish never and uploads the files itself.
+publish:
+  provider: github
+  owner: matanyaw9
+  repo: CoinLeak
+  releaseType: release

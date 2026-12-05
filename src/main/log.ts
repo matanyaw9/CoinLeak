@@ -8,7 +8,7 @@ import { ERROR_MESSAGES } from "@shared/errors";
 import { BROWSER_KINDS } from "./sync/find-browser";
 import { CHANNELS } from "@shared/ipc";
 import { isProviderId } from "@shared/providers";
-import { ROUTE_NAMES, WINDOW_FAILURES, type SyncStage } from "@shared/types";
+import { ROUTE_NAMES, UPDATE_VERSION, WINDOW_FAILURES, type SyncStage } from "@shared/types";
 
 export const LOG_FILE = "coinleak.log";
 export const OLD_LOG_FILE = "coinleak.1.log";
@@ -32,6 +32,7 @@ const EVENTS = {
   backup: { saved: "log", exported: "log", restored: "log", restore_failed: "error" },
   security: { blocked: "warn" },
   window: { failed: "error", dropped: "warn" },
+  update: { checked: "log", available: "log", downloaded: "log", failed: "warn", blocked: "warn", installing: "log" },
   db: { open_failed: "error" },
 } as const satisfies Record<string, Record<string, Level>>;
 
@@ -65,6 +66,7 @@ const CHECKS: Record<string, (v: unknown) => boolean> = {
   failure: isOneOf(WINDOW_FAILURES),
   via: isOneOf(["exception", "rejection"]),
   frames: (v) => typeof v === "string" && FRAMES.test(v),
+  version: (v) => typeof v === "string" && UPDATE_VERSION.test(v),
   loginMs: isCount,
   downloadMs: isCount,
   saveMs: isCount,

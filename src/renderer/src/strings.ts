@@ -1062,6 +1062,7 @@ export const s = {
     okLine: (key: string) => `OK, when it is not greyed out; ${key} for delete`,
     does: {
       help: "Show this list",
+      update: "Update CoinLeak (when an update is available)",
       find: "Search",
       selectAll: "Select every transaction shown",
       clearSelection: "Clear the selection",
@@ -1337,12 +1338,28 @@ export const s = {
     setByYouHint: "You ignored it or counted it again by hand, so this rule leaves it as it is.",
   },
 
+  // spec 51: in-app updates
+  update: {
+    available: (version: string) => `Update to ${version}`,
+    downloading: (percent: number) => `Downloading ${percent}%`,
+    restart: "Restart to update",
+    failed: "Could not get the update.",
+  },
+
   // spec 42 A
   about: {
     title: "About CoinLeak",
     version: (version: string) => `Version ${version}`,
     updates: "Check for updates",
     updatesHint: "Download the newest installer and run it. Your data stays.",
+    // spec 51
+    autoCheck: "Check for updates automatically",
+    autoCheckHint: "Looks on GitHub a few seconds after start and every 4 hours. Nothing downloads or installs until you click Update.",
+    checking: "Checking for updates…",
+    upToDate: "CoinLeak is up to date",
+    newVersion: (version: string) => `Version ${version} is ready to download`,
+    checkFailed: "Could not check for updates",
+    allVersions: "All versions",
     feedback: "Report a bug or an idea",
     feedbackHint: "Opens a new issue on GitHub in your browser. Nothing from the app is sent.",
     star: "Star CoinLeak on GitHub",
