@@ -9,13 +9,16 @@ import { refreshLedger } from "@/lib/query-keys";
 
 export { useCashWallet } from "@/lib/hooks";
 
-/** Adds a row when `id` is null, else changes that row. */
+/** Adds a row when `id` is null, else changes that row. Gives the row's id (spec 54, F114). */
 export function useSaveManual() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, input }: { id: number | null; input: ManualTransactionInput }): Promise<void> => {
-      if (id === null) await call("transactions:addManual", input);
-      else await call("transactions:editManual", { id, input });
+    mutationFn: async ({ id, input }: { id: number | null; input: ManualTransactionInput }): Promise<number> => {
+      if (id !== null) {
+        await call("transactions:editManual", { id, input });
+        return id;
+      }
+      return (await call("transactions:addManual", input)).id;
     },
     onSettled: () => refreshLedger(client),
   });
