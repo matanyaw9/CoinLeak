@@ -79,3 +79,26 @@ describe("spec 51: update controls", () => {
     expect(vi.mocked(call)).not.toHaveBeenCalled();
   });
 });
+
+/** All the plain text in a rendered tree. */
+function texts(node: ReactNode): string[] {
+  if (typeof node === "string") return [node];
+  if (Array.isArray(node)) return node.flatMap(texts);
+  if (!isValidElement<Props>(node)) return [];
+  return texts(node.props.children);
+}
+
+describe("spec 53: About on Linux", () => {
+  it("an AppImage (supported) shows the same controls as Windows, without the download hint", () => {
+    const words = texts(AboutCard({ version: "1.2.3", onReport, updates: controls }));
+    expect(words).toContain(s.about.autoCheck);
+    expect(words).not.toContain(s.about.updatesHint);
+  });
+
+  it("any other Linux run (unsupported) keeps the Releases page way and says so", () => {
+    const words = texts(AboutCard({ version: "1.2.3", onReport, updates: { ...controls, supported: false } }));
+    expect(words).toContain(s.about.updatesHint);
+    const press = buttons(AboutCard({ version: "1.2.3", onReport, updates: { ...controls, supported: false } }));
+    expect(press.map((b) => b.words)).toContain(s.about.allVersions);
+  });
+});
