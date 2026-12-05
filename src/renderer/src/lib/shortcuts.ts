@@ -25,6 +25,7 @@ export type ShortcutId =
   | "rowExtend"
   | "deleteRows"
   | "ignoreRows"
+  | "pickerNew"
   | "rowMenu"
   | "deleteForGood"
   | "dialogOk"
@@ -91,6 +92,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "rowExtend", group: "rows", listed: true, label: "Shift+↑ ↓" },
   { id: "deleteRows", group: "transactions", key: "Delete" },
   { id: "ignoreRows", group: "transactions", key: "i" },
+  // spec 52: the picker handles this itself.
+  { id: "pickerNew", group: "transactions", listed: true, label: "Enter" },
   { id: "rowMenu", group: "transactions", listed: true, label: "Menu / Shift+F10" },
   // On Trash the window hears Delete as `deleteRows`, and that page asks to delete for good.
   { id: "deleteForGood", group: "trash", key: "Delete", listed: true },
