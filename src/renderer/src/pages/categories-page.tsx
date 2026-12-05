@@ -32,6 +32,7 @@ import { TotalCard } from "@/components/budgets/total-card";
 import { DeleteDialog } from "@/components/categories/delete-dialog";
 import { DropGap } from "@/components/categories/drop-gap";
 import { useSliding } from "@/components/categories/use-sliding";
+import { useDragScroll } from "@/components/categories/use-drag-scroll";
 import { MoveDialog, useMoveCategory } from "@/components/categories/move-dialog";
 import { useKnownPlaces } from "@/components/categories/known-places";
 import { hitsElsewhere, searchCategories } from "@/components/categories/category-search";
@@ -63,6 +64,7 @@ export function CategoriesPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dragging, setDragging] = useState<Category | null>(null);
   const [over, setOver] = useState<Over>(null);
+  useDragScroll(dragging !== null);
   const mover = useMoveCategory();
   const q = search.trim();
   const placeNames = (id: number) => places.data?.get(id)?.names;
