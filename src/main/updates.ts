@@ -49,9 +49,8 @@ export interface UpdaterLike {
   disableDifferentialDownload: boolean;
   logger: null;
   on(event: "update-available" | "update-downloaded", listener: (info: { version?: unknown }) => void): unknown;
-  on(event: "update-not-available", listener: () => void): unknown;
+  on(event: "update-not-available" | "error", listener: () => void): unknown;
   on(event: "download-progress", listener: (progress: { percent?: unknown }) => void): unknown;
-  on(event: "error", listener: () => void): unknown;
   checkForUpdates(): Promise<unknown>;
   downloadUpdate(): Promise<unknown>;
   quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void;
@@ -196,7 +195,7 @@ export function createUpdates(deps: UpdatesDeps): UpdatesService {
       } catch {
         fail();
       }
-      if (state.kind === "failed") throw new CodedError("UPDATE_FAILED");
+      if ((state as UpdateState).kind === "failed") throw new CodedError("UPDATE_FAILED");
       return state;
     },
 

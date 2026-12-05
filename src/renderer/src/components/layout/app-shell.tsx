@@ -10,6 +10,7 @@ import { useShortcuts, type ShortcutHandlers } from "@/lib/use-shortcuts";
 import { KeyboardHelp } from "@/components/common/keyboard-help";
 import { findTarget } from "./find-box";
 import { AppSidebar } from "./app-sidebar";
+import { pressUpdateButton } from "./update-button";
 
 export function AppShell() {
   const scroller = useRef<HTMLElement>(null);
@@ -33,6 +34,7 @@ export function AppShell() {
   const navigate = useNavigate();
   const handlers: ShortcutHandlers = {
     help: () => setKeysOpen(true),
+    update: pressUpdateButton,
     // spec 17, 21: Ctrl+F (Cmd+F on Mac) focuses this page's search box, or Transactions' when it has none.
     find: () => {
       requestFind();

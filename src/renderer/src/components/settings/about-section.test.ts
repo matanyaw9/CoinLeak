@@ -8,7 +8,7 @@ import { ERROR_MESSAGES } from "@shared/errors";
 import { s } from "@/strings";
 import { ApiError, call } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { AboutCard } from "./about-section";
+import { AboutCard, type UpdateControls } from "./about-section";
 
 vi.mock("@/lib/api", async (original) => ({ ...(await original<typeof import("@/lib/api")>()), call: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
@@ -26,17 +26,20 @@ function buttons(node: ReactNode): { words: string; press: () => void }[] {
 }
 
 const onReport = vi.fn();
-const card = () => buttons(AboutCard({ version: "1.2.3", onReport }));
+const onCheck = vi.fn();
+const controls: UpdateControls = { supported: true, busy: false, autoCheck: true, line: null, onAutoCheck: vi.fn(), onCheck };
+const card = () => buttons(AboutCard({ version: "1.2.3", onReport, updates: controls }));
 
 beforeEach(() => {
   vi.mocked(call).mockReset().mockResolvedValue(null);
   vi.mocked(toast.error).mockReset();
   onReport.mockReset();
+  onCheck.mockReset();
 });
 
 describe("About CoinLeak", () => {
   it.each([
-    [s.about.updates, "releases"],
+    [s.about.allVersions, "releases"],
     [s.about.feedback, "feedback"],
     [s.about.star, "star"],
   ])("%s opens its fixed page", (words, link) => {
@@ -47,7 +50,7 @@ describe("About CoinLeak", () => {
   });
 
   it("has these buttons and no others", () => {
-    expect(card().map((b) => b.words)).toEqual([s.about.updates, s.about.feedback, s.about.star, s.about.report]);
+    expect(card().map((b) => b.words)).toEqual([s.about.updates, s.about.allVersions, s.about.feedback, s.about.star, s.about.report]);
   });
 
   it("opens the troubleshooting report without asking main for anything yet", () => {
@@ -60,7 +63,19 @@ describe("About CoinLeak", () => {
 
   it("says the coded message when the page cannot be opened", async () => {
     vi.mocked(call).mockRejectedValue(new ApiError({ code: "BAD_REQUEST", message: ERROR_MESSAGES.BAD_REQUEST }));
-    card()[0]?.press();
+    card()
+      .find((b) => b.words === s.about.allVersions)
+      ?.press();
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(ERROR_MESSAGES.BAD_REQUEST));
+  });
+});
+
+describe("spec 51: update controls", () => {
+  it("Check for updates asks the window to check, and does not open a page itself", () => {
+    card()
+      .find((b) => b.words === s.about.updates)
+      ?.press();
+    expect(onCheck).toHaveBeenCalledOnce();
+    expect(vi.mocked(call)).not.toHaveBeenCalled();
   });
 });
