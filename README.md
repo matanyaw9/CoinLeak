@@ -1,47 +1,98 @@
 # CoinLeak
 
-**Download for Windows:**
-[CoinLeak-Setup.exe](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak-Setup.exe)
-(the newest version; Windows 10 or 11). Windows will say "Windows protected
-your PC": click "More info", then "Run anyway". See "Install on Windows"
-below.
+**See where your money goes, without giving it to anyone.**
 
-Local-only personal finance for Israeli bank and credit card accounts.
-Press Sync, log in to your bank yourself, and see where the money goes in
-clear, friendly charts. Your data stays in one file on your computer.
-No cloud, no AI, no telemetry, and the app never asks for your bank password.
+CoinLeak downloads the transactions from your Israeli bank and credit
+cards and shows them in clear, friendly charts. Everything stays on your
+own computer: no cloud, no account to sign up for, no AI, no ads, no
+tracking. And it never asks for your bank password: you log in on the
+bank's own page, the same as always.
 
-Status: early development. See `REQUIREMENTS.md` for the plan.
+### [⬇ Download CoinLeak for Windows](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak-Setup.exe)
+
+Free and open source. Windows 10 or 11. Always the newest version.
+
+![CoinLeak's Home page: money left this month, and budgets](docs/screenshots/home.png)
+
+<sub>All screenshots show the built-in Demo profile: the numbers are made up.</sub>
+
+## What you get
+
+**How much is left this month, and per day.** The Home page opens with one
+sentence: what you have left, for how many days, and about how much that is
+a day. Below it, your budgets fill up as you spend.
+
+**Where the money went.** Follow your income as it splits into rent, food,
+savings and the rest. Point at any part to see its share, click to look
+inside, or jump straight to its transactions.
+
+![Where the money went: income flowing into categories](docs/screenshots/money-flow.png)
+
+**Month by month.** Compare this month with the last year, category by
+category, next to your average month.
+
+![Month by month: stacked bars per category, with the average month](docs/screenshots/month-by-month.png)
+
+**Every transaction, sorted for you.** Search, add notes, hide what should
+not count, and add cash you spent by hand. Credit card bills are matched
+to their purchases, so nothing is counted twice. Pending charges show as
+pending until they settle.
+
+![Transactions: a day by day list with categories and accounts](docs/screenshots/transactions.png)
+
+**Categories your way.** Up to three levels (for example Groceries &
+Shop, then Groceries, then Weekly shop), each with a monthly budget.
+Teach CoinLeak a shop once, and every future purchase there sorts itself.
+Every automatic choice is shown and can be undone.
+
+![Categories: a tree of categories, each with a budget](docs/screenshots/categories.png)
+
+**Also:** a backup to one file, a CSV for Excel, several profiles (for
+example "Me" and "Home"), a Demo profile to try things on, light and dark
+themes, and everything works from the keyboard (press `?`).
 
 ## Install on Windows
 
-1. Download `CoinLeak-Setup.exe` (link above) or pick a version on the
-   [Releases page](https://github.com/matanyaw9/CoinLeak/releases).
-   Optional: check it in PowerShell with `Get-FileHash` against
-   `SHA256SUMS.txt` on the same page.
-2. Double click it. It installs for your Windows user only, with no admin
-   prompt, and adds CoinLeak to the Start menu and the desktop.
-3. The installer is not code-signed, so Windows shows "Windows protected
-   your PC". Click "More info", then "Run anyway".
-4. Open CoinLeak from the Start menu. Sync uses Chrome if it is installed,
-   otherwise Microsoft Edge, which every Windows has.
+1. [Download `CoinLeak-Setup.exe`](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak-Setup.exe).
+2. Double-click it. Windows shows a blue box, "Windows protected your PC",
+   because CoinLeak is a small free project without a paid signing
+   certificate. Click **More info**, then **Run anyway**.
+3. CoinLeak installs for your Windows user (no admin password needed) and
+   opens. It starts on the Demo profile, so you can look around first.
+4. When you are ready, add your own profile and press **Sync**. A browser
+   window opens on your bank's login page; log in there, and CoinLeak
+   downloads your transactions and closes it.
 
-Your data lives in `%APPDATA%\CoinLeak\data`. Uninstalling from Windows
-Settings keeps it.
+Sync uses Chrome if you have it, otherwise Microsoft Edge, which every
+Windows has.
 
-**Updates:** Settings, About, "Check for updates" opens the Releases page.
-Download the newer installer and run it over the old one; your data stays.
-CoinLeak never downloads or installs anything by itself.
+**Update:** Settings, About, **Check for updates** opens the downloads
+page. Download the new installer and run it over the old one. Your data
+stays. CoinLeak never updates itself or checks the internet on its own.
 
-**Banks:** Discount Bank and Cal are tested with real accounts. The other
-banks and cards are marked "Experimental" in the app: they work against
-test pages but nobody has confirmed them with a real account yet. If one
-works (or not) for you, "Report a bug or an idea" in Settings opens a
-GitHub issue.
+**Uninstall:** Windows Settings, Apps, Installed apps, CoinLeak,
+Uninstall. Your data stays on the computer in case you come back; to
+remove it too, first use Settings, **Delete everything** in CoinLeak.
 
-**Move to another computer:** Settings, Backup and export, "Export profile"
-saves one file. On the other computer, Settings, Profiles, "Add a profile",
-"Restore from a .coinleak file" (or "Restore a backup" on the first screen).
+**Move to another computer:** Settings, Backup and export, **Export
+profile** saves one file. On the other computer, Settings, Profiles, **Add
+a profile**, **Restore from a .coinleak file**.
+
+**Check the download (optional):** each release has a `SHA256SUMS.txt`.
+In PowerShell, `Get-FileHash .\CoinLeak-Setup.exe` must show the same
+code. Every installer is built by GitHub straight from this code, with a
+public log.
+
+## Banks and cards
+
+Tested with real accounts: **Discount Bank** and **Cal**.
+
+The other Israeli banks and card companies are in the app too, marked
+**Experimental**: they work against test pages, but nobody has confirmed
+them with a real account yet. If yours works (or does not), please tell
+us: Settings, **Report a bug or an idea**. Settings, About,
+**Troubleshooting report** gives a short text with no personal data that
+helps us fix it.
 
 ## Privacy
 
@@ -85,6 +136,9 @@ Only **Discount Bank** and **Cal** have been tested with real accounts. All
 other banks and card companies are **experimental**: built from the same
 code and tested against fake pages, but not yet confirmed with a real
 account. They may fail to sync or miss transactions.
+
+
+---
 
 ## Run it (developers)
 
