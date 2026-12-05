@@ -9,6 +9,7 @@
 // Spec 31: Ctrl+A and Esc, and the column headers that sort the list.
 // Spec 36: the rows are one Tab stop with arrow keys, Delete and I act on
 // the selection or the focused row, and the Paid back dialogs open here.
+// Spec 55: Paid with (row menu, bulk bar and key P).
 // The pieces live in components/transactions; this page wires them together.
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -45,6 +46,7 @@ import { EmptyState, QueryError } from "@/components/common/empty-state";
 import { Welcome } from "@/components/common/welcome";
 import { TransactionRow } from "@/components/transactions/transaction-row";
 import { BulkBar } from "@/components/transactions/bulk-bar";
+import { usePaidWith, usePaidWithShot } from "@/components/transactions/paid-with-actions";
 import { SummaryBar } from "@/components/transactions/summary-bar";
 import { FilterChips, FilterMenu } from "@/components/transactions/list-tools";
 import { ListHeader } from "@/components/transactions/list-header";
@@ -59,7 +61,7 @@ import { useRuleEditor } from "@/components/rules/rule-editor-provider";
 import { checkState, keyTargets } from "@/components/transactions/selection";
 import { focusedRowId, useSelection } from "@/components/transactions/use-selection";
 import { DayHeader, SelectBox } from "@/components/transactions/day-header";
-import { canPayBack, rowMenu, type RowMenuActions } from "@/components/transactions/row-menu-entries";
+import { canPayBack, rowMenu, sharedPaidWith, type RowMenuActions } from "@/components/transactions/row-menu-entries";
 import { NotPaidBackDialog, PaidBackDialog } from "@/components/transactions/paid-back-dialog";
 import { offerRule } from "@/components/transactions/rule-offer";
 import { useDemoShot } from "@/components/transactions/demo-shot";
@@ -115,6 +117,9 @@ export function TransactionsPage() {
   const kept = useKept();
   const firstRun = useFirstRun();
   const rowActions = useRowActions();
+  const paidWith = usePaidWith();
+  // spec 55: the bulk bar's Paid with list, open from its button or the P key.
+  const [paidWithOpen, setPaidWithOpen] = useState(false);
   const { openEditor } = useRuleEditor();
   const addKnownPlace = useAddKnownPlace();
 
@@ -174,6 +179,7 @@ export function TransactionsPage() {
     clearSelection: selected.size > 0 ? selection.clear : undefined,
     deleteRows: rows.length > 0 ? () => trashRows(keyRows()) : undefined,
     ignoreRows: rows.length > 0 ? () => toggleIgnored(keyRows()) : undefined,
+    paidWith: selected.size > 0 ? () => setPaidWithOpen(true) : undefined,
     addCash: () => addCashOn(rows.find((r) => r.id === focusedRowId())?.date ?? null),
   });
   // Screenshot aid (dev start route only): `?shot=ctrl-a` presses Ctrl+A.
@@ -188,6 +194,7 @@ export function TransactionsPage() {
   const [paidBack, setPaidBack] = useState<Row | null>(null);
   const paidBackHint = usePaidBackShot(rows, setPaidBack);
   useRowKeysShot(rows, selection.set);
+  usePaidWithShot(rows, selection.set, setPaidWithOpen);
   useCashShots(rows, () => addCashOn(null), showCash);
 
   const makeRule = (targets: Row[], category?: Category) =>
@@ -223,6 +230,7 @@ export function TransactionsPage() {
     openNote: setNoteRow,
     editCash: (row) => setCashForm({ open: true, row, date: null }),
     openPaidBack: setPaidBack,
+    setPaidWith: paidWith.set,
     setIgnored: rowActions.setIgnored,
     trash: rowActions.trash,
     clearSelection: selection.clear,
@@ -430,12 +438,16 @@ export function TransactionsPage() {
       {selected.size > 0 && (
         <BulkBar
           count={selected.size}
-          pending={update.isPending || rowActions.busy}
+          pending={update.isPending || rowActions.busy || paidWith.busy}
           index={index}
           ignored={allIgnored(selectedRows)}
           onCategory={(c) => categorize([...selected], c)}
           onMakeRule={() => void makeRule(selectedRows)}
           onIgnore={() => rowActions.setIgnored(selectedRows, !allIgnored(selectedRows), selection.clear)}
+          paidWith={sharedPaidWith(selectedRows)}
+          onPaidWith={(value) => paidWith.set(selectedRows, value, selection.clear)}
+          paidWithOpen={paidWithOpen}
+          onPaidWithOpenChange={setPaidWithOpen}
           onTrash={() => rowActions.trash(selectedRows, selection.clear)}
           onClear={selection.clear}
         />

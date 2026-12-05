@@ -1,8 +1,8 @@
 // What the Transactions list shows (spec 17): sort and filters, kept in the
-// URL so Home links and Back work. Turns them into one core filter; core
+// URL so Home links and Back work (spec 55: Paid with is `paid=bit,none`). Turns them into one core filter; core
 // does the sorting and filtering. Spec 31: the column headers pick the sort.
 
-import type { Account, Category, Flow, TransactionFilter, TransactionSort } from "@shared/types";
+import { PAID_WITH, type Account, type Category, type Flow, type PaidWith, type TransactionFilter, type TransactionSort } from "@shared/types";
 import { s } from "@/strings";
 import { idsUnder, type CategoryIndex } from "@/lib/categories";
 import { accountLabel } from "@/components/common/chips";
@@ -57,12 +57,15 @@ export interface ListView {
   categories: (number | null)[];
   accounts: number[];
   flows: FlowChoice[];
+  /** spec 55: any of these ways to pay; `null` is Not set. */
+  paidWith: (PaidWith | null)[];
   pending: boolean;
   review: boolean;
   sort: TransactionSort;
 }
 
 const isFlowChoice = (v: string): v is FlowChoice => v in FLOW_CHOICES;
+const isPaidChoice = (v: string): v is PaidWith | "none" => v === "none" || PAID_WITH.includes(v as PaidWith);
 const isSort = (v: string | null): v is TransactionSort => SORTS.includes(v as TransactionSort);
 const ids = (raw: string | null): number[] =>
   (raw ?? "")
@@ -78,6 +81,7 @@ export function readView(params: URLSearchParams): ListView {
     categories: unique(cats.map((c) => (c === "none" ? null : Number(c))).filter((c) => c === null || (Number.isSafeInteger(c) && c > 0))),
     accounts: unique(ids(params.get("account"))),
     flows: unique((params.get("flow") ?? "").split(",").filter(isFlowChoice)),
+    paidWith: unique((params.get("paid") ?? "").split(",").filter(isPaidChoice).map((p) => (p === "none" ? null : p))),
     pending: params.get("pending") === "1",
     review: params.get("review") === "1",
     sort: isSort(sort) ? sort : "date",
@@ -91,6 +95,7 @@ export function writeView(params: URLSearchParams, view: ListView): URLSearchPar
   put("category", view.categories.map((c) => (c === null ? "none" : String(c))).join(","));
   put("account", view.accounts.join(","));
   put("flow", view.flows.join(","));
+  put("paid", view.paidWith.map((p) => p ?? "none").join(","));
   put("pending", view.pending ? "1" : null);
   put("review", view.review ? "1" : null);
   put("sort", view.sort === "date" ? null : view.sort);
@@ -108,11 +113,11 @@ export function toggle<T>(xs: T[], x: T): T[] {
 
 /** Every filter off; the sort stays. */
 export function clearFilters(view: ListView): ListView {
-  return { ...view, categories: [], accounts: [], flows: [], pending: false, review: false };
+  return { ...view, categories: [], accounts: [], flows: [], paidWith: [], pending: false, review: false };
 }
 
 export function hasFilters(view: ListView): boolean {
-  return view.categories.length + view.accounts.length + view.flows.length > 0 || view.pending || view.review;
+  return view.categories.length + view.accounts.length + view.flows.length + view.paidWith.length > 0 || view.pending || view.review;
 }
 
 /** Card bills show when asked for, by the toggle or the card bills flow. */
@@ -125,6 +130,8 @@ export interface FilterChip {
   text: string;
   /** Category chips carry their category (null: uncategorized) for the dot. */
   category?: Category | null;
+  /** Paid with chips carry their way to pay (null: not set) for the icon. */
+  paidWith?: PaidWith | null;
   /** The view with this filter taken off. */
   remove: ListView;
 }
@@ -154,6 +161,10 @@ export function chipsFor(
   for (const flow of view.flows) {
     chips.push({ key: `f${flow}`, text: s.txTools.flows[flow] ?? flow, remove: { ...view, flows: view.flows.filter((x) => x !== flow) } });
   }
+  for (const p of view.paidWith) {
+    const label = p === null ? s.paidWith.chipNotSet : s.paidWith.chip(s.paidWith.label[p]);
+    chips.push({ key: `p${p ?? "none"}`, text: label, paidWith: p, remove: { ...view, paidWith: view.paidWith.filter((x) => x !== p) } });
+  }
   if (view.pending) chips.push({ key: "pending", text: s.txTools.filter.pending, remove: { ...view, pending: false } });
   return chips;
 }
@@ -172,6 +183,7 @@ export function toFilter(
   }
   if (view.accounts.length) f.accountIds = [...view.accounts];
   if (view.flows.length) f.flows = unique(view.flows.flatMap((c) => FLOW_CHOICES[c]));
+  if (view.paidWith.length) f.paidWith = [...view.paidWith];
   if (!showsCardBills(view, base.showBills)) f.hideInternal = true;
   if (view.sort !== "date") f.sort = view.sort;
   return f;

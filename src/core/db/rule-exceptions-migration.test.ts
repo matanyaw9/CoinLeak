@@ -31,7 +31,10 @@ function databaseBefore16(): DatabaseSync {
 }
 
 const everything = (db: DatabaseSync) => ({
-  transactions: db.prepare("SELECT * FROM transactions ORDER BY id").all(),
+  // 0020 (spec 55) adds `paid_with` and `paid_with_source` later; every column before them must hold.
+  transactions: (db.prepare("SELECT * FROM transactions ORDER BY id").all() as Record<string, unknown>[]).map(
+    ({ paid_with, paid_with_source, ...rest }) => (void paid_with, void paid_with_source, rest),
+  ),
   rules: db.prepare("SELECT * FROM rules ORDER BY id").all(),
   conditions: db.prepare("SELECT * FROM rule_conditions ORDER BY id").all(),
   categories: db.prepare("SELECT * FROM categories ORDER BY id").all(),

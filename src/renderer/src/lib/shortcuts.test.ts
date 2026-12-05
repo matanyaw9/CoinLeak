@@ -268,3 +268,10 @@ describe("the settings group", () => {
     for (const k of group) expect(s.report.does[k.id]).toBeTruthy();
   });
 });
+
+describe("Paid with (spec 55)", () => {
+  it("is P on Transactions, listed with its label", () => {
+    expect(shortcutFor(press("p"), { mac: false, typing: false, overlay: false })).toBe("paidWith");
+    expect(keyFor("paidWith", false)).toBe("P");
+  });
+});

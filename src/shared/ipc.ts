@@ -22,6 +22,7 @@ import type {
   CategoryPatch,
   DateRange,
   ExclusionState,
+  PaidWithState,
   FileSaved,
   ReportSaved,
   RouteName,
@@ -75,10 +76,13 @@ export interface IpcContract {
   "categories:list": { args: undefined; result: Category[] };
   /** The rows, plus each of their days' spending and income for the day headers. */
   "transactions:list": { args: TransactionFilter; result: TransactionList };
-  /** With `excluded` in the patch, `before` holds each named row's exclusion as it was, for Undo (spec 13). */
+  /**
+   * With `excluded` in the patch, `before` holds each named row's exclusion as it was, for Undo (spec 13).
+   * With `paidWith`, `paidWithBefore` holds each row's value and source as it was (spec 55).
+   */
   "transactions:update": {
     args: { ids: number[]; patch: TransactionPatch };
-    result: { updated: number; before?: ExclusionState[] };
+    result: { updated: number; before?: ExclusionState[]; paidWithBefore?: PaidWithState[] };
   };
   /** Undo of Ignore or Count again: puts back each row's exclusion from `before`, in one step. */
   "transactions:restoreExclusions": { args: { states: ExclusionState[] }; result: { updated: number } };
