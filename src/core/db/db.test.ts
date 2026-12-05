@@ -32,7 +32,7 @@ describe("openDatabase", () => {
     const rows = db.prepare("SELECT version FROM schema_migrations ORDER BY version").all() as { version: number }[];
     expect(rows.map((r) => r.version)).toEqual(MIGRATIONS.map((m) => m.version));
     expect(db.prepare("SELECT COUNT(*) AS n FROM rule_conditions").get()).toEqual({ n: 0 });
-    expect(db.prepare("SELECT COUNT(*) AS n FROM categories WHERE kind = 'transfer'").get()).toEqual({ n: 4 }); // the four of 0018
+    expect(db.prepare("SELECT COUNT(*) AS n FROM categories WHERE kind = 'transfer'").get()).toEqual({ n: 3 }); // the three of 0019
   });
 
   it("overwrites deleted rows: secure_delete is on for a new database file", () => {

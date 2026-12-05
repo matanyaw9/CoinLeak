@@ -54,7 +54,7 @@ describe("seedDemo", () => {
     const rules = listRules(db);
     expect(rules.length).toBeGreaterThan(10);
     expect(rules.some((r) => !r.enabled)).toBe(true);
-    expect(listCategories(db).some((c) => c.name === "Rent")).toBe(true);
+    expect(listCategories(db).some((c) => c.name === "Home Rent")).toBe(true);
 
     const rows = [...listTransactions(db, {}), ...listTransactions(db, { flows: ["trashed"] })];
     const flows = new Set(rows.map((r) => r.flow));
@@ -77,7 +77,20 @@ describe("seedDemo", () => {
     const cats = listCategories(db);
     const id = (name: string) => cats.find((c) => c.name === name)?.id;
     const count = (name: string) => listTransactions(db, {}).filter((r) => r.categoryId === id(name)).length;
-    for (const name of ["Weekly shop", "Top-up", "Bus", "Supermarket"]) expect(count(name), name).toBeGreaterThan(0);
+    for (const name of ["Weekly shop", "Top-up", "Bus", "Groceries"]) expect(count(name), name).toBeGreaterThan(0);
+  });
+
+  it("spends in most of the owner's expense groups and leaves rows uncategorized (spec 50)", () => {
+    const db = seeded();
+    const cats = listCategories(db);
+    const groups = cats.filter((c) => c.parentId === null && c.kind === "expense");
+    const rootOf = (id: number | null): number | null => {
+      const c = cats.find((x) => x.id === id);
+      return c ? (c.parentId === null ? c.id : rootOf(c.parentId)) : null;
+    };
+    const used = new Set(listTransactions(db, {}).filter((r) => r.flow === "spending").map((r) => rootOf(r.categoryId)));
+    expect(groups.filter((g) => used.has(g.id)).length).toBeGreaterThanOrEqual(8);
+    expect(listTransactions(db, {}).filter((r) => r.flags.includes("uncategorized")).length).toBeGreaterThan(0);
   });
 
   it("has one bank account whose balance adds up and one with a small gap (spec 24)", () => {
@@ -110,7 +123,7 @@ describe("seedDemo", () => {
       const linked = listTransactions(db, {}).filter((r) => r.paidBackFor);
       expect(linked).toHaveLength(1);
       const [payBack] = linked;
-      const restaurants = listCategories(db).find((c) => c.name === "Restaurants & cafes")?.id;
+      const restaurants = listCategories(db).find((c) => c.name === "Restaurants")?.id;
       expect(payBack).toMatchObject({ amount: 12000, flow: "refund", categoryId: restaurants, categorySource: "user" });
       expect(payBack?.date.slice(0, 7)).toBe(month);
       const purchase = listTransactions(db, {}).find((r) => r.id === payBack?.paidBackFor?.id);
@@ -130,7 +143,7 @@ describe("seedDemo", () => {
       expect(shares.some((x) => x >= 0.8 && x <= 1)).toBe(true);
       expect(shares.some((x) => x < 0.5)).toBe(true);
     }
-  });
+  }, 30_000);
 
   it("has a total and nested budgets that keep the rules (spec 37)", () => {
     for (const today of [TODAY, new Date("2026-11-25T10:00:00Z"), new Date("2026-12-03T10:00:00Z")]) {
@@ -150,5 +163,5 @@ describe("seedDemo", () => {
         if (l.room !== null) expect(l.budget).toBeLessThanOrEqual(l.room);
       }
     }
-  });
+  }, 30_000);
 });

@@ -13,20 +13,20 @@ export interface StarterPlace {
 export interface StarterData {
   /** Stable key; the window names the list. */
   key: string;
-  /** Where the list goes: the new default tree's place first (spec 48 B), then the old tree's. The first that exists is used. */
+  /** Where the list goes: the owner's tree first (spec 50), then the places older trees had. The first that exists is used. */
   places: readonly StarterPlace[];
   names: readonly string[];
 }
 
 const car: StarterPlace = { parent: "Transportation", category: "Car", kind: "expense" };
-const restaurants: StarterPlace = { parent: "Eating out", category: "Restaurants & cafes", kind: "expense" };
+const restaurantsAndCafes: StarterPlace = { parent: "Eating out", category: "Restaurants & cafes", kind: "expense" };
 
 export const STARTER_LISTS: readonly StarterData[] = [
   {
     key: "supermarkets",
     places: [
-      { parent: "Groceries", category: "Supermarket", kind: "expense" },
       { parent: "Groceries & Shop", category: "Groceries", kind: "expense" },
+      { parent: "Groceries", category: "Supermarket", kind: "expense" },
     ],
     names: [
       "שופרסל",
@@ -58,7 +58,11 @@ export const STARTER_LISTS: readonly StarterData[] = [
   },
   {
     key: "cafes",
-    places: [restaurants, { parent: "Eating out & Treats", category: "Coffee & Cafes", kind: "expense" }],
+    places: [
+      { parent: "Eating out & Treats", category: "Cafes", kind: "expense" },
+      restaurantsAndCafes,
+      { parent: "Eating out & Treats", category: "Coffee & Cafes", kind: "expense" },
+    ],
     names: [
       "ארומה",
       "Aroma",
@@ -80,7 +84,7 @@ export const STARTER_LISTS: readonly StarterData[] = [
   },
   {
     key: "restaurants",
-    places: [restaurants, { parent: "Eating out & Treats", category: "Restaurants", kind: "expense" }],
+    places: [{ parent: "Eating out & Treats", category: "Restaurants", kind: "expense" }, restaurantsAndCafes],
     names: [
       "מקדונלד",
       "McDonald",
@@ -101,12 +105,12 @@ export const STARTER_LISTS: readonly StarterData[] = [
   },
   {
     key: "fuel",
-    places: [car, { parent: "Transportation", category: "Fuel", kind: "expense" }],
+    places: [{ parent: "Transportation", category: "Fuel", kind: "expense" }, car],
     names: ["Paz", "דלק", "Delek", "סונול", "Sonol", "דור אלון", "Dor Alon", "Ten Petrol"],
   },
   {
     key: "parking",
-    places: [car, { parent: "Transportation", category: "Parking", kind: "expense" }],
+    places: [{ parent: "Transportation", category: "Parking", kind: "expense" }, car],
     names: [
       "פנגו",
       "Pango",
@@ -121,7 +125,7 @@ export const STARTER_LISTS: readonly StarterData[] = [
   {
     key: "publicTransport",
     places: [
-      { parent: "Transportation", category: "Public transport", kind: "expense" },
+      { parent: "Transportation", category: "Public Transport", kind: "expense" },
       { parent: "Transportation", category: "Transport", kind: "expense" },
     ],
     names: [
@@ -142,8 +146,8 @@ export const STARTER_LISTS: readonly StarterData[] = [
   {
     key: "pharmacies",
     places: [
-      { parent: null, category: "Health", kind: "expense" },
       { parent: "Health & Family", category: "Health", kind: "expense" },
+      { parent: null, category: "Health", kind: "expense" },
     ],
     names: [
       "סופר-פארם",
@@ -162,8 +166,8 @@ export const STARTER_LISTS: readonly StarterData[] = [
   {
     key: "telecom",
     places: [
-      { parent: "Home", category: "Bills & utilities", kind: "expense" },
       { parent: "Home & Bills", category: "Bills & Utilities", kind: "expense" },
+      { parent: "Home", category: "Bills & utilities", kind: "expense" },
     ],
     names: [
       "פרטנר",
@@ -185,8 +189,8 @@ export const STARTER_LISTS: readonly StarterData[] = [
   {
     key: "streaming",
     places: [
-      { parent: "Personal", category: "Subscriptions", kind: "expense" },
       { parent: "Home & Bills", category: "Subscriptions", kind: "expense" },
+      { parent: "Personal", category: "Subscriptions", kind: "expense" },
     ],
     names: [
       "Netflix",
@@ -208,8 +212,8 @@ export const STARTER_LISTS: readonly StarterData[] = [
   {
     key: "investments",
     places: [
-      { parent: null, category: "Investments", kind: "transfer" },
       { parent: "Savings & Investments", category: "Investments", kind: "transfer" },
+      { parent: null, category: "Investments", kind: "transfer" },
     ],
     names: [
       "מיטב טרייד",
@@ -247,8 +251,8 @@ export const STARTER_LISTS: readonly StarterData[] = [
   {
     key: "savings",
     places: [
-      { parent: null, category: "Savings", kind: "transfer" },
       { parent: "Savings & Investments", category: "Savings", kind: "transfer" },
+      { parent: null, category: "Savings", kind: "transfer" },
     ],
     names: [
       "פיקדון",
