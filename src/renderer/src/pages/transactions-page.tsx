@@ -15,7 +15,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { ArrowLeftRight, CircleCheck, Plus, Search, SearchX } from "lucide-react";
-import type { Category, TransactionFilter, TransactionRow as Row } from "@shared/types";
+import type { Category, IsoDate, TransactionFilter, TransactionRow as Row } from "@shared/types";
 import { s } from "@/strings";
 import { showFailure } from "@/lib/failure";
 import { cn } from "@/lib/utils";
@@ -63,7 +63,7 @@ import { canPayBack, rowMenu, type RowMenuActions } from "@/components/transacti
 import { NotPaidBackDialog, PaidBackDialog } from "@/components/transactions/paid-back-dialog";
 import { offerRule } from "@/components/transactions/rule-offer";
 import { useDemoShot } from "@/components/transactions/demo-shot";
-import { ManualDialog } from "@/components/transactions/manual-dialog";
+import { ManualDialog, announceCash } from "@/components/transactions/manual-dialog";
 
 const failed = (e: unknown) => showFailure(e, s.errors.failed.update);
 
@@ -137,6 +137,28 @@ export function TransactionsPage() {
   });
   const position = useMemo(() => new Map(allIds.map((id, i) => [id, i])), [allIds]);
 
+  // spec 20: the note box of one row, and the cash form (a row to edit, or null to add).
+  const [noteRow, setNoteRow] = useState<number | null>(null);
+  const [cashForm, setCashForm] = useState<{ open: boolean; row: Row | null; date: IsoDate | null }>({ open: false, row: null, date: null });
+  // spec 54 (F112): Add cash on one day; null starts on today.
+  const addCashOn = (date: IsoDate | null) => setCashForm({ open: true, row: null, date });
+  // spec 54 (F114): Show it. The month changes, whatever hides the row is cleared, and the
+  // row is found once the list has loaded (see the effect below).
+  const [jump, setJump] = useState<{ id: number } | null>(null);
+  const shown = useRef<object | null>(null);
+  const showCash = (id: number, date: IsoDate) => {
+    setSearch("");
+    setParams((p) => writeView(p, clearFilters(readView(p))), { replace: true });
+    showMonth(date.slice(0, 7));
+    setJump({ id });
+  };
+  const listReady = tx.data !== undefined && !tx.isPlaceholderData && !tx.isFetching && search.trim() === query;
+  useEffect(() => {
+    if (jump === null || !listReady || shown.current === jump) return;
+    shown.current = jump;
+    if (rows.some((r) => r.id === jump.id)) showRow(jump.id, shotName === "cash-shown");
+  }, [jump, listReady, rows, shotName]);
+
   // spec 31: Ctrl+A selects the rows the top box would; Esc clears them.
   // spec 36: Delete moves to Trash and I toggles Ignore, on the selection or
   // else the focused row. I keeps the selection, so a second I undoes it.
@@ -152,6 +174,7 @@ export function TransactionsPage() {
     clearSelection: selected.size > 0 ? selection.clear : undefined,
     deleteRows: rows.length > 0 ? () => trashRows(keyRows()) : undefined,
     ignoreRows: rows.length > 0 ? () => toggleIgnored(keyRows()) : undefined,
+    addCash: () => addCashOn(rows.find((r) => r.id === focusedRowId())?.date ?? null),
   });
   // Screenshot aid (dev start route only): `?shot=ctrl-a` presses Ctrl+A.
   const listed = rows.length > 0;
@@ -161,13 +184,11 @@ export function TransactionsPage() {
     return () => clearTimeout(id);
   }, [shotName, listed]);
 
-  // spec 20: the note box of one row, and the cash form (a row to edit, or null to add).
-  const [noteRow, setNoteRow] = useState<number | null>(null);
-  const [cashForm, setCashForm] = useState<{ open: boolean; row: Row | null }>({ open: false, row: null });
   // spec 36: the row whose Paid back (or Not paid back) dialog is open.
   const [paidBack, setPaidBack] = useState<Row | null>(null);
   const paidBackHint = usePaidBackShot(rows, setPaidBack);
   useRowKeysShot(rows, selection.set);
+  useCashShots(rows, () => addCashOn(null), showCash);
 
   const makeRule = (targets: Row[], category?: Category) =>
     suggestFor(targets.map((r) => r.id), category).then((draft) => openEditor({ draft, optIn: true }), failed);
@@ -200,7 +221,7 @@ export function TransactionsPage() {
     makeRule: (targets) => void makeRule(targets),
     addKnownPlace,
     openNote: setNoteRow,
-    editCash: (row) => setCashForm({ open: true, row }),
+    editCash: (row) => setCashForm({ open: true, row, date: null }),
     openPaidBack: setPaidBack,
     setIgnored: rowActions.setIgnored,
     trash: rowActions.trash,
@@ -215,7 +236,7 @@ export function TransactionsPage() {
     offerRule: offer,
     index,
     openNote: setNoteRow,
-    openCash: () => setCashForm({ open: true, row: null }),
+    openCash: () => setCashForm({ open: true, row: null, date: null }),
   });
 
   const setView = (next: ListView) => setParams((p) => writeView(p, next), { replace: true });
@@ -226,7 +247,7 @@ export function TransactionsPage() {
   if (firstRun) {
     return (
       <Page title={s.transactions.title}>
-        <Welcome onAddCash={() => setCashForm({ open: true, row: null })} />
+        <Welcome onAddCash={() => setCashForm({ open: true, row: null, date: null })} />
         <ManualDialog
           open={cashForm.open}
           onOpenChange={(open) => setCashForm((f) => ({ ...f, open }))}
@@ -315,7 +336,7 @@ export function TransactionsPage() {
                 </Hint>
               )}
               <Hint label={s.cash.addHint}>
-                <Button variant="ghost" size="sm" className="ms-auto rounded-full" onClick={() => setCashForm({ open: true, row: null })}>
+                <Button variant="ghost" size="sm" className="ms-auto rounded-full" onClick={() => setCashForm({ open: true, row: null, date: null })}>
                   <Plus />
                   {s.cash.add}
                 </Button>
@@ -365,7 +386,7 @@ export function TransactionsPage() {
             <div ref={list} className={cn("pb-2 transition-opacity", tx.isPlaceholderData && "opacity-60")}>
               {groups.map((g) => (
                 <Fragment key={g.date}>
-                  {byDay && <DayHeader group={g} selected={selected} onToggle={selection.toggleMany} />}
+                  {byDay && <DayHeader group={g} selected={selected} onToggle={selection.toggleMany} onAddCash={addCashOn} />}
                   {g.rows.map((row) => (
                     <TransactionRow
                       key={row.id}
@@ -423,6 +444,8 @@ export function TransactionsPage() {
         open={cashForm.open}
         onOpenChange={(open) => setCashForm((f) => ({ ...f, open }))}
         row={cashForm.row}
+        date={cashForm.date}
+        onShow={showCash}
         index={index}
       />
       {paidBack &&
@@ -484,6 +507,45 @@ function useRowKeysShot(rows: Row[], select: (ids: Set<number>) => void): void {
       row?.querySelector<HTMLElement>("[data-row-focus]")?.focus();
     }, 400);
     return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shot, ready]);
+}
+
+/**
+ * Show it (spec 54, F114): focus the row, scroll it to the middle and let it
+ * glow for about two seconds (see `data-flash` in globals.css). `hold` keeps
+ * the glow still for a screenshot.
+ */
+function showRow(id: number, hold = false): void {
+  const row = document.querySelector<HTMLElement>(`[data-row-id="${id}"]`);
+  if (!row) return;
+  row.scrollIntoView({ block: "center" });
+  row.querySelector<HTMLElement>("[data-row-focus]")?.focus({ preventScroll: true });
+  row.setAttribute("data-flash", "");
+  if (hold) row.setAttribute("data-shot-hold", "");
+  else setTimeout(() => row.removeAttribute("data-flash"), 2000);
+}
+
+/**
+ * Screenshot aids (spec 54, dev start route only): `?shot=cash-neither` opens
+ * the Add cash form on Neither, `cash-added` shows the message with Show it,
+ * `cash-shown` jumps to a row and holds its glow, `day-plus` shows the first
+ * day's "+" as if the pointer were on it.
+ */
+function useCashShots(rows: Row[], openCash: () => void, show: (id: number, date: IsoDate) => void): void {
+  const shot = useShot();
+  const ready = rows.length > 0;
+  useEffect(() => {
+    if (!ready) return;
+    const id = setTimeout(() => {
+      if (shot === "cash-neither") openCash();
+      if (shot === "cash-added") announceCash(false, () => undefined);
+      const target = rows[2];
+      if (shot === "cash-shown" && target) show(target.id, target.date);
+      if (shot === "day-plus") document.querySelector("[data-day-header]")?.setAttribute("data-shot-hover", "");
+    }, 400);
+    return () => clearTimeout(id);
+    // Once per load: refreshed rows must not repeat it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shot, ready]);
 }

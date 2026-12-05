@@ -218,3 +218,26 @@
     pointer-events: none;
   }
 }
+
+/* Spec 54 (F114): the row Show it jumps to glows softly, then fades. */
+@keyframes cash-flash {
+  from {
+    background-color: color-mix(in oklch, var(--primary) 26%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+[data-row-id][data-flash] {
+  animation: cash-flash 2s ease-out;
+}
+/* Screenshots: hold the first frame. */
+[data-row-id][data-flash][data-shot-hold] {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-row-id][data-flash] {
+    animation: none;
+    background-color: color-mix(in oklch, var(--primary) 16%, transparent);
+  }
+}
