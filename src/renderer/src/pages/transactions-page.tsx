@@ -371,6 +371,7 @@ export function TransactionsPage() {
                       key={row.id}
                       row={row}
                       account={accountById.get(row.accountId)}
+                      paysCard={row.paysCardAccountId != null ? accountById.get(row.paysCardAccountId) : undefined}
                       index={index}
                       selected={selected.has(row.id)}
                       selecting={selected.size > 0}

@@ -241,6 +241,7 @@ function toTransactionRow(r: LedgerRow, wallet: number | null): TransactionRow {
     source: r.source,
     movedToCash: movedToCash(r, wallet),
     paidBackFor: paidBackLink(r),
+    paysCardAccountId: r.flow === "internal" && r.card_bill_account_id !== wallet ? r.card_bill_account_id : null,
   };
 }
 

@@ -127,3 +127,12 @@ describe("Mastercard, spelled either way (a user report, 2026-12-05)", () => {
     expect(readCardLine("מסטר קרד 9876")?.numbers).toEqual(["9876"]);
   });
 });
+
+describe("Isracard Direct (a user report, 2026-12-05)", () => {
+  it("reads דירקט מצטבר, with one or two yods, as a card bill", () => {
+    expect(readCardLine("דירקט מצטבר")).toEqual({ numbers: [], companies: [] });
+    expect(readCardLine("דיירקט מצטבר")).not.toBeNull();
+    // Only the card wording, not any line that says Direct.
+    expect(readCardLine("ביטוח דירקט")).toBeNull();
+  });
+});

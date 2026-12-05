@@ -723,3 +723,23 @@ describe("one bank line per card purchase (a user report, 2026-12-05)", () => {
     expect(monthSummary(db, "2026-11").spending).toBe(12345);
   });
 });
+
+describe("Isracard Direct and the card a bill pays (a user report, 2026-12-05)", () => {
+  it("a דירקט מצטבר line pairs with the card's purchases, and the row names the card it pays", () => {
+    const db = newDb();
+    ingest(db, [card("6655", [charge("2026-11-20", -4000, "SHOP A", "2026-11-21"), charge("2026-11-20", -1500, "SHOP B", "2026-11-21")])], {
+      now: NOW,
+    });
+    ingest(db, [bank([line("2026-11-21", -5500, "דירקט מצטבר")])], { now: NOW });
+
+    const bill = row(db, idOf(db, "דירקט מצטבר"));
+    expect(bill).toMatchObject({ flow: "internal", paysCardAccountId: accountId(db, "visaCal", "6655") });
+    expect(monthSummary(db, "2026-11").spending).toBe(5500);
+  });
+
+  it("an ordinary row pays no card", () => {
+    const db = newDb();
+    ingest(db, [bank([line("2026-11-21", -700, "מכולת")])], { now: NOW });
+    expect(row(db, idOf(db, "מכולת")).paysCardAccountId).toBeNull();
+  });
+});
