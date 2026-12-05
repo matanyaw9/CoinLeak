@@ -241,5 +241,7 @@ migrations are never edited.
   accounts for now.
 - Which Chromium? **Decided (spec 01): the system's Chrome, Chromium or
   Edge**, kept updated by the OS; `COINLEAK_CHROME` overrides. Windows
-  always has Edge. Linux users install Chromium from their package manager.
+  usually has Edge. Without Chrome or Edge, Brave, Vivaldi or Chromium (owner,
+  2026-12-05: a user had removed Edge). Linux users install Chromium from
+  their package manager.
 - Credit card cycle matching tolerance (days, rounding) on real data.

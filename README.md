@@ -63,8 +63,9 @@ themes, and everything works from the keyboard (press `?`).
    window opens on your bank's login page; log in there, and CoinLeak
    downloads your transactions and closes it.
 
-Sync uses Chrome if you have it, otherwise Microsoft Edge, which every
-Windows has.
+Sync uses a browser you already have: Chrome, Microsoft Edge (part of
+Windows, unless someone removed it), Brave, Vivaldi or Chromium, in that
+order. If none is there, install Chrome (free).
 
 **Update:** Settings, About, **Check for updates** opens the downloads
 page. Download the new installer and run it over the old one. Your data

@@ -28,7 +28,8 @@ Never run the built installer under wine.
 No extra install step: electron-builder needs no install scripts, and the
 app has no native modules to rebuild (`node:sqlite` is built into
 Electron). Puppeteer's browser download never runs (install scripts are off
-in `.npmrc`); the app always uses the system Edge or Chrome.
+in `.npmrc`); the app always uses a browser already installed (Chrome,
+Edge, Brave, Vivaldi or Chromium).
 
 ## Check it
 
