@@ -159,8 +159,8 @@ describe("migration 0011 (balance snapshots)", () => {
 
     migrate(db);
 
-    // 0014 (spec 33) adds `transactions.paid_back_for` later, null on every row.
-    const rows = all("SELECT * FROM transactions ORDER BY id").map(({ paid_back_for, ...rest }) => (expect(paid_back_for).toBeNull(), rest));
+    // 0014 (spec 33) adds `transactions.paid_back_for` and 0020 (spec 55) `paid_with` and `paid_with_source` later, null on every row.
+    const rows = all("SELECT * FROM transactions ORDER BY id").map(({ paid_back_for, paid_with, paid_with_source, ...rest }) => (expect([paid_back_for, paid_with, paid_with_source]).toEqual([null, null, null]), rest));
     expect([all("SELECT * FROM accounts ORDER BY id"), rows, all("SELECT * FROM sync_runs ORDER BY id")]).toEqual(tables);
     expect(all("SELECT * FROM balance_snapshots")).toEqual([]);
     expect(all("PRAGMA foreign_key_check")).toEqual([]);

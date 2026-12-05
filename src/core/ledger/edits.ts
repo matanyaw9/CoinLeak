@@ -1,11 +1,12 @@
-// What the user changes by hand on rows: category, note and exclusion. Setting
-// one marks it as the user's, so rules and syncs leave it alone.
+// What the user changes by hand on rows: category, note, exclusion and paid
+// with. Setting one marks it as the user's, so rules and syncs leave it alone.
 
 import type { SQLInputValue } from "node:sqlite";
-import type { ExcludedSource, ExclusionState, TransactionPatch } from "@shared/types";
+import type { ExcludedSource, ExclusionState, PaidWith, PaidWithSource, PaidWithState, TransactionPatch } from "@shared/types";
 import { transaction, type Db } from "../db";
 import { applyRulesInTransaction } from "../rules/engine";
 import { applyCardBills } from "./card-bills";
+import { isPaidWith } from "./paid-with";
 import { assertIds, check, cleanNote, isId } from "./validate";
 
 /**
@@ -14,14 +15,16 @@ import { assertIds, check, cleanNote, isId } from "./validate";
  * it alone. Excluding or including a row rematches card bills, since
  * excluded bank lines are frozen, and returns each row's exclusion as it was.
  * Undo passes that back with `excludedSource`: `rule` or null hands the row
- * back to the rules, which run on it at once (spec 13).
+ * back to the rules, which run on it at once (spec 13). Setting `paidWith` (spec 55)
+ * is the user's choice too; null clears it. Each row's value and source as they
+ * were come back in `paidWithBefore`, for Undo.
  */
 export function updateTransactions(
   db: Db,
   ids: number[],
   patch: TransactionPatch,
   now = new Date(),
-): { updated: number; before?: ExclusionState[] } {
+): { updated: number; before?: ExclusionState[]; paidWithBefore?: PaidWithState[] } {
   assertIds(ids);
   check(typeof patch === "object" && patch !== null);
   const sets: string[] = [];
@@ -53,18 +56,29 @@ export function updateTransactions(
     sets.push("excluded = ?", "excluded_source = ?");
     params.push(patch.excluded ? 1 : 0, source);
   }
+  if (patch.paidWith !== undefined) {
+    check(patch.paidWith === null || isPaidWith(patch.paidWith));
+    // "Not set" clears both. A value is the user's unless Undo says it was a guess.
+    const paidSource = patch.paidWith === null ? null : (patch.paidWithSource ?? "user");
+    check(paidSource === null || paidSource === "user" || paidSource === "auto");
+    sets.push("paid_with = ?", "paid_with_source = ?");
+    params.push(patch.paidWith, paidSource);
+  } else {
+    check(patch.paidWithSource === undefined);
+  }
   if (sets.length === 0 || ids.length === 0) return { updated: 0 };
 
   return transaction(db, () => {
     const unique = [...new Set(ids)];
     const before = patch.excluded === undefined ? undefined : exclusionsOf(db, unique);
+    const paidWithBefore = patch.paidWith === undefined ? undefined : paidWithOf(db, unique);
     const stmt = db.prepare(`UPDATE transactions SET ${sets.join(", ")}, updated_at = ? WHERE id = ?`);
     let updated = 0;
     for (const id of unique) updated += Number(stmt.run(...params, now.toISOString(), id).changes);
     if (patch.excluded === false && source === "user") forgetPaysCard(db, unique);
     if (patch.excluded !== undefined && source !== "user") applyRulesInTransaction(db, { ids: unique }, now);
     if (patch.excluded !== undefined) applyCardBills(db);
-    return before ? { updated, before } : { updated };
+    return { updated, ...(before && { before }), ...(paidWithBefore && { paidWithBefore }) };
   });
 }
 
@@ -88,4 +102,11 @@ function exclusionsOf(db: Db, ids: number[]): ExclusionState[] {
     )
     .all(JSON.stringify(ids)) as unknown as { id: number; excluded: number; excluded_source: ExcludedSource | null }[];
   return rows.map((r) => ({ id: r.id, excluded: r.excluded === 1, excludedSource: r.excluded_source }));
+}
+
+function paidWithOf(db: Db, ids: number[]): PaidWithState[] {
+  const rows = db
+    .prepare(`SELECT id, paid_with, paid_with_source FROM transactions WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id`)
+    .all(JSON.stringify(ids)) as unknown as { id: number; paid_with: PaidWith | null; paid_with_source: PaidWithSource | null }[];
+  return rows.map((r) => ({ id: r.id, paidWith: r.paid_with, paidWithSource: r.paid_with_source }));
 }

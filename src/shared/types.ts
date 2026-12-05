@@ -125,6 +125,22 @@ export interface TransactionRow {
   paidBackFor?: PaidBackLink | null;
   /** A card bill: the card account it pays (matched), or the one card a "card bill?" line can be for, or null. Set by core. */
   paysCardAccountId?: number | null;
+  /** spec 55: how it was paid, or null for not set. A label only: no total changes. Set by core. */
+  paidWith?: PaidWith | null;
+  /** spec 55: who chose `paidWith`: the user, or a guess from the bank's text (`auto`). Set by core. */
+  paidWithSource?: PaidWithSource | null;
+}
+
+/** spec 55 (F115): the fixed list of ways to pay. Words live in the window's strings. */
+export const PAID_WITH = ["cash", "bit", "paybox", "card", "transfer", "standing_order", "other"] as const;
+export type PaidWith = (typeof PAID_WITH)[number];
+export type PaidWithSource = "user" | "auto";
+
+/** A row's "paid with" and who chose it, so Undo can put both back (spec 55). */
+export interface PaidWithState {
+  id: number;
+  paidWith: PaidWith | null;
+  paidWithSource: PaidWithSource | null;
 }
 
 /** One day's money among the listed rows: the Transactions day subtotals. */
@@ -154,6 +170,8 @@ export interface TransactionFilter {
   hideInternal?: boolean;
   /** spec 17: true keeps only pending rows, false only settled ones. */
   pending?: boolean;
+  /** spec 55: any of these ways to pay; `null` inside the list means "not set". */
+  paidWith?: (PaidWith | null)[];
   /** spec 17: row order. Defaults to `date`. */
   sort?: TransactionSort;
 }
@@ -176,6 +194,13 @@ export interface TransactionPatch {
    * which run on it at once.
    */
   excludedSource?: ExcludedSource | null;
+  /**
+   * spec 55: how it was paid; null is "Not set" and clears the source too.
+   * The user's choice, so a sync never changes it.
+   */
+  paidWith?: PaidWith | null;
+  /** Who `paidWith` belongs to, only with a `paidWith` value (for Undo). Defaults to the user. */
+  paidWithSource?: PaidWithSource;
 }
 
 export interface MonthSummary {

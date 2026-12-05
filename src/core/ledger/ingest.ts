@@ -21,6 +21,7 @@ import { applyCardBills } from "./card-bills";
 import { isIsoDate } from "./dates";
 import { SequenceCounter, dedupHash } from "./dedup";
 import { planPending, type OpenRow } from "./pending";
+import { applyPaidWith } from "./paid-with";
 
 /** Bank or card, per provider: from the registry (spec 08). */
 export const PROVIDER_KIND: Readonly<Record<ProviderId, AccountKind>> = Object.fromEntries(
@@ -89,6 +90,8 @@ export function ingest(db: Db, accounts: ScrapedAccount[], opts: IngestOptions):
     // All rows, not only this run's: a row settled with drift keeps its old
     // run but may now fall in a rule's amount range. Cheap: rows times rules.
     applyRulesInTransaction(db, "all", opts.now);
+    // spec 55: Bit and PayBox, guessed from the bank's text; a value the user chose stays.
+    applyPaidWith(db);
     db.prepare("UPDATE sync_runs SET accounts = ?, new_rows = ?, updated_rows = ? WHERE id = ?").run(
       syncing.length,
       counts.newRows,

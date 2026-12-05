@@ -38,7 +38,9 @@ describe("migration 0014 (paid back)", () => {
       { id: 2, paid_back_for: null },
     ]);
     const after = db.prepare("SELECT * FROM transactions ORDER BY id").all() as Record<string, unknown>[];
-    expect(after.map(({ paid_back_for, ...rest }) => (expect(paid_back_for).toBeNull(), rest))).toEqual(before);
+    // 0020 (spec 55) adds `paid_with` and `paid_with_source` later, null on every row.
+    const strip = ({ paid_back_for, paid_with, paid_with_source, ...rest }: Record<string, unknown>) => (expect([paid_back_for, paid_with, paid_with_source]).toEqual([null, null, null]), rest);
+    expect(after.map(strip)).toEqual(before);
   });
 
   it("sets the link to null when the purchase is deleted", () => {
