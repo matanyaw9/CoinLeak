@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { DatabaseSync } from "node:sqlite";
-import { MIGRATIONS, type Db } from "../db";
+import { MIGRATIONS, migrate, type Db } from "../db";
 import { ingest } from "../ledger/ingest";
 import { NOW, bank, card, categoryId, charge, idOf, snapshot, txn } from "../testing/ledger";
 import { lastRunId, ruleFields, textValues } from "../testing/rules";
@@ -17,8 +17,7 @@ import { CARD_SPENDS } from "../demo/shops";
 import { normalizeText } from "./match";
 
 /**
- * A new profile as it was before 0018 (spec 48): the starter lists still point at the old default
- * categories, which existing profiles keep. A request for the lead: point them at the new tree.
+ * A new profile as it was before 0018 (spec 48): the old default tree, which existing profiles keep.
  */
 function oldDefaults(): Db {
   const db = new DatabaseSync(":memory:");
@@ -191,8 +190,8 @@ describe("investment and savings starter lists", () => {
     const offered = starterPreview(db).lists;
     expect(offered.find((l) => l.key === "investments")?.categoryId).toBe(categoryId(db, "Investments"));
     expect(offered.find((l) => l.key === "savings")?.categoryId).toBe(categoryId(db, "Savings"));
-    expect(listOf("investments")?.parent).toBe("Savings & Investments");
-    expect(listOf("savings")?.parent).toBe("Savings & Investments");
+    expect(listOf("investments")?.places.map((p) => p.parent)).toEqual([null, "Savings & Investments"]);
+    expect(listOf("savings")?.places.map((p) => p.parent)).toEqual([null, "Savings & Investments"]);
   });
 
   it("make a buy and a sale at a listed broker, and a deposit both ways, count as neither", () => {
@@ -227,5 +226,107 @@ describe("investment and savings starter lists", () => {
     for (const name of fresh) {
       expect(shops.filter((shop) => shop.includes(name) || name.includes(shop)), name).toEqual([]);
     }
+  });
+});
+
+// Spec 49: a new profile has the new default tree; the lists find it, old profiles keep the old places.
+describe("starter lists on the new default categories", () => {
+  const NEW_PLACES: Record<string, string> = {
+    supermarkets: "Supermarket",
+    cafes: "Restaurants & cafes",
+    restaurants: "Restaurants & cafes",
+    fuel: "Car",
+    parking: "Car",
+    publicTransport: "Public transport",
+    pharmacies: "Health",
+    telecom: "Bills & utilities",
+    streaming: "Subscriptions",
+    investments: "Investments",
+    savings: "Savings",
+  };
+  /** A profile just made: every migration, so the new default tree (0018). */
+  function newDb(): Db {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON;");
+    migrate(db);
+    return db;
+  }
+  const placeOf = (db: Db, id: number) =>
+    (db.prepare("SELECT name FROM categories WHERE id = ?").get(id) as { name: string }).name;
+
+  it("offers every list on a fresh database, in the place the spec names", () => {
+    const db = newDb();
+    const offered = starterPreview(db).lists;
+    expect(offered.map((l) => l.key)).toEqual(STARTER_LISTS.map((l) => l.key));
+    for (const l of offered) expect(placeOf(db, l.categoryId), l.key).toBe(NEW_PLACES[l.key]);
+  });
+
+  it("adds each list's rules to the new place, two lists sharing one category share its one list rule", () => {
+    const db = newDb();
+    const all = STARTER_LISTS.map((l) => l.key);
+    // 11 lists land in 9 categories: cafes + restaurants, fuel + parking.
+    expect(addStarters(db, { keys: all }).rules).toBe(9);
+    const rules = listRules(db);
+    expect(rules.map((r) => placeOf(db, r.setCategoryId as number)).sort()).toEqual(
+      [...new Set(Object.values(NEW_PLACES))].sort(),
+    );
+    const car = rules.find((r) => r.setCategoryId === categoryId(db, "Car"));
+    expect(car && textValues(car)).toEqual(expect.arrayContaining(["Paz", "Pango"]));
+    const cafes = rules.find((r) => r.setCategoryId === categoryId(db, "Restaurants & cafes"));
+    expect(cafes && textValues(cafes)).toEqual(expect.arrayContaining(["Aroma", "McDonald"]));
+    // Nothing is left to offer.
+    expect(keys(db)).toEqual([]);
+  });
+
+  it("sorts a charge into the new place", () => {
+    const db = newDb();
+    ingest(db, [bank([txn({ date: "2026-03-01", amount: -12000, description: "שופרסל דיל" })])], { now: NOW });
+    addStarters(db, { keys: ["supermarkets"] });
+    expect(ruleFields(db, idOf(db, "שופרסל דיל"))).toMatchObject({ category_id: categoryId(db, "Supermarket") });
+  });
+
+  it("previews the shared category's rows once", () => {
+    const db = newDb();
+    ingest(
+      db,
+      [bank([txn({ date: "2026-03-01", amount: -1800, description: "ארומה" }), txn({ date: "2026-03-02", amount: -4000, description: "וולט" })])],
+      { now: NOW },
+    );
+    const preview = starterPreview(db);
+    expect(preview.lists.find((l) => l.key === "cafes")?.sorts).toBe(1);
+    expect(preview.lists.find((l) => l.key === "restaurants")?.sorts).toBe(1);
+    expect(preview.sorts).toBe(2);
+  });
+
+  it("uses the old places on an old tree database", () => {
+    const db = oldDefaults();
+    const offered = starterPreview(db).lists;
+    expect(offered).toHaveLength(STARTER_LISTS.length);
+    const old: Record<string, string> = {
+      supermarkets: "Groceries",
+      cafes: "Coffee & Cafes",
+      restaurants: "Restaurants",
+      fuel: "Fuel",
+      parking: "Parking",
+      publicTransport: "Transport",
+      pharmacies: "Health",
+      telecom: "Bills & Utilities",
+      streaming: "Subscriptions",
+      investments: "Investments",
+      savings: "Savings",
+    };
+    for (const l of offered) expect(placeOf(db, l.categoryId), l.key).toBe(old[l.key]);
+  });
+
+  it("finds a place by any case, and skips one the user renamed or moved", () => {
+    const db = newDb();
+    db.prepare("UPDATE categories SET name = 'SUPERMARKET' WHERE name = 'Supermarket'").run();
+    db.prepare("UPDATE categories SET name = 'Healthcare' WHERE name = 'Health'").run();
+    db.prepare("UPDATE categories SET archived = 1 WHERE name = 'Savings'").run();
+    const offered = keys(db);
+    expect(offered).toContain("supermarkets");
+    expect(offered).not.toContain("pharmacies");
+    expect(offered).not.toContain("savings");
+    expect(offered).toContain("investments");
   });
 });

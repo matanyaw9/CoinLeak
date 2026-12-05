@@ -3,20 +3,31 @@
 // Never added on their own: the Rules page offers them and the user picks.
 // Short or common words are left out so a list does not catch other shops.
 
+/** A seeded category: its seeded parent (null at top level), its seeded name and its kind. */
+export interface StarterPlace {
+  parent: string | null;
+  category: string;
+  kind: "expense" | "transfer";
+}
+
 export interface StarterData {
   /** Stable key; the window names the list. */
   key: string;
-  /** The seeded category, by its parent's and its own seeded name. */
-  parent: string;
-  category: string;
+  /** Where the list goes: the new default tree's place first (spec 48 B), then the old tree's. The first that exists is used. */
+  places: readonly StarterPlace[];
   names: readonly string[];
 }
+
+const car: StarterPlace = { parent: "Transportation", category: "Car", kind: "expense" };
+const restaurants: StarterPlace = { parent: "Eating out", category: "Restaurants & cafes", kind: "expense" };
 
 export const STARTER_LISTS: readonly StarterData[] = [
   {
     key: "supermarkets",
-    parent: "Groceries & Shop",
-    category: "Groceries",
+    places: [
+      { parent: "Groceries", category: "Supermarket", kind: "expense" },
+      { parent: "Groceries & Shop", category: "Groceries", kind: "expense" },
+    ],
     names: [
       "שופרסל",
       "Shufersal",
@@ -47,8 +58,7 @@ export const STARTER_LISTS: readonly StarterData[] = [
   },
   {
     key: "cafes",
-    parent: "Eating out & Treats",
-    category: "Coffee & Cafes",
+    places: [restaurants, { parent: "Eating out & Treats", category: "Coffee & Cafes", kind: "expense" }],
     names: [
       "ארומה",
       "Aroma",
@@ -70,8 +80,7 @@ export const STARTER_LISTS: readonly StarterData[] = [
   },
   {
     key: "restaurants",
-    parent: "Eating out & Treats",
-    category: "Restaurants",
+    places: [restaurants, { parent: "Eating out & Treats", category: "Restaurants", kind: "expense" }],
     names: [
       "מקדונלד",
       "McDonald",
@@ -92,14 +101,12 @@ export const STARTER_LISTS: readonly StarterData[] = [
   },
   {
     key: "fuel",
-    parent: "Transportation",
-    category: "Fuel",
+    places: [car, { parent: "Transportation", category: "Fuel", kind: "expense" }],
     names: ["Paz", "דלק", "Delek", "סונול", "Sonol", "דור אלון", "Dor Alon", "Ten Petrol"],
   },
   {
     key: "parking",
-    parent: "Transportation",
-    category: "Parking",
+    places: [car, { parent: "Transportation", category: "Parking", kind: "expense" }],
     names: [
       "פנגו",
       "Pango",
@@ -113,8 +120,10 @@ export const STARTER_LISTS: readonly StarterData[] = [
   },
   {
     key: "publicTransport",
-    parent: "Transportation",
-    category: "Transport",
+    places: [
+      { parent: "Transportation", category: "Public transport", kind: "expense" },
+      { parent: "Transportation", category: "Transport", kind: "expense" },
+    ],
     names: [
       "רב-קו",
       "רב קו",
@@ -132,8 +141,10 @@ export const STARTER_LISTS: readonly StarterData[] = [
   },
   {
     key: "pharmacies",
-    parent: "Health & Family",
-    category: "Health",
+    places: [
+      { parent: null, category: "Health", kind: "expense" },
+      { parent: "Health & Family", category: "Health", kind: "expense" },
+    ],
     names: [
       "סופר-פארם",
       "סופר פארם",
@@ -150,8 +161,10 @@ export const STARTER_LISTS: readonly StarterData[] = [
   },
   {
     key: "telecom",
-    parent: "Home & Bills",
-    category: "Bills & Utilities",
+    places: [
+      { parent: "Home", category: "Bills & utilities", kind: "expense" },
+      { parent: "Home & Bills", category: "Bills & Utilities", kind: "expense" },
+    ],
     names: [
       "פרטנר",
       "Partner",
@@ -171,8 +184,10 @@ export const STARTER_LISTS: readonly StarterData[] = [
   },
   {
     key: "streaming",
-    parent: "Home & Bills",
-    category: "Subscriptions",
+    places: [
+      { parent: "Personal", category: "Subscriptions", kind: "expense" },
+      { parent: "Home & Bills", category: "Subscriptions", kind: "expense" },
+    ],
     names: [
       "Netflix",
       "נטפליקס",
@@ -192,8 +207,10 @@ export const STARTER_LISTS: readonly StarterData[] = [
   // also a winery, "מור" and "מיטב" are common words).
   {
     key: "investments",
-    parent: "Savings & Investments",
-    category: "Investments",
+    places: [
+      { parent: null, category: "Investments", kind: "transfer" },
+      { parent: "Savings & Investments", category: "Investments", kind: "transfer" },
+    ],
     names: [
       "מיטב טרייד",
       "Meitav Trade",
@@ -229,8 +246,10 @@ export const STARTER_LISTS: readonly StarterData[] = [
   },
   {
     key: "savings",
-    parent: "Savings & Investments",
-    category: "Savings",
+    places: [
+      { parent: null, category: "Savings", kind: "transfer" },
+      { parent: "Savings & Investments", category: "Savings", kind: "transfer" },
+    ],
     names: [
       "פיקדון",
       "פקדון",
