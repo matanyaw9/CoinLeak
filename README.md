@@ -129,6 +129,36 @@ helps us fix it.
   your data if the computer is lost or stolen, which CoinLeak cannot do by
   itself.
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io),
+certificate by [SignPath Foundation](https://signpath.org).
+(Applied for in December 2026. Until the project is accepted, Windows
+releases are not signed yet.)
+
+- **How a release is made:** only from a version tag on `main`, built by
+  GitHub Actions on GitHub's own Windows machine from this repository's
+  code, with a public log (`.github/workflows/release.yml`). Nobody builds
+  or uploads a release from their own computer.
+- **Committers and reviewers:** [matanyaw9](https://github.com/matanyaw9)
+  (the project owner). Changes from anyone else, for example pull
+  requests, are reviewed by the owner before they are merged.
+- **Approvers:** [matanyaw9](https://github.com/matanyaw9). Every release
+  is approved by hand before it is signed.
+- **Privacy:** see [Privacy](#privacy) above. CoinLeak sends nothing about
+  you or your money anywhere. It goes online only when you sync (your
+  bank's own websites, in a browser window where you log in yourself) and
+  to ask GitHub whether a newer CoinLeak exists, which you can turn off in
+  Settings, About. Third-party parts: the bank downloads use
+  [israeli-bank-scrapers](https://github.com/eshaham/israeli-bank-scrapers),
+  run on your computer and only against your bank's sites; the full list
+  of components is in `THIRD-PARTY-NOTICES.md`.
+- **Installing and removing:** the installer puts CoinLeak in your Windows
+  user's folder (no admin rights), with Start menu and desktop shortcuts,
+  and an uninstaller in Windows Settings, Apps. It changes nothing else on
+  the system. Your data stays after uninstalling unless you delete it
+  first in Settings, "Delete everything".
+
 ## Disclaimer
 
 CoinLeak is an unofficial, free, open source project. It is not made by,
