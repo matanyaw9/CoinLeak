@@ -36,6 +36,7 @@ describe("list view", () => {
       categories: [null, 2],
       accounts: [7],
       flows: ["spending"],
+      paidWith: [],
       pending: true,
       review: true,
       sort: "amount_desc",
@@ -174,5 +175,34 @@ describe("the Category column sorts (owner, 2026-12-05)", () => {
   it("is kept in the address like the other sorts", () => {
     const view = readView(new URLSearchParams("sort=category_desc"));
     expect(view.sort).toBe("category_desc");
+  });
+});
+
+// Spec 55: the Paid with filter, kept in the address as `paid=bit,none`.
+describe("paid with filter", () => {
+  it("reads and writes the address, ignoring junk", () => {
+    expect(view("paid=bit,none,paybox,bitcoin,bit").paidWith).toEqual(["bit", null, "paybox"]);
+    expect(view("").paidWith).toEqual([]);
+    const v = view("paid=cash,none&sort=name");
+    const out = writeView(new URLSearchParams("shot=x"), v);
+    expect(out.get("paid")).toBe("cash,none");
+    expect(readView(out)).toEqual(v);
+    expect(writeView(new URLSearchParams("paid=bit"), { ...v, paidWith: [] }).has("paid")).toBe(false);
+  });
+
+  it("turns into the core filter, null meaning not set", () => {
+    expect(toFilter(view("paid=bit,none"), index, { ...month, showBills: true }).paidWith).toEqual(["bit", null]);
+    expect(toFilter(view(""), index, { ...month, showBills: true }).paidWith).toBeUndefined();
+  });
+
+  it("has a chip each that takes only itself off, counts as a filter, and clears with the rest", () => {
+    const v = view("paid=bit,none&flow=income");
+    const chips = chipsFor(v, index, new Map());
+    expect(chips.map((c) => c.text)).toEqual(["Income", "Paid with Bit", "Paid with: not set"]);
+    const bit = chips.find((c) => c.key === "pbit");
+    expect(bit?.paidWith).toBe("bit");
+    expect(bit?.remove.paidWith).toEqual([null]);
+    expect(hasFilters(view("paid=none"))).toBe(true);
+    expect(clearFilters(v).paidWith).toEqual([]);
   });
 });

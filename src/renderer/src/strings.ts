@@ -2,7 +2,7 @@
 // version can be added later without hunting through components.
 
 import { PROVIDERS } from "@shared/providers";
-import type { ProviderId, SyncStage } from "@shared/types";
+import type { PaidWith, ProviderId, SyncStage } from "@shared/types";
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-IL")} ${n === 1 ? one : many}`;
 
@@ -495,6 +495,31 @@ export const s = {
     makeRule: "Make a rule",
     ignore: "Ignore",
     trash: "Trash",
+  },
+  // spec 55 (F115): how a transaction was paid. A label only; no total changes.
+  paidWith: {
+    /** In the order they are listed everywhere. */
+    label: {
+      cash: "Cash",
+      bit: "Bit",
+      paybox: "PayBox",
+      card: "Card",
+      transfer: "Bank transfer",
+      standing_order: "Standing order",
+      other: "Other",
+    } satisfies Record<PaidWith, string>,
+    menu: "Paid with",
+    menuHint: "How it was paid. Only a label: no total changes.",
+    bulk: "Paid with...",
+    bulkLabel: "Paid with, for the selected transactions",
+    notSet: "Not set",
+    filter: "Paid with",
+    chip: (label: string) => `Paid with ${label}`,
+    chipNotSet: "Paid with: not set",
+    guessed: "Guessed from the bank's text. Choose it yourself to keep it.",
+    chosen: "Chosen by you",
+    done: (label: string, n: number) => (n === 1 ? `Paid with ${label}` : `${n} transactions marked as paid with ${label}`),
+    cleared: (n: number) => (n === 1 ? "Paid with cleared" : `Paid with cleared on ${n} transactions`),
   },
   cardBills: {
     show: (n: number) => (n === 1 ? "Show 1 card bill" : `Show ${n} card bills`),
@@ -1209,6 +1234,7 @@ export const s = {
       rowExtend: "Also select the row above or below",
       deleteRows: "Move to Trash (the selection, or this row)",
       ignoreRows: "Ignore, or count again",
+      paidWith: "Paid with, for the selected rows (opens the list of ways to pay)",
       pickerNew: "In a category picker, type a new name and press Enter to make it",
       rowMenu: "Open the row's menu",
       deleteForGood: "Delete for good (asks first)",
