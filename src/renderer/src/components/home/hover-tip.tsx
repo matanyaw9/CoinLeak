@@ -132,7 +132,7 @@ export interface JumpTarget {
 
 const POPUP =
   "z-50 min-w-52 origin-(--transform-origin) rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg shadow-black/10 outline-none data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 data-[starting-style]:scale-95 transition-[opacity,scale] duration-150 dark:shadow-black/40";
-const ITEM = "flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none select-none data-[highlighted]:bg-accent";
+const ITEM = "flex cursor-pointer data-[disabled]:cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm outline-none select-none data-[highlighted]:bg-accent";
 
 /**
  * A right click on a mark offers "Jump to transactions". `target` says which

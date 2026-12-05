@@ -157,7 +157,24 @@
     /* Inter's open digits and single-storey a, as in Spent. */
     font-feature-settings: "ss01", "cv11";
   }
-  button {
+  /* Whatever can be clicked shows the hand (owner, 2026-12-05). A utility
+     such as cursor-default on one element still wins: utilities beat base. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="menuitem"]:not([aria-disabled="true"]),
+  [role="menuitemcheckbox"],
+  [role="option"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  a[href],
+  summary,
+  select,
+  label:has(input:not(:disabled), button:not(:disabled), [role="checkbox"]) {
+    cursor: pointer;
+  }
+  button:disabled {
     cursor: default;
   }
   ::selection {
