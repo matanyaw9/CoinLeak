@@ -385,7 +385,10 @@ function Reason({ row, paysCard }: { row: Row; paysCard?: Account }) {
     return <ReasonChip label={label} hint={r.internalHint} />;
   }
   if (row.flow === "excluded") return <ReasonChip label={r.excluded} hint={r.excludedHint} />;
-  if (isPossibleCardBill(row)) return <ReasonChip label={r.possibleCardBill} hint={r.possibleCardBillHint} warn />;
+  if (isPossibleCardBill(row)) {
+    const label = paysCard ? r.possibleCardBillFor(s.providers[paysCard.provider].short, lastDigits(paysCard)) : r.possibleCardBill;
+    return <ReasonChip label={label} hint={r.possibleCardBillHint} warn />;
+  }
   if (row.flow === "refund") return <span className="text-[11px] text-status-on-track">{r.refund}</span>;
   return null;
 }

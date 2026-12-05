@@ -56,6 +56,7 @@ export function buildReport(input: ReportInput): string {
     lines.push("Banks:");
     const banks = bankLines(db, input.now);
     lines.push(...(banks.length > 0 ? banks : ["  none added"]));
+    lines.push(cardBillLine(db));
   }
   lines.push("", `Log (last ${LOG_LINES} lines):`, ...input.logLines.slice(-LOG_LINES));
   return `${lines.join("\n")}\n`;
@@ -176,4 +177,22 @@ export function diagHandlers(deps: DiagDeps): Pick<Handlers, DiagChannel> {
       return null;
     },
   };
+}
+
+/**
+ * Counts only (owner, 2026-12-05): card-paying bank lines matched to a card,
+ * and those marked "card bill?" that nothing matched, so a report shows
+ * whether card payments are being double counted.
+ */
+function cardBillLine(db: Db): string {
+  const one = (sql: string): number => (db.prepare(sql).get() as { n: number }).n;
+  const matched = one(
+    `SELECT COUNT(*) AS n FROM transactions t JOIN accounts a ON a.id = t.card_bill_account_id
+     WHERE t.trashed_at IS NULL AND t.gone_at IS NULL AND t.internal = 1 AND a.kind = 'card'`,
+  );
+  const unmatched = one(
+    "SELECT COUNT(*) AS n FROM transactions WHERE trashed_at IS NULL AND gone_at IS NULL AND possible_card_bill = 1",
+  );
+  const cards = one("SELECT COUNT(*) AS n FROM accounts WHERE kind = 'card'");
+  return `Card bills: ${matched} matched to a card, ${unmatched} marked "card bill?" (not matched), ${cards} cards synced`;
 }

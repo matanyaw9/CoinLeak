@@ -123,7 +123,7 @@ export interface TransactionRow {
   movedToCash?: boolean;
   /** spec 33: the purchase this money in pays back part of, or null. Set by core. */
   paidBackFor?: PaidBackLink | null;
-  /** A bank line matched as a card bill: the card account it pays, or null. Set by core. */
+  /** A card bill: the card account it pays (matched), or the one card a "card bill?" line can be for, or null. Set by core. */
   paysCardAccountId?: number | null;
 }
 

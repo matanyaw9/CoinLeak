@@ -28,6 +28,7 @@ import { monthRange, NEEDS_REVIEW_SQL, periodSummary, trendPoint } from "./perio
 import { FLOWS, assertIds, assertOptionalDate, check, isId } from "./validate";
 import { getCashWallet } from "./cash";
 import { isCashWithdrawal } from "./cash-patterns";
+import { likelyCardOf } from "./card-bills";
 
 const WITH_LEDGER = `WITH ledger AS (${LEDGER_SQL})`;
 
@@ -155,7 +156,8 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
     ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
     ORDER BY ${ORDER_SQL[sort]}`;
   const wallet = getCashWallet(db)?.id ?? null;
-  const rows = (db.prepare(sql).all(...params) as unknown as LedgerRow[]).map((r) => toTransactionRow(r, wallet));
+  const likelyCard = likelyCardOf(db);
+  const rows = (db.prepare(sql).all(...params) as unknown as LedgerRow[]).map((r) => toTransactionRow(r, wallet, likelyCard));
   // SQLite has no Hebrew-aware natural order, so names sort here.
   if (sort === "name") return rows.sort(byName);
   if (sort === "name_desc") return rows.sort(byNameDesc);
@@ -215,7 +217,7 @@ function movedToCash(r: LedgerRow, wallet: number | null): boolean {
   return r.internal_by_user === 1 && r.card_bill_account_id === null && isCashWithdrawal(r.description, r.amount);
 }
 
-function toTransactionRow(r: LedgerRow, wallet: number | null): TransactionRow {
+function toTransactionRow(r: LedgerRow, wallet: number | null, likelyCard: (description: string) => number | null): TransactionRow {
   const flags: ReviewFlag[] = [];
   if (r.flag_uncategorized) flags.push("uncategorized");
   if (r.flag_possible_card_bill) flags.push("possible_card_bill");
@@ -245,7 +247,12 @@ function toTransactionRow(r: LedgerRow, wallet: number | null): TransactionRow {
     source: r.source,
     movedToCash: movedToCash(r, wallet),
     paidBackFor: paidBackLink(r),
-    paysCardAccountId: r.flow === "internal" && r.card_bill_account_id !== wallet ? r.card_bill_account_id : null,
+    paysCardAccountId:
+      r.flow === "internal" && r.card_bill_account_id !== wallet
+        ? r.card_bill_account_id
+        : r.flag_possible_card_bill
+          ? likelyCard(r.description)
+          : null,
   };
 }
 
