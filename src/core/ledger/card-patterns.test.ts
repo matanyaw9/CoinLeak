@@ -134,6 +134,9 @@ describe("Isracard Direct (a user report, 2026-12-05)", () => {
     expect(readCardLine("דיירקט מצטבר")).not.toBeNull();
     // Any wording with Direct as a word of its own.
     expect(readCardLine("דירקט")).not.toBeNull();
+    // Hapoalim, seen 2026-12-05: a hyphen before מצטבר, and a bare דירקט on each pending charge.
+    expect(readCardLine("דירקט -מצטבר")).not.toBeNull();
+    expect(readCardLine("דירקט-מצטבר")).not.toBeNull();
     expect(readCardLine("חיוב דיירקט 1234")?.numbers).toEqual(["1234"]);
     // Inside another word (director) it is not a card.
     expect(readCardLine("דירקטוריון")).toBeNull();
