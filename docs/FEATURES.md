@@ -139,6 +139,7 @@ tests, 2026-11-27).
 | F112 | A "+" on every day in Transactions adds cash on that day | spec 54, building (wave 24) | Owner, 2026-12-06: "A small + button should be in transactions near every day offering the user to add a cash transaction on that day." |
 | F113 | Spending, Income or Neither, in color | spec 54, building (wave 24) | Owner, 2026-12-06: "there should also be a neither option, and they should have a color because they are easy to miss." |
 | F114 | "Cash added" jumps to the new row | spec 54 section 4, building (wave 24) | Owner, 2026-12-06: "The popup of a cash transaction added should be clickable and make me jump to that specific transaction (making the dates change to that specific month)." |
+| F115 | "Paid with": Cash, Bit, PayBox... on any transaction, many at once | spec 55, after wave 24 UI merges | Owner, 2026-12-06: "I want to easily also say in accounts whether it was cash, bit, paybox, i should be able to select multiple transactions and change them all at once to be cash or bit." Owner chose a label (totals unchanged), not moving money between accounts. |
 
 ## Later
 
