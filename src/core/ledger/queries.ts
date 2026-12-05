@@ -159,6 +159,7 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
   // SQLite has no Hebrew-aware natural order, so names sort here.
   if (sort === "name") return rows.sort(byName);
   if (sort === "name_desc") return rows.sort(byNameDesc);
+  if (sort === "category" || sort === "category_desc") return byCategory(db, rows, sort === "category_desc");
   return rows;
 }
 
@@ -180,7 +181,7 @@ export function dayTotals(rows: TransactionRow[]): DayTotal[] {
   return [...byDate.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 
-const SORTS: readonly TransactionSort[] = ["date", "date_asc", "amount_desc", "amount_asc", "name", "name_desc"];
+const SORTS: readonly TransactionSort[] = ["date", "date_asc", "amount_desc", "amount_asc", "name", "name_desc", "category", "category_desc"];
 // Ties fall back to the newest id first in every order, so a day's rows keep
 // the same order whichever way the days go.
 const ORDER_SQL: Record<TransactionSort, string> = {
@@ -190,6 +191,9 @@ const ORDER_SQL: Record<TransactionSort, string> = {
   amount_asc: "ABS(ledger.amount) ASC, ledger.id DESC",
   name: "ledger.id DESC",
   name_desc: "ledger.id DESC",
+  // Newest first here; the category order is applied after, keeping it within a category.
+  category: "ledger.date DESC, ledger.id DESC",
+  category_desc: "ledger.date DESC, ledger.id DESC",
 };
 const NAMES = new Intl.Collator(["he", "en"], { numeric: true, sensitivity: "base" });
 
@@ -282,4 +286,33 @@ export function trend(db: Db, months: number, opts: { now?: Date } = {}): TrendP
   check(Number.isSafeInteger(months) && months >= 1 && months <= 240);
   const last = israelMonth(opts.now ?? new Date());
   return Array.from({ length: months }, (_, i) => trendPoint(db, addMonths(last, i - months + 1)));
+}
+
+/**
+ * Sorted by the category's full path ("Groceries & Shop / Groceries"), A to Z
+ * or Z to A, uncategorized rows last either way. Rows that tie keep their
+ * order (newest first): Array.prototype.sort is stable.
+ */
+function byCategory(db: Db, rows: TransactionRow[], descending: boolean): TransactionRow[] {
+  const cats = db.prepare("SELECT id, name, parent_id FROM categories").all() as unknown as {
+    id: number;
+    name: string;
+    parent_id: number | null;
+  }[];
+  const byId = new Map(cats.map((c) => [c.id, c]));
+  const pathOf = (id: number): string => {
+    const names: string[] = [];
+    for (let c = byId.get(id); c && names.length < 4; c = c.parent_id === null ? undefined : byId.get(c.parent_id)) {
+      names.unshift(c.name.trim());
+    }
+    return names.join(" / ");
+  };
+  const paths = new Map(cats.map((c) => [c.id, pathOf(c.id)]));
+  const sign = descending ? -1 : 1;
+  return rows.sort((a, b) => {
+    const pa = a.categoryId === null ? null : (paths.get(a.categoryId) ?? null);
+    const pb = b.categoryId === null ? null : (paths.get(b.categoryId) ?? null);
+    if (pa === null || pb === null) return pa === pb ? 0 : pa === null ? 1 : -1;
+    return sign * NAMES.compare(pa, pb);
+  });
 }

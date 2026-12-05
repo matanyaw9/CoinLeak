@@ -160,3 +160,19 @@ describe("sorting from the column headers (spec 31)", () => {
     }
   });
 });
+
+describe("the Category column sorts (owner, 2026-12-05)", () => {
+  it("A to Z first, a second click flips it, and it is not grouped by day", () => {
+    expect(clickColumn("date", "category")).toBe("category");
+    expect(clickColumn("category", "category")).toBe("category_desc");
+    expect(columnOf("category_desc")).toBe("category");
+    expect(sortArrow("category")).toBe("up");
+    expect(sortArrow("category_desc")).toBe("down");
+    expect(groupsByDay("category")).toBe(false);
+  });
+
+  it("is kept in the address like the other sorts", () => {
+    const view = readView(new URLSearchParams("sort=category_desc"));
+    expect(view.sort).toBe("category_desc");
+  });
+});

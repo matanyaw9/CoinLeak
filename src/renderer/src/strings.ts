@@ -1103,6 +1103,8 @@ export const s = {
       amount_asc: "Smallest amount first",
       name: "A to Z",
       name_desc: "Z to A",
+      category: "Category A to Z",
+      category_desc: "Category Z to A",
     } as Record<string, string>,
   },
 
