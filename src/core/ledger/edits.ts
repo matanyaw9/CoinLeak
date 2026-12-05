@@ -58,8 +58,9 @@ export function updateTransactions(
   }
   if (patch.paidWith !== undefined) {
     check(patch.paidWith === null || isPaidWith(patch.paidWith));
-    // "Not set" clears both. A value is the user's unless Undo says it was a guess.
-    const paidSource = patch.paidWith === null ? null : (patch.paidWithSource ?? "user");
+    // The user's choice, "Not set" included, so a sync does not guess again (owner, 2026-12-06).
+    // Undo passes the old source back: "auto", or null for a row nobody had chosen.
+    const paidSource = patch.paidWithSource === undefined ? "user" : patch.paidWithSource;
     check(paidSource === null || paidSource === "user" || paidSource === "auto");
     sets.push("paid_with = ?", "paid_with_source = ?");
     params.push(patch.paidWith, paidSource);

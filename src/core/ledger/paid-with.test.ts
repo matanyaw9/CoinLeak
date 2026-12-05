@@ -125,11 +125,13 @@ describe("updateTransactions with paidWith", () => {
     for (const d of ["one", "two", "PAYBOX"]) expect(paid(db, d)).toEqual(["bit", "user"]);
   });
 
-  it("clears both with null", () => {
+  it("Not set is the user's choice: a sync does not guess again", () => {
     const { db, ids } = three();
     updateTransactions(db, ids, { paidWith: "cash" }, NOW);
     updateTransactions(db, ids, { paidWith: null }, NOW);
-    for (const d of ["one", "two", "PAYBOX"]) expect(paid(db, d)).toEqual([null, null]);
+    for (const d of ["one", "two", "PAYBOX"]) expect(paid(db, d)).toEqual([null, "user"]);
+    applyPaidWith(db);
+    expect(paid(db, "PAYBOX")).toEqual([null, "user"]);
   });
 
   it("gives each row's value and source back, and Undo puts them back exactly", () => {
@@ -145,7 +147,7 @@ describe("updateTransactions with paidWith", () => {
       { id: ids[2], paidWith: "paybox", paidWithSource: "auto" },
     ]);
     for (const s of done.paidWithBefore ?? []) {
-      updateTransactions(db, [s.id], s.paidWith === null ? { paidWith: null } : { paidWith: s.paidWith, paidWithSource: s.paidWithSource ?? "user" }, NOW);
+      updateTransactions(db, [s.id], { paidWith: s.paidWith, paidWithSource: s.paidWithSource }, NOW);
     }
     expect(["one", "two", "PAYBOX"].map((d) => paid(db, d))).toEqual(before);
   });
