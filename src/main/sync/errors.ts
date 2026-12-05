@@ -49,3 +49,33 @@ export function codeForThrown(e: unknown): ErrorCode {
 export function toCodedError(e: unknown): CodedError {
   return new CodedError(codeForThrown(e));
 }
+
+/** Why the library's download failed, as a fixed word for the log (never its text). A user report, Max, 2026-12-05. */
+export const FAILURE_REASONS = [
+  "unknown_transaction_type",
+  "automation_blocked",
+  "request_failed",
+  "unexpected_data",
+  "timeout",
+  "navigation",
+  "other",
+] as const;
+export type FailureReason = (typeof FAILURE_REASONS)[number];
+
+const REASON_PATTERNS: readonly [RegExp, FailureReason][] = [
+  // max.js getTransactionType: a payment plan the library has no case for stops the whole download.
+  [/^Unknown transaction type/, "unknown_transaction_type"],
+  // helpers/fetch.js assertAutomationNotBlocked: HTTP 429 or a bot-detection page.
+  [/Automation detected and blocked/, "automation_blocked"],
+  [/fetch(Get|Post)WithinPage error|Failed to fetch|NetworkError/, "request_failed"],
+  [/JSON|Unexpected token|Cannot read propert|is not a function|is not iterable/, "unexpected_data"],
+  [/timeout|timed out/i, "timeout"],
+  [/Failed to navigate|net::ERR_/, "navigation"],
+];
+
+/** Reads the library's failure only to pick a fixed reason; the text itself goes nowhere. */
+export function failureReason(result: { errorType?: string; errorMessage?: string }): FailureReason {
+  if (result.errorType === "TIMEOUT") return "timeout";
+  const text = typeof result.errorMessage === "string" ? result.errorMessage : "";
+  return REASON_PATTERNS.find(([pattern]) => pattern.test(text))?.[1] ?? "other";
+}

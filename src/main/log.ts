@@ -6,6 +6,7 @@ import { appendFileSync, readFileSync, renameSync, rmSync, statSync } from "node
 import { join } from "node:path";
 import { ERROR_MESSAGES } from "@shared/errors";
 import { BROWSER_KINDS } from "./sync/find-browser";
+import { FAILURE_REASONS } from "./sync/errors";
 import { CHANNELS } from "@shared/ipc";
 import { isProviderId } from "@shared/providers";
 import { ROUTE_NAMES, UPDATE_VERSION, WINDOW_FAILURES, type SyncStage } from "@shared/types";
@@ -25,6 +26,7 @@ const EVENTS = {
     browser: "log",
     timing: "log",
     failed: "error",
+    library_failed: "error",
     scan_failed: "warn",
     old_profile_not_deleted: "warn",
     profile_not_deleted: "warn",
@@ -61,6 +63,7 @@ const CHECKS: Record<string, (v: unknown) => boolean> = {
   stage: (v) => typeof v === "string" && Object.hasOwn(STAGES, v),
   mode: isOneOf(["quick", "full"]),
   browser: isOneOf(BROWSER_KINDS),
+  reason: isOneOf(FAILURE_REASONS),
   channel: isOneOf(CHANNELS),
   route: isOneOf(ROUTE_NAMES),
   failure: isOneOf(WINDOW_FAILURES),

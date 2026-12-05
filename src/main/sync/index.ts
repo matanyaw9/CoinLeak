@@ -7,10 +7,11 @@ import { CodedError, type ErrorCode } from "@shared/errors";
 import { isEnabledProvider, type EnabledProviderId } from "@shared/providers";
 import type { IsoDate, ProviderId, ScrapedAccount, SyncStage } from "@shared/types";
 import { withSyncBrowser, type SyncBrowserOptions, type SyncSession } from "./browser";
-import { codeForResult, toCodedError } from "./errors";
+import { codeForResult, failureReason, toCodedError } from "./errors";
 import { effectiveStartDate, requestStart } from "./history";
 import { normalizeAccounts } from "./normalize";
 import { createSelfLoginScraper, LOGIN_TIMEOUT_MS, type SelfLoginHooks, type SelfLoginScraper } from "./self-login";
+import { logEvent } from "../log";
 
 export { effectiveStartDate } from "./history";
 export { LOGIN_TIMEOUT_MS } from "./self-login";
@@ -125,6 +126,8 @@ async function download(
   try {
     const result = await Promise.race([scraping, session.stopped, timeout]);
     const code = result.success ? codeForResult(result) : (session.stopReason() ?? loginFailure ?? codeForResult(result));
+    // The library's own failure, as a fixed reason word, so a troubleshooting report can say why.
+    if (!result.success && !session.stopReason() && !loginFailure) logEvent("sync", "library_failed", { provider, reason: failureReason(result) });
     if (code) throw new CodedError(code);
     const accounts = normalizeAccounts(provider, result.accounts ?? []);
     // Read the clock after the download: the library read it earlier, so its clamp is no later.
