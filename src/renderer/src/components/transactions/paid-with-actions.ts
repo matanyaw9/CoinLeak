@@ -20,7 +20,7 @@ export async function setPaidWith(
   const undo = async () => {
     for (const group of groupStates(paidWithBefore ?? [])) {
       const { paidWith, paidWithSource } = group[0] as PaidWithState;
-      const patch = paidWith === null ? { paidWith: null } : { paidWith, paidWithSource: paidWithSource ?? ("user" as const) };
+      const patch = { paidWith, paidWithSource };
       await call("transactions:update", { ids: group.map((st) => st.id), patch });
     }
   };

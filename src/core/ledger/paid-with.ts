@@ -33,7 +33,7 @@ export function applyPaidWith(db: Db): number {
   const rows = db
     .prepare(
       `SELECT id, description, memo, paid_with FROM transactions
-       WHERE source = 'sync' AND (paid_with IS NULL OR paid_with_source = 'auto')`,
+       WHERE source = 'sync' AND (paid_with_source IS NULL OR paid_with_source = 'auto')`,
     )
     .all() as unknown as { id: number; description: string; memo: string | null; paid_with: PaidWith | null }[];
   const set = db.prepare("UPDATE transactions SET paid_with = ?, paid_with_source = 'auto' WHERE id = ?");

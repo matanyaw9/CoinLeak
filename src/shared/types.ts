@@ -195,12 +195,12 @@ export interface TransactionPatch {
    */
   excludedSource?: ExcludedSource | null;
   /**
-   * spec 55: how it was paid; null is "Not set" and clears the source too.
-   * The user's choice, so a sync never changes it.
+   * spec 55: how it was paid; null is "Not set". Set by the user, so a sync never changes it,
+   * "Not set" included.
    */
   paidWith?: PaidWith | null;
-  /** Who `paidWith` belongs to, only with a `paidWith` value (for Undo). Defaults to the user. */
-  paidWithSource?: PaidWithSource;
+  /** Who `paidWith` belongs to, only with `paidWith` (for Undo; null: nobody chose). Defaults to the user. */
+  paidWithSource?: PaidWithSource | null;
 }
 
 export interface MonthSummary {
