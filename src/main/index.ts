@@ -19,7 +19,7 @@ import { isAppUrl, APP_ORIGIN } from "./policy";
 import { registerAppScheme, serveAppFiles } from "./protocol";
 import { hardenAllWebContents, hardenSession } from "./security";
 import { openAtStartup } from "./startup";
-import { createUpdates, loadElectronUpdater } from "./updates";
+import { createUpdates, loadElectronUpdater, updaterSupported } from "./updates";
 
 const dev = !app.isPackaged;
 const devServerUrl = dev ? process.env["ELECTRON_RENDERER_URL"] : undefined;
@@ -111,9 +111,9 @@ function start(): void {
     },
   });
   app.on("before-quit", quitAfterSync(sync, () => app.quit()));
-  // spec 51: in-app updates, only in the installed Windows app (never in dev or screenshot runs).
+  // spec 51: in-app updates, only in the installed Windows app and the Linux AppImage (never in dev or screenshot runs).
   const updates = createUpdates({
-    supported: app.isPackaged && process.platform === "win32",
+    supported: updaterSupported(process.platform, app.isPackaged, process.env),
     loadUpdater: loadElectronUpdater,
     settingsPath: join(app.getPath("userData"), "updates.json"),
     emit: (state) => {

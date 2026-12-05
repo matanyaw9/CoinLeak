@@ -1,6 +1,7 @@
 // In-app updates (spec 51, F108): looks for a new version on GitHub, and
-// downloads and installs it only when the user clicks. Windows installed app
-// only. Never logs or forwards text from the network or the library.
+// downloads and installs it only when the user clicks. The installed Windows
+// app and the Linux AppImage only (spec 53). Never logs or forwards text from
+// the network or the library.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import type { Session } from "electron";
@@ -13,6 +14,13 @@ const FIRST_CHECK_MS = 10_000;
 const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
 
 type Lib = { autoUpdater: AppUpdater };
+
+/** Windows installed app, or Linux started from an AppImage (the runtime sets APPIMAGE to its path; never log it). */
+export function updaterSupported(platform: string, isPackaged: boolean, env: { APPIMAGE?: string }): boolean {
+  if (!isPackaged) return false;
+  if (platform === "win32") return true;
+  return platform === "linux" && typeof env.APPIMAGE === "string" && env.APPIMAGE !== "";
+}
 
 /** The only hosts the updater may reach: GitHub and where it serves release files from. */
 const UPDATE_HOSTS = ["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"];
@@ -57,7 +65,7 @@ export interface UpdaterLike {
 }
 
 export interface UpdatesDeps {
-  /** True only for the installed app on Windows. Anything else never loads the library. */
+  /** True only for the installed Windows app and the Linux AppImage. Anything else never loads the library. */
   supported: boolean;
   /** Loads the updater (with its network locked). Called once, before the first check. */
   loadUpdater: () => Promise<UpdaterLike>;

@@ -11,6 +11,7 @@ import {
   isAllowedUpdateUrl,
   lockUpdaterSession,
   readAutoCheck,
+  updaterSupported,
   type UpdaterLike,
 } from "./updates";
 
@@ -65,6 +66,20 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   rmSync(dir, { recursive: true, force: true });
+});
+
+describe("spec 53: where updates work", () => {
+  it.each([
+    ["installed Windows app", "win32", true, {}, true],
+    ["Linux AppImage", "linux", true, { APPIMAGE: "/home/u/CoinLeak.AppImage" }, true],
+    ["Linux packaged without APPIMAGE", "linux", true, {}, false],
+    ["Linux with an empty APPIMAGE", "linux", true, { APPIMAGE: "" }, false],
+    ["Linux dev run", "linux", false, { APPIMAGE: "/x" }, false],
+    ["Windows dev run", "win32", false, {}, false],
+    ["macOS packaged", "darwin", true, { APPIMAGE: "/x" }, false],
+  ])("%s", (_name, platform, packaged, env, expected) => {
+    expect(updaterSupported(platform, packaged, env)).toBe(expected);
+  });
 });
 
 describe("the update steps", () => {
