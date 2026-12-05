@@ -68,6 +68,8 @@ export interface LoginPlan {
   userAgent?: string;
   /** Any one of these means logged in: the library's own Success list. */
   success: readonly SuccessCondition[];
+  /** Opened once logged in, before the download, when the user ended up on another site: the library's API calls run from this page. */
+  thenOpen?: string;
 }
 
 /**
@@ -184,6 +186,24 @@ function isracardAmexPlan(scraper: LibraryScraper): LoginPlan {
   };
 }
 
+/** Isracard's new site, where a login now lands (seen 2026-12-05); any page there except a login page. */
+export const ISRACARD_NEW_SITE = /^https:\/\/web\.isracard\.co\.il\/(?!.*login)/i;
+
+/**
+ * Isracard now sends a logged-in user to its new site, but the library's API
+ * calls still go to the old one (base-isracard-amex.js L328) from the page:
+ * open the old site again before the download.
+ */
+function isracardPlan(scraper: LibraryScraper): LoginPlan {
+  const plan = isracardAmexPlan(scraper);
+  const baseUrl = String((scraper as unknown as { baseUrl: string }).baseUrl);
+  return {
+    ...plan,
+    success: [...plan.success, ISRACARD_NEW_SITE],
+    thenOpen: `${baseUrl}/services/ProxyRequestHandler.ashx`,
+  };
+}
+
 /**
  * The library's own login reads the Authorization header of the SSO request
  * the login frame makes (visa-cal.js L262-283). Capture it the same way; if it
@@ -231,7 +251,7 @@ const PROVIDER_LOGIN: Readonly<Record<EnabledProviderId, ProviderLogin>> = {
   // Its success URL is the public home page; the download needs the token the
   // login stores (behatsdaa.js L56, L73). Only its presence is read.
   behatsdaa: { ready: async (page) => (await page.evaluate("Boolean(localStorage.getItem('userToken'))")) === true },
-  isracard: { plan: isracardAmexPlan },
+  isracard: { plan: isracardPlan },
   amex: { plan: isracardAmexPlan },
 };
 
@@ -251,6 +271,10 @@ async function selfLogin(
     await scraper.navigateTo(plan.loginUrl, plan.waitUntil);
     hooks.onWaitingForLogin();
     await waitForLogin(page, plan.success, hooks.stopped, hooks.loginTimeoutMs, hooks.pollMs, login.ready);
+    if (plan.thenOpen && new URL(page.url()).origin !== new URL(plan.thenOpen).origin) {
+      // If it fails, the download's own requests fail and say so.
+      await page.goto(plan.thenOpen, { waitUntil: "domcontentloaded" }).catch(() => {});
+    }
     capture?.loggedIn();
     hooks.onLoggedIn();
     return { success: true };
