@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { chartAnimation, type TooltipRow } from "@/components/charts/chart-tooltip";
 import { CategoryChooser, type ChooserDemo } from "./category-chooser";
 import { chooserItems, tickDraft } from "./chooser";
-import { pathAfterClick, pathBack, perBucket } from "./chart-click";
+import { pathAfterClick, pathBack } from "./chart-click";
 import { liveChoice, sumName, type CurveChoice } from "./curve-selection";
 import { ChartMenu, JumpTooltip, TipPopup, useTip } from "./hover-tip";
 import { shotCompare, useCurveCategories, useCurveCompare, usePeriodCurveSum, usePeriodCurves } from "./period-data";
@@ -121,12 +121,12 @@ export function CategoryCurvesCard({
     const row: Row = { i, title: p.title };
     for (const x of series) {
       const c = curveOf(x);
-      row[x.key] = c && perBucket(c.series)[i]?.amount;
-      if (showAverage && c?.average) row[avgKey(x.key)] = perBucket(c.average.series)[i]?.amount;
+      row[x.key] = c && c.series[i]?.amount;
+      if (showAverage && c?.average) row[avgKey(x.key)] = c.average.series[i]?.amount;
     }
     if (showPrevious && one) {
       const c = curveOf(one);
-      row.previous = c && perBucket(c.previous)[i]?.amount;
+      row.previous = c && c.previous[i]?.amount;
     }
     return row;
   });
@@ -305,7 +305,6 @@ export function CategoryCurvesCard({
                 })}
               </div>
             )}
-            <span className="ms-auto">{s.curves.perBucket(summary.bucket)}</span>
             {series.length > 0 && (showPrevious || (showAverage && !noAverage)) && (
               <span className="flex items-center gap-1.5 px-1.5">
                 <span className="w-4 border-t-2 border-dashed border-muted-foreground/70" />

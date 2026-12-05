@@ -20,12 +20,3 @@ export function pathAfterClick(path: number[], index: CategoryIndex, id: number 
 
 /** Back one level. */
 export const pathBack = (path: number[]): number[] => path.slice(0, -1);
-
-/**
- * Each bucket's own spending from a running total (spec 48 A, F103): a day's
- * amount is the total at its end less the total before it. A day with more
- * money back than spending comes out below zero, as it is.
- */
-export function perBucket<T extends { amount: number }>(running: readonly T[]): T[] {
-  return running.map((p, i) => ({ ...p, amount: p.amount - (running[i - 1]?.amount ?? 0) }));
-}

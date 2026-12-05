@@ -559,9 +559,9 @@ the app grid. Use the Demo profile or a spare one for 1 to 3.
    category and the chart's months. Right-click a slice: the same, as a
    menu. Keyboard: Tab to a chart's names, arrows move, Enter goes in,
    Backspace goes back, J jumps. `?` lists J and Backspace.
-3. **Per day (F103).** "Spending by category through the month" is the
-   last card on Home and shows each day's spending, not a running total.
-   Say if bars would read better than lines.
+3. **Last on Home (F103).** "Spending by category through the month" is the
+   last card on Home and still adds up through the month (owner chose the
+   running total after all).
 4. **Between my pockets (F105).** Categories: the third kind is called
    "Between my pockets"; its amounts in Transactions are yellow.
 5. **Rule offer counts (F107).** Sort an uncategorized transaction from a

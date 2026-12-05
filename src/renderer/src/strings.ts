@@ -427,7 +427,6 @@ export const s = {
     legendHint: "Click a name to hide or show its line. Enter looks inside it.",
     sumHint: "The categories you chose, added up",
     /** spec 48 A: what a point on a line is. */
-    perBucket: (bucket: string) => `Each point is one ${bucket}'s spending`,
     byDay: (day: number, month: string) => `by day ${day} in ${month}`,
   },
 
