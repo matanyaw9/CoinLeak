@@ -77,7 +77,7 @@ describe("seedDemo", () => {
     const cats = listCategories(db);
     const id = (name: string) => cats.find((c) => c.name === name)?.id;
     const count = (name: string) => listTransactions(db, {}).filter((r) => r.categoryId === id(name)).length;
-    for (const name of ["Weekly shop", "Top-up", "Bus", "Groceries"]) expect(count(name), name).toBeGreaterThan(0);
+    for (const name of ["Weekly shop", "Top-up", "Bus", "Supermarket"]) expect(count(name), name).toBeGreaterThan(0);
   });
 
   it("has one bank account whose balance adds up and one with a small gap (spec 24)", () => {
@@ -110,7 +110,7 @@ describe("seedDemo", () => {
       const linked = listTransactions(db, {}).filter((r) => r.paidBackFor);
       expect(linked).toHaveLength(1);
       const [payBack] = linked;
-      const restaurants = listCategories(db).find((c) => c.name === "Restaurants")?.id;
+      const restaurants = listCategories(db).find((c) => c.name === "Restaurants & cafes")?.id;
       expect(payBack).toMatchObject({ amount: 12000, flow: "refund", categoryId: restaurants, categorySource: "user" });
       expect(payBack?.date.slice(0, 7)).toBe(month);
       const purchase = listTransactions(db, {}).find((r) => r.id === payBack?.paidBackFor?.id);
