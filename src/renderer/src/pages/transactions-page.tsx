@@ -539,7 +539,7 @@ function useCashShots(rows: Row[], openCash: () => void, show: (id: number, date
     if (!ready) return;
     const id = setTimeout(() => {
       if (shot === "cash-neither") openCash();
-      if (shot === "cash-added") announceCash(false, () => undefined);
+      if (shot === "cash-added") announceCash(false, () => undefined, true);
       const target = rows[2];
       if (shot === "cash-shown" && target) show(target.id, target.date);
       if (shot === "day-plus") document.querySelector("[data-day-header]")?.setAttribute("data-shot-hover", "");
