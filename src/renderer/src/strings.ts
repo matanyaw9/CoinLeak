@@ -770,8 +770,8 @@ export const s = {
     trendPick: "Choose categories",
     trendBack: "Back",
     trendBackHint: "Back one level",
-    trendFilterHint: "Click a color to look inside it, or to go back to all spending",
-    trendPickHint: "Click a color or name to look inside it",
+    trendFilterHint: "Click a color to look inside it or show it alone, again to go back to all spending",
+    trendPickHint: "Click a color or name to look inside it or show it alone",
     trendEmptyOne: "No spending in these categories in these months.",
     flowBeyond: "Spent beyond income",
     flowFromSavings: "Back from savings",
@@ -1363,6 +1363,7 @@ export const s = {
     /** The hint under a tooltip: what a click does. */
     open: (name: string) => `Click to look inside ${name}`,
     all: "Click to go back to all categories",
+    only: (name: string) => `Click to show only ${name}`,
     back: "Back",
     backHint: "Back one level",
     insideTitle: (name: string) => `Inside ${name}`,

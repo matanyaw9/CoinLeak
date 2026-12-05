@@ -5,7 +5,6 @@
 
 import type { IsoMonth } from "@shared/types";
 import { ancestorsOf, idsUnder, type CategoryIndex, type Slice } from "@/lib/categories";
-import { clickOf } from "./chart-click";
 
 /** null is uncategorized. */
 export type TrendTicks = (number | null)[];
@@ -36,14 +35,16 @@ export type TrendAction =
   | { kind: "range"; categories: TrendTicks };
 
 /**
- * A bar segment or a legend name: a category that holds others ticks (one
- * more level down), any other goes back to all. A ticked category's own
+ * A bar segment or a legend name ticks its category: one that holds others
+ * shows its children, one that holds none shows only its own bars ("how much
+ * on Specialty food each month", owner 2026-12-05). The one shown alone, or an
+ * "Other in" segment, goes back to all. A ticked category's own
  * segment ("Other in <name>") holds nothing, though the category does.
  */
 export function clickAction(ticks: TrendTicks, index: CategoryIndex, slice: Slice): TrendAction {
   const id = slice.categoryId;
   if (id === undefined || ticks.includes(id)) return { kind: "all" };
-  return clickOf(index, id).kind === "drill" ? { kind: "tick", id } : { kind: "all" };
+  return { kind: "tick", id };
 }
 
 /** A legend name's click; null when it would change nothing (all spending, nothing to open). */

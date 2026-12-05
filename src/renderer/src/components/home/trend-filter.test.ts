@@ -44,13 +44,13 @@ describe("what a click on the month by month bars does (spec 48 A)", () => {
   const month = "2026-10";
   const slice = (id: number | null) => categorySlice(deep, id);
 
-  it("all spending: a group that holds others ticks; any other stays on all spending", () => {
+  it("all spending: any category ticks; Other stays on all spending", () => {
     expect(clickAction([], deep, slice(1))).toEqual({ kind: "tick", id: 1 });
-    expect(clickAction([], deep, slice(4))).toEqual({ kind: "all" });
-    expect(clickAction([], deep, slice(null))).toEqual({ kind: "all" });
+    expect(clickAction([], deep, slice(4))).toEqual({ kind: "tick", id: 4 });
+    expect(clickAction([], deep, slice(null))).toEqual({ kind: "tick", id: null });
     expect(clickAction([], deep, otherSlice(0))).toEqual({ kind: "all" });
     expect(legendAction([], deep, slice(1))).toEqual({ kind: "tick", id: 1 });
-    expect(legendAction([], deep, slice(4))).toBeNull();
+    expect(legendAction([], deep, slice(4))).toEqual({ kind: "tick", id: 4 });
     expect(legendAction([], deep, otherSlice(0))).toBeNull();
   });
 
@@ -61,13 +61,15 @@ describe("what a click on the month by month bars does (spec 48 A)", () => {
     expect(toggleTick([1], 2, deep)).toEqual([2]);
   });
 
-  it("ticked: no children, Other in, and Uncategorized go back to all spending", () => {
-    expect(clickAction([1], deep, slice(3))).toEqual({ kind: "all" });
-    expect(clickAction([2], deep, slice(5))).toEqual({ kind: "all" });
+  it("ticked: a category with no children shows alone; the one shown, Other in, go back to all", () => {
+    expect(clickAction([1], deep, slice(3))).toEqual({ kind: "tick", id: 3 });
+    expect(toggleTick([1], 3, deep)).toEqual([3]);
+    expect(clickAction([3], deep, slice(3))).toEqual({ kind: "all" });
+    expect(clickAction([2], deep, slice(5))).toEqual({ kind: "tick", id: 5 });
     // "Other in Groceries": Groceries' own rows, under its own (ticked) id.
     expect(clickAction([2], deep, ownRowsSlice(deep, 2))).toEqual({ kind: "all" });
     expect(clickAction([4, null], deep, slice(null))).toEqual({ kind: "all" });
-    expect(legendAction([1], deep, slice(3))).toEqual({ kind: "all" });
+    expect(legendAction([1], deep, slice(3))).toEqual({ kind: "tick", id: 3 });
   });
 
   it("a click never opens Transactions", () => {
