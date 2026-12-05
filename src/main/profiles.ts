@@ -84,12 +84,26 @@ export function addRestoredProfile(dataDir: string, name: string, fromPath: stri
   return profile;
 }
 
-/** Only one Demo profile at a time. */
+/**
+ * The next Demo profile: "demo" with "Demo" when free, then "demo-2" with
+ * "Demo 2", and so on. As many as the user wants (owner, 2026-12-05).
+ */
+export function nextDemoProfile(list: ProfileList): Profile {
+  const taken = (id: string, name: string) =>
+    list.profiles.some((p) => p.id === id || p.file === `${id}.db` || p.name.toLowerCase() === name.toLowerCase());
+  let n = 1;
+  const id = () => (n === 1 ? "demo" : `demo-${n}`);
+  const name = () => (n === 1 ? "Demo" : `Demo ${n}`);
+  while (taken(id(), name())) n++;
+  return { id: id(), name: name(), file: `${id()}.db`, demo: true };
+}
+
+/** Adds the next Demo profile to the list; the caller made its database first. */
 export function addDemoProfile(dataDir: string): Profile {
   const list = readProfiles(dataDir);
-  if (list.profiles.some((p) => p.demo)) throw new CodedError("BAD_REQUEST");
-  writeProfiles(dataDir, { ...list, profiles: [...list.profiles, DEMO_PROFILE] });
-  return DEMO_PROFILE;
+  const profile = nextDemoProfile(list);
+  writeProfiles(dataDir, { ...list, profiles: [...list.profiles, profile] });
+  return profile;
 }
 
 export function renameProfile(dataDir: string, id: string, name: string): void {
