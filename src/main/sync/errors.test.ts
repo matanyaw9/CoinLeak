@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { CodedError, ERROR_MESSAGES, toAppError } from "@shared/errors";
-import { codeForResult, codeForThrown, toCodedError } from "./errors";
+import { codeForResult, codeForThrown, toCodedError, failureReason, FAILURE_REASONS } from "./errors";
 
 const FAKE_PASSWORD = "Hunter2-FAKE-pw!";
 
@@ -96,5 +96,24 @@ describe("codeForThrown", () => {
     expect(err.code).toBe("NETWORK");
     expect(err.cause).toBeUndefined();
     expect(everythingVisible(err)).not.toContain(FAKE_PASSWORD);
+  });
+});
+
+describe("failureReason (Max, owner's friend, 2026-12-05)", () => {
+  it("names the library's failure with a fixed word", () => {
+    expect(failureReason({ errorType: "GENERIC", errorMessage: "Unknown transaction type חיוב חדש" })).toBe("unknown_transaction_type");
+    expect(failureReason({ errorType: "GENERIC", errorMessage: "Automation detected and blocked by server. Status: 429" })).toBe("automation_blocked");
+    expect(failureReason({ errorType: "GENERIC", errorMessage: "fetchGetWithinPage error: Failed to fetch, url: https://x" })).toBe("request_failed");
+    expect(failureReason({ errorType: "GENERIC", errorMessage: "Cannot read properties of undefined (reading 'Result')" })).toBe("unexpected_data");
+    expect(failureReason({ errorType: "TIMEOUT", errorMessage: "anything" })).toBe("timeout");
+    expect(failureReason({ errorType: "GENERIC", errorMessage: "Failed to navigate to https://x" })).toBe("navigation");
+    expect(failureReason({ errorType: "GENERIC", errorMessage: "something new" })).toBe("other");
+    expect(failureReason({})).toBe("other");
+  });
+
+  it("only ever returns one of the fixed words", () => {
+    const reason = failureReason({ errorMessage: "Unknown transaction type with a secret 1234" });
+    expect(FAILURE_REASONS).toContain(reason);
+    expect(reason).not.toContain("1234");
   });
 });
