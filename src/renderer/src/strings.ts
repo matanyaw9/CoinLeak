@@ -218,6 +218,16 @@ export const s = {
     spending: "Spending",
     income: "Income",
     none: "No category",
+    // spec 52: a new category from the picker
+    newCategory: "+ New category",
+    newNamed: (name: string) => `+ New category "${name}"`,
+    formName: "Name",
+    formKind: "Kind",
+    formInside: "Inside",
+    topLevel: "Top level",
+    createAndUse: "Create and use",
+    creating: "Creating...",
+    back: "Back",
   },
 
   categories: {
@@ -1176,6 +1186,7 @@ export const s = {
       rowExtend: "Also select the row above or below",
       deleteRows: "Move to Trash (the selection, or this row)",
       ignoreRows: "Ignore, or count again",
+      pickerNew: "In a category picker, type a new name and press Enter to make it",
       rowMenu: "Open the row's menu",
       deleteForGood: "Delete for good (asks first)",
       chartMonth: "Month by month: pick a month (J jumps to its transactions)",
