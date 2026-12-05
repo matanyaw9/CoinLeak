@@ -225,8 +225,8 @@ describe("migration 0017 (two levels for new profiles, F94)", () => {
         .all() as { name: string }[]
     ).map((r) => r.name);
 
-  it("a new profile has no level 3 categories", () => {
-    expect(levelThree(openDatabase(":memory:"))).toEqual([]);
+  it("a new profile has only Bus and Train at level 3 (spec 50)", () => {
+    expect(levelThree(openDatabase(":memory:"))).toEqual(["Bus", "Train"]);
   });
 
   it("a profile with rows keeps them all", () => {
