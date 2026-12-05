@@ -467,16 +467,30 @@ export function setCardMode(db: Db, accountId: number, mode: CardMode): void {
 /**
  * For a bank line marked "card bill?" that nothing matched: the one card it
  * can be for, read from its wording (a synced card's last 4 digits, or the
- * only synced card of the company it names, or the only synced card at all),
+ * only synced card of the company it names, or the only synced card at all;
+ * among several, the one card with a charge of the same amount within a few
+ * days, dropped pending charges included),
  * else null. Only for showing which card; it decides nothing (owner, 2026-12-05).
  */
-export function likelyCardOf(db: Db): (description: string) => number | null {
+export function likelyCardOf(db: Db): (line: { description: string; amount: number; date: IsoDate }) => number | null {
   const cards = loadCards(db);
-  return (description) => {
-    const info = readCardLine(description);
+  // Every card charge, dropped pending ones included: a bank charge often matches one exactly.
+  const charges = db
+    .prepare(
+      `SELECT t.account_id AS accountId, t.amount, t.date FROM transactions t JOIN accounts a ON a.id = t.account_id
+       WHERE a.kind = 'card' AND t.trashed_at IS NULL`,
+    )
+    .all() as unknown as { accountId: number; amount: number; date: IsoDate }[];
+  return (line) => {
+    const info = readCardLine(line.description);
     if (!info) return null;
     const eligible = eligibleCards(info, cards);
-    return eligible.length === 1 ? (eligible[0]?.id ?? null) : null;
+    if (eligible.length === 1) return eligible[0]?.id ?? null;
+    // Several cards fit the wording: the one card with a charge of this amount within a few days.
+    const byAmount = eligible.filter((c) =>
+      charges.some((t) => t.accountId === c.id && t.amount === line.amount && daysApart(t.date, line.date) <= MATCH_WINDOW_DAYS),
+    );
+    return byAmount.length === 1 ? (byAmount[0]?.id ?? null) : null;
   };
 }
 

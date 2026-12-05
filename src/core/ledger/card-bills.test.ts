@@ -781,3 +781,16 @@ describe("Direct cards: per purchase, by the purchase day (owner's friend, 2026-
     expect(row(db, idOf(db, "דירקט"))).toMatchObject({ flow: "spending", paysCardAccountId: accountId(db, "visaCal", "2222") });
   });
 });
+
+describe("an unmatched card bill names its card by a same-amount charge (owner, 2026-12-06)", () => {
+  it("of several cards, the one with a charge of that amount a day before", () => {
+    const db = newDb();
+    ingest(db, [card("1417", [charge("2026-12-01", -1400, "CAFE", "2027-01-10")]), card("8033", [charge("2026-12-01", -10200, "BIT", "2027-01-10")])], {
+      now: NOW,
+    });
+    // A temporary bank charge naming no card, a day after the card charge.
+    ingest(db, [bank([line("2026-12-02", -10200, "חיוב זמני למפתח מזומן")])], { now: NOW });
+    const r = row(db, idOf(db, "חיוב זמני למפתח מזומן"));
+    expect(r.paysCardAccountId).toBe(accountId(db, "visaCal", "8033"));
+  });
+});
