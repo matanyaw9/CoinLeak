@@ -19,6 +19,7 @@ import { isAppUrl, APP_ORIGIN } from "./policy";
 import { registerAppScheme, serveAppFiles } from "./protocol";
 import { hardenAllWebContents, hardenSession } from "./security";
 import { openAtStartup } from "./startup";
+import { createUpdates, loadElectronUpdater } from "./updates";
 
 const dev = !app.isPackaged;
 const devServerUrl = dev ? process.env["ELECTRON_RENDERER_URL"] : undefined;
@@ -110,11 +111,22 @@ function start(): void {
     },
   });
   app.on("before-quit", quitAfterSync(sync, () => app.quit()));
+  // spec 51: in-app updates, only in the installed Windows app (never in dev or screenshot runs).
+  const updates = createUpdates({
+    supported: app.isPackaged && process.platform === "win32",
+    loadUpdater: loadElectronUpdater,
+    settingsPath: join(app.getPath("userData"), "updates.json"),
+    emit: (state) => {
+      if (mainWindow && !mainWindow.isDestroyed()) emit(mainWindow.webContents, "updates:state", state);
+    },
+  });
+  app.on("will-quit", () => updates.stop());
   const handlers = createHandlers({
     version: app.getVersion(),
     dataDir,
     dev,
     sync,
+    updates,
     getDb,
     openCurrentDb,
     closeDb,
@@ -127,6 +139,7 @@ function start(): void {
   });
   registerIpc(handlers, (url) => isAppUrl(url, devServerUrl));
   mainWindow = createWindow();
+  updates.start();
 }
 
 function createWindow(): BrowserWindow {

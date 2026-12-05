@@ -52,6 +52,7 @@ import type {
   RestoreKeep,
   RestoredProfile,
   SyncProgress,
+  UpdateState,
   SyncRange,
   SyncResult,
   SyncMode,
@@ -250,10 +251,24 @@ export interface IpcContract {
   "backup:restore": { args: RestoreKeep; result: RestoredProfile | null };
   /** Asks where to save, then writes the profile's transactions as a CSV file. Null when the user cancels. */
   "backup:exportCsv": { args: undefined; result: FileSaved | null };
+  // ---- spec 51: in-app updates (F108). Nothing downloads or installs without a click. ----
+  /** The current update state. */
+  "updates:get": { args: undefined; result: UpdateState };
+  /** A check now, even with automatic checks off. BAD_REQUEST while checking, downloading or ready. */
+  "updates:check": { args: undefined; result: UpdateState };
+  /** Downloads the version found. BAD_REQUEST unless one is available; UPDATE_FAILED if it fails. */
+  "updates:download": { args: undefined; result: UpdateState };
+  /** Closes, installs the downloaded version and starts again. BAD_REQUEST unless one is ready. */
+  "updates:install": { args: undefined; result: null };
+  /** Turns the automatic check (10 s after start, then every 4 hours) on or off. */
+  "updates:setAutoCheck": { args: { on: boolean }; result: null };
+  "updates:autoCheck": { args: undefined; result: boolean };
 }
 
 export interface IpcEvents {
   "sync:progress": SyncProgress;
+  /** spec 51: every change of the update state. */
+  "updates:state": UpdateState;
 }
 
 export type Channel = keyof IpcContract;
@@ -339,6 +354,13 @@ export const CHANNELS = [
   "diag:copy",
   "diag:save",
   "diag:windowError",
+  // spec 51
+  "updates:get",
+  "updates:check",
+  "updates:download",
+  "updates:install",
+  "updates:setAutoCheck",
+  "updates:autoCheck",
 ] as const satisfies readonly Channel[];
 
 // Main and preload register only CHANNELS, so a channel missing here would
@@ -347,7 +369,7 @@ export const CHANNELS = [
 type Unlisted = Exclude<Channel, (typeof CHANNELS)[number]>;
 export const EVERY_CHANNEL_LISTED: [Unlisted] extends [never] ? true : Unlisted = true;
 
-export const EVENTS = ["sync:progress"] as const satisfies readonly EventName[];
+export const EVENTS = ["sync:progress", "updates:state"] as const satisfies readonly EventName[];
 
 /** What the preload script exposes as `window.coinleak`. */
 export interface CoinLeakBridge {
