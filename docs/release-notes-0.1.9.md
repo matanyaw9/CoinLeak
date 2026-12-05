@@ -21,6 +21,11 @@
   next to it and is no longer taken off.
 - **Between my pockets amounts** show no plus sign and a softer yellow:
   they are not counted.
+- **Paid with.** Mark any transaction as paid with Cash, Bit, PayBox, Card,
+  Bank transfer, Standing order or Other: from its menu, or many at once
+  from the selection bar (or press `P`). Bank lines that name Bit or PayBox
+  get it on their own, and your own choice always wins. Filter by it too.
+  Totals do not change: it is a label.
 - **Card payments naming no card** ("חיוב זמני למפתח מזומן") show which
   card when only one card has a charge of the same amount a few days
   around it.
