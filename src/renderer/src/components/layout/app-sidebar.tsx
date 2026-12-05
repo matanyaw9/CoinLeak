@@ -20,6 +20,7 @@ import { PAGE_KEYS, keyFor } from "@/lib/shortcuts";
 import { KeyHint } from "@/components/common/key-hint";
 import { Logo } from "./logo";
 import { ProfileSwitcher } from "./profile-switcher";
+import { UpdateButton } from "./update-button";
 
 interface NavItem {
   to: string;
@@ -88,6 +89,7 @@ export function AppSidebar({ onShowKeys }: { onShowKeys: () => void }) {
       </nav>
 
       <div className="mt-auto p-4">
+        <UpdateButton />
         <button
           type="button"
           onClick={onShowKeys}

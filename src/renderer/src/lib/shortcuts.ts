@@ -12,6 +12,7 @@ export type ShortcutId =
   | "trash"
   | "settings"
   | "help"
+  | "update"
   | "find"
   | "listMove"
   | "listJump"
@@ -76,6 +77,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "trash", group: "anywhere", key: "x", to: "/trash" },
   { id: "settings", group: "anywhere", key: "s", to: "/settings" },
   { id: "help", group: "anywhere", key: "?" },
+  // spec 51: presses the sidebar Update button, when it is there.
+  { id: "update", group: "anywhere", key: "u" },
   { id: "find", group: "anywhere", key: "f", mod: true },
   { id: "listMove", group: "lists", listed: true, label: "↑ ↓ ← →" },
   { id: "listJump", group: "lists", listed: true, label: "Home / End" },

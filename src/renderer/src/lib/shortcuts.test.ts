@@ -94,8 +94,8 @@ describe("keys on the window", () => {
 
 // Spec 40: budgets live on Categories, which keeps C; their page and its U key are gone.
 describe("budget keys", () => {
-  it("no U and no /budgets", () => {
-    expect(shortcutFor(press("u"), pc)).toBeNull();
+  it("U is the update key (spec 51) and there is no /budgets", () => {
+    expect(shortcutFor(press("u"), pc)).toBe("update");
     expect(PAGE_KEYS.map((k) => k.to)).not.toContain("/budgets");
   });
 
