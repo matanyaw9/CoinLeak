@@ -138,6 +138,7 @@ tests, 2026-11-27).
 | F111 | Dates as dd-mm-yyyy everywhere | spec 54, building (wave 24) | Owner, 2026-12-06: "dates must be clear. dd-mm-yyyy". Typed dates used the computer's language (12/05/2026 on an American Windows). |
 | F112 | A "+" on every day in Transactions adds cash on that day | spec 54, building (wave 24) | Owner, 2026-12-06: "A small + button should be in transactions near every day offering the user to add a cash transaction on that day." |
 | F113 | Spending, Income or Neither, in color | spec 54, building (wave 24) | Owner, 2026-12-06: "there should also be a neither option, and they should have a color because they are easy to miss." |
+| F114 | "Cash added" jumps to the new row | spec 54 section 4, building (wave 24) | Owner, 2026-12-06: "The popup of a cash transaction added should be clickable and make me jump to that specific transaction (making the dates change to that specific month)." |
 
 ## Later
 
