@@ -1,12 +1,32 @@
 // `npm run desktop:install`: puts CoinLeak's icon and a desktop entry for this
 // checkout's dev run into ~/.local/share, for the current user only, so GNOME
-// on Wayland shows the logo in the dock. Nothing outside the home folder.
+// on Wayland shows the logo in the dock. With `-- --appimage <file>` the entry
+// runs that AppImage instead (spec 53). Nothing outside the home folder.
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { accessSync, constants, copyFileSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { APP_ID, ICON_SIZES, desktopEntry } from "./desktop-entry";
+import { APP_ID, ICON_SIZES, appImageEntry, desktopEntry } from "./desktop-entry";
+
+/** The file after `--appimage`, made absolute; null if the option is absent; "" if it has no value. */
+function appImageArg(args: string[]): string | null {
+  const at = args.indexOf("--appimage");
+  if (at < 0) return null;
+  const value = args[at + 1];
+  return value ? resolve(value) : "";
+}
+
+/** Says why this is not a runnable AppImage file, or null when it is. */
+function appImageProblem(file: string): string | null {
+  try {
+    if (!statSync(file).isFile()) return "That path is not a file.";
+    accessSync(file, constants.X_OK);
+  } catch {
+    return "Could not find that file, or it is not executable (try chmod +x on it).";
+  }
+  return null;
+}
 
 function main(): number {
   if (process.platform !== "linux") {
@@ -14,8 +34,19 @@ function main(): number {
     return 1;
   }
   const checkout = resolve(import.meta.dirname, "..");
+  const appImage = appImageArg(process.argv.slice(2));
   const npmCli = process.env["npm_execpath"];
-  if (!npmCli) {
+  if (appImage === "") {
+    console.error("Usage: npm run desktop:install -- --appimage /path/to/CoinLeak.AppImage");
+    return 1;
+  }
+  if (appImage !== null) {
+    const problem = appImageProblem(appImage);
+    if (problem) {
+      console.error(problem);
+      return 1;
+    }
+  } else if (!npmCli) {
     console.error("Run this through npm: npm run desktop:install");
     return 1;
   }
@@ -34,7 +65,8 @@ function main(): number {
   const apps = join(share, "applications");
   mkdirSync(apps, { recursive: true });
   const entry = join(apps, `${APP_ID}.desktop`);
-  writeFileSync(entry, desktopEntry({ checkout, node: process.execPath, npmCli }), { mode: 0o644 });
+  const text = appImage !== null ? appImageEntry(appImage) : desktopEntry({ checkout, node: process.execPath, npmCli: npmCli ?? "" });
+  writeFileSync(entry, text, { mode: 0o644 });
 
   // Best effort: refresh the caches so the shell picks the icon up at once.
   for (const [cmd, args] of [
@@ -50,7 +82,11 @@ function main(): number {
 
   console.log(`Wrote ${entry}`);
   console.log(`Wrote the icons under ${icons}`);
-  console.log("Start CoinLeak from the app grid, or run `npm run dev`: the dock shows its logo.");
+  console.log(
+    appImage !== null
+      ? "Start CoinLeak from the app grid: the dock shows its logo."
+      : "Start CoinLeak from the app grid, or run `npm run dev`: the dock shows its logo.",
+  );
   return 0;
 }
 
