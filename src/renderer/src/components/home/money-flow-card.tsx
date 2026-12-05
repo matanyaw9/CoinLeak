@@ -1,10 +1,11 @@
 // "Where the money went": the period as a Sankey, from core's balanced nodes
 // and links (specs 14 and 16). Income on the left, categories, savings and
 // what was left on the right; spending beyond income is its own warning node.
-// Clicking a category that holds others opens it one level down (spec 34,
-// down to level 3, with Back one level up and, two levels in, Show all to the
-// top, spec 43); its own rows show as "Other in <name>". Clicking any other
-// category opens its transactions. Enter does the same as a click (spec 45).
+// Clicking a category that holds others opens it one level down (spec 34, down
+// to level 3, with Back one level up and, two levels in, Show all to the top,
+// spec 43); its own rows show as "Other in <name>". Clicking any other goes
+// back to all (spec 48 A); "Jump to transactions" is in the tooltip and the
+// right-click menu. Enter or Space clicks, Backspace goes back, J jumps (spec 45).
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -16,6 +17,7 @@ import { useShot } from "@/lib/shot";
 import { Card, CardHeader } from "@/components/common/card";
 import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
+import { clickOf, pathBack } from "./chart-click";
 import { FlowSankey, type FlowItem, type FlowPick } from "./flow-sankey";
 import { useGroupFlow } from "./period-data";
 
@@ -56,7 +58,7 @@ function describe(index: CategoryIndex, nodes: MoneyFlowNode[], opened?: { id: n
       case "transfer":
       case "group": {
         const name = label ?? s.common.uncategorized;
-        const drill = node.kind === "spending" && !own && c != null && (index.children.get(c.id)?.length ?? 0) > 0;
+        const drill = node.kind === "spending" && !own && clickOf(index, c?.id).kind === "drill";
         return { node, name, color, slice: slice(name), drill };
       }
       case "from_savings":
@@ -74,11 +76,12 @@ function describe(index: CategoryIndex, nodes: MoneyFlowNode[], opened?: { id: n
 export function MoneyFlowCard({
   flow,
   index,
-  onOpen,
+  onJump,
 }: {
   flow: PeriodFlow;
   index: CategoryIndex;
-  onOpen: (slice: Slice) => void;
+  /** Open this category's transactions in the period. */
+  onJump: (slice: Slice) => void;
 }) {
   const { range } = usePeriod();
   const shot = useShot();
@@ -92,8 +95,9 @@ export function MoneyFlowCard({
   };
   const pick = (what: FlowPick, fromKeys: boolean) => {
     if ("drill" in what) go([...path, what.drill], fromKeys);
-    else onOpen(what.open);
+    else go([], fromKeys);
   };
+  const back = () => go(pathBack(path));
   const group = path.at(-1) ?? null;
   const opened = useGroupFlow(range, group);
   const box = useRef<HTMLDivElement>(null);
@@ -123,7 +127,7 @@ export function MoneyFlowCard({
               action={
                 <span className="flex items-center gap-2">
                   {/* Back to the top removes this button: the top chart then takes the focus. */}
-                  <Button variant="outline" className="h-8 rounded-xl px-3" onClick={() => go(path.slice(0, -1), path.length === 1)}>
+                  <Button variant="outline" className="h-8 rounded-xl px-3" onClick={() => go(pathBack(path), path.length === 1)}>
                     <ArrowLeft />
                     {upCat ? s.nested.flowUp(upCat.name) : s.periodHome.flowBack}
                   </Button>
@@ -144,6 +148,8 @@ export function MoneyFlowCard({
               opened={{ id: groupCat.id, name: groupCat.name }}
               takeFocus={byKeys}
               onPick={pick}
+              onJump={onJump}
+              onBack={back}
             />
           </>
         ) : (
@@ -159,6 +165,7 @@ export function MoneyFlowCard({
                 hoverFirst={shot === "flow-hover"}
                 takeFocus={byKeys}
                 onPick={pick}
+                onJump={onJump}
               />
             )}
           </>
@@ -174,12 +181,16 @@ function GroupBody({
   opened,
   takeFocus,
   onPick,
+  onJump,
+  onBack,
 }: {
   flow: GroupFlow | undefined;
   index: CategoryIndex;
   opened: { id: number; name: string };
   takeFocus: boolean;
   onPick: (what: FlowPick, byKeys: boolean) => void;
+  onJump: (slice: Slice) => void;
+  onBack: () => void;
 }) {
   if (!flow) return <div className="h-[360px]" />;
   if (flow.nodes.length === 0) return <EmptyState compact title={s.periodHome.flowGroupEmpty} />;
@@ -190,6 +201,8 @@ function GroupBody({
       share={{ of: flow.total, label: s.periodHome.flowShareOfGroup(opened.name) }}
       takeFocus={takeFocus}
       onPick={onPick}
+      onJump={onJump}
+      onBack={onBack}
     />
   );
 }

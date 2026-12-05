@@ -415,8 +415,11 @@ export const s = {
     title: "Spending by category through the month",
     empty: "No spending in this category to draw yet.",
     emptyTop: "No spending to draw yet.",
-    hint: "Click a point to see these transactions",
-    legendHint: "Click a name to hide or show its line",
+    hint: "Click a line to look inside it, or to go back",
+    legendHint: "Click a name to hide or show its line. Enter looks inside it.",
+    sumHint: "The categories you chose, added up",
+    /** spec 48 A: what a point on a line is. */
+    perBucket: (bucket: string) => `Each point is one ${bucket}'s spending`,
     byDay: (day: number, month: string) => `by day ${day} in ${month}`,
   },
 
@@ -496,7 +499,7 @@ export const s = {
   // spec 14
   flow: {
     title: "Where the money went",
-    hint: "Click a category to see its transactions",
+    hint: "Point at a category for its transactions",
     empty: "The flow shows once the month has both income and spending.",
     income: "Income",
     moneyIn: "Money in",
@@ -757,11 +760,10 @@ export const s = {
     trendTitle: "Month by month",
     trendAll: "All spending",
     trendPick: "Choose categories",
-    trendBack: "All spending",
-    trendBackHint: "Back to all spending",
-    trendFilterHint: "Click a color to look inside it, or to see that month's transactions",
-    trendPickHint: "Click a color or name to see only that category",
-    trendRangeHint: "Click to see its transactions over all these months",
+    trendBack: "Back",
+    trendBackHint: "Back one level",
+    trendFilterHint: "Click a color to look inside it, or to go back to all spending",
+    trendPickHint: "Click a color or name to look inside it",
     trendEmptyOne: "No spending in these categories in these months.",
     flowBeyond: "Spent beyond income",
     flowFromSavings: "Back from savings",
@@ -1167,12 +1169,15 @@ export const s = {
       ignoreRows: "Ignore, or count again",
       rowMenu: "Open the row's menu",
       deleteForGood: "Delete for good (asks first)",
-      chartMonth: "Month by month: pick a month (Enter opens its transactions)",
+      chartMonth: "Month by month: pick a month (J jumps to its transactions)",
       chooserTick: "Category chooser: tick or untick",
       chooserApply: "Category chooser: apply",
       chooserRemove: "Category chooser: remove the focused chip",
       // spec 45 A
-      flowNames: "Where the money went: pick a name (Enter opens it)",
+      flowNames: "Where the money went: pick a name (Enter or Space opens it one level down)",
+      // spec 48 A
+      chartJump: "Home charts: jump to the transactions of the name or month you are on",
+      chartBack: "Home charts: back one level",
     } as Record<string, string>,
   },
   trashSelect: {
@@ -1201,9 +1206,7 @@ export const s = {
           : `${names[0]} and ${names.length - 1} more`,
   },
   trendClick: {
-    drill: (name: string) => `Click to look inside ${name}`,
-    month: (month: string) => `Click to see the ${month} transactions`,
-    barsLabel: "Months. Left and Right pick a month, Enter opens its transactions.",
+    barsLabel: "Months. Left and Right pick a month, J jumps to its transactions.",
     legendLabel: "Categories in the chart",
   },
 
@@ -1344,6 +1347,17 @@ export const s = {
   // spec 42 B
   chooserOwnRows: {
     notCounted: (name: string) => `${name}'s own rows are not counted`,
+  },
+
+  // spec 48 A: one click rule in every Home chart that shows categories.
+  chartJump: {
+    button: "Jump to transactions",
+    /** The hint under a tooltip: what a click does. */
+    open: (name: string) => `Click to look inside ${name}`,
+    all: "Click to go back to all categories",
+    back: "Back",
+    backHint: "Back one level",
+    insideTitle: (name: string) => `Inside ${name}`,
   },
 
   // spec 43 A
