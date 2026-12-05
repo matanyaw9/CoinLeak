@@ -67,9 +67,11 @@ Sync uses a browser you already have: Chrome, Microsoft Edge (part of
 Windows, unless someone removed it), Brave, Vivaldi or Chromium, in that
 order. If none is there, install Chrome (free).
 
-**Update:** Settings, About, **Check for updates** opens the downloads
-page. Download the new installer and run it over the old one. Your data
-stays. CoinLeak never updates itself or checks the internet on its own.
+**Update:** when a new version is out, an **Update** button appears in
+CoinLeak's sidebar. Click it, then **Restart to update**. Your data stays.
+Nothing downloads or installs until you click. To check by hand: Settings,
+About, **Check for updates**. (Versions before 0.1.3 do not have the
+button: download the new installer once and run it over the old one.)
 
 **Uninstall:** Windows Settings, Apps, Installed apps, CoinLeak,
 Uninstall. Your data stays on the computer in case you come back; to
@@ -103,12 +105,15 @@ helps us fix it.
   no password field anywhere. If something that looks like CoinLeak asks
   for your bank password, it is not CoinLeak.
 - **Your data does not leave your computer.** The CoinLeak window itself is
-  blocked from the internet: no cloud, no AI, no tracking, no ads, no
-  update checks. The only thing that goes online is the sync browser, and
-  it may only reach your bank's or card company's own websites. Everything
-  else it tries to load is blocked. (One exception: the Isracard, American
-  Express and Behatsdaa login pages need Google's "I'm not a robot" check,
-  so for those the sync browser may also reach that one Google service.)
+  blocked from the internet: no cloud, no AI, no tracking, no ads. Only two
+  things go online. The sync browser may only reach your bank's or card
+  company's own websites; everything else it tries to load is blocked. (One
+  exception: the Isracard, American Express and Behatsdaa login pages need
+  Google's "I'm not a robot" check, so for those it may also reach that one
+  Google service.) And the update check asks GitHub whether there is a newer
+  CoinLeak: it sends nothing about you or your money (GitHub sees your
+  internet address, as any website would), may reach only
+  GitHub's release files, and you can turn it off in Settings, About.
 - **The sync browser starts empty and is thrown away.** Each sync uses a
   fresh browser profile that cannot see your normal browsing, and it is
   deleted as soon as the download ends. It is set to never offer to save

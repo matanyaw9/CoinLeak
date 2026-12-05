@@ -68,8 +68,8 @@ Releases come from tagged versions on `main`, never from every push (F28).
 GitHub builds them (owner, 2026-12-05): the build runs on GitHub's own
 Windows machine from the tagged commit, with a public log, and gets a
 build provenance stamp, so anyone can check the installer came from this
-code. The app's "Check for updates" button (Settings, About) opens
-`https://github.com/matanyaw9/CoinLeak/releases`; there is no updater.
+code. Installed apps find new versions themselves (spec 51, F108): they read
+`latest.yml` from the newest release and offer an Update button.
 
 The download link never changes and always gives the newest version:
 `https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak-Setup.exe`.
@@ -85,12 +85,13 @@ It only works for a normal release, so never tick "Set as a pre-release".
 5. GitHub, Actions, "Release": it checks the tag matches `package.json` and
    is on `main`, runs `npm run check`, builds, checks the fuses and what
    ships, writes `SHA256SUMS.txt`, stamps the provenance and makes a
-   **draft** release with the installer and the checksum. About 15 minutes.
-6. Download the draft's installer and test it in the Windows VM
-   (OWNER-TESTS 14.6, 16.3).
-7. Publish the draft. The fixed link and "Check for updates" now give it.
+   release with the installer, the checksum and `latest.yml`, **live at
+   once** (owner, 2026-12-05). About 15 minutes.
+6. In the Windows VM, update the installed app from inside it (Update, then Restart to
+   update) and check Settings, About shows the new version. Before a big
+   version, also try a fresh install in the Windows VM (OWNER-TESTS 14.6, 16.3).
 
-If the workflow fails, nothing is published: fix on `dev`, merge to `main`,
+If the workflow fails before its last step, nothing is published: fix on `dev`, merge to `main`,
 delete the tag (`git tag -d v0.1.0`, `git push origin :v0.1.0`), and tag
 again.
 

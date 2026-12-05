@@ -57,6 +57,13 @@ jobs:
           echo "app.asar holds: $top"
           test "$top" = "build node_modules out package.json " || { echo "unexpected files in app.asar"; exit 1; }
 
+      # The in-app updater (spec 51) reads latest.yml: it must name this version and file.
+      - name: Update file names this version
+        working-directory: release
+        run: |
+          grep -qx "version: $VERSION" latest.yml
+          grep -q "url: CoinLeak-Setup.exe" latest.yml
+
       - name: Checksum
         working-directory: release
         run: sha256sum CoinLeak-Setup.exe | tee SHA256SUMS.txt
@@ -65,11 +72,13 @@ jobs:
         with:
           subject-path: release/CoinLeak-Setup.exe
 
-      - name: Draft release
+      # Live at once (owner, 2026-12-05): every check above passed. Never a pre-release,
+      # so the fixed download link and the in-app updater both see it.
+      - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+          gh release create "$GITHUB_REF_NAME" --latest --verify-tag \
             --title "CoinLeak $VERSION" \
             --notes-file "docs/release-notes-$VERSION.md" \
-            release/CoinLeak-Setup.exe release/SHA256SUMS.txt
+            release/CoinLeak-Setup.exe release/SHA256SUMS.txt release/latest.yml
