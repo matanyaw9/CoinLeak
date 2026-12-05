@@ -13,6 +13,7 @@ import { normalizeAccounts } from "./normalize";
 import {
   CAL_SSO_URL,
   createSelfLoginScraper,
+  ISRACARD_NEW_SITE,
   LEUMI_LOGON_URL,
   libraryOptions,
   waitForLogin,
@@ -695,5 +696,32 @@ describe("providers with an extra login check", () => {
     expect(await loggedIn).toBe(`${base}/personalarea/dashboard/`);
     expect(page.gotos).toEqual([`${base}/personalarea/Login`]);
     expect(page.typed).toEqual([]);
+  });
+});
+
+describe("Isracard's new site (a user report, 2026-12-05)", () => {
+  it("a login that lands on web.isracard.co.il counts, then the old site opens for the download", async () => {
+    const base = "https://digital.isracard.co.il";
+    const page = new FakePage(() => {
+      throw new Error("no data in this test");
+    });
+    const loggedIn = new Promise<string>((resolve) => {
+      const h = hooks(page, {
+        onWaitingForLogin: () => {
+          setTimeout(() => (page.currentUrl = "https://web.isracard.co.il/login"), 10);
+          userLogsIn(page, "https://web.isracard.co.il/StatusPage");
+        },
+        onLoggedIn: () => resolve(page.url()),
+      });
+      scraperFor("isracard", page, h).scrape().catch(() => {});
+    });
+    expect(await loggedIn).toBe(`${base}/services/ProxyRequestHandler.ashx`);
+    expect(page.gotos).toEqual([`${base}/personalarea/Login`, `${base}/services/ProxyRequestHandler.ashx`]);
+  });
+
+  it("knows the new site's pages from its login pages", () => {
+    expect(ISRACARD_NEW_SITE.test("https://web.isracard.co.il/StatusPage")).toBe(true);
+    expect(ISRACARD_NEW_SITE.test("https://web.isracard.co.il/Login?step=2")).toBe(false);
+    expect(ISRACARD_NEW_SITE.test("https://web.isracard.co.il.evil.example/StatusPage")).toBe(false);
   });
 });

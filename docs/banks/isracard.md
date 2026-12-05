@@ -94,3 +94,14 @@ minute. Each card is one account; its number is the last 4 digits.
 4. This is the provider with our own success condition: if the sync
    stays on "waiting for login" after you are in, note the address bar's
    path (without query) and report it.
+
+## 2026-12-05: Isracard's new site
+
+A real login (a user, 0.1.0) landed on
+`https://web.isracard.co.il/StatusPage`, not on `digital.isracard.co.il/personalarea/...`,
+so CoinLeak waited until the window was closed. israeli-bank-scrapers 6.13.0
+has no change for this. Now any `web.isracard.co.il` page except a login page
+counts as logged in, and CoinLeak then opens
+`digital.isracard.co.il/services/ProxyRequestHandler.ashx` so the library's API
+calls run from the old site, as before. Not yet confirmed with a real account:
+whether the old site's API accepts a session made on the new site.
