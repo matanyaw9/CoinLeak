@@ -1,12 +1,13 @@
 // The row menu (spec 11): the same entries on right click and from a small
 // "..." button, for people who do not right click. The page decides what
 // the entries are and what they act on, and opens any dialog an entry
-// needs (spec 36). The menu key or Shift+F10 opens the "..." menu.
+// needs (spec 36). The menu key or Shift+F10 opens the "..." menu. Spec 55: an
+// entry may open a submenu (Paid with).
 
 import { type ReactNode } from "react";
 import { ContextMenu } from "@base-ui/react/context-menu";
 import { Menu } from "@base-ui/react/menu";
-import { Ellipsis, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, Ellipsis, type LucideIcon } from "lucide-react";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +18,10 @@ export interface MenuEntry {
   icon: LucideIcon;
   onSelect: () => void;
   danger?: boolean;
+  /** Spec 55: the entries of a submenu this one opens (Paid with); its own `onSelect` is not used. */
+  submenu?: MenuEntry[];
+  /** Spec 55: shown with a tick, for the current choice in a submenu. */
+  checked?: boolean;
 }
 
 export interface RowMenuModel {
@@ -38,17 +43,42 @@ function Entries({ model }: { model: RowMenuModel }) {
           {model.heading}
         </div>
       )}
-      {model.entries.map((e) => (
-        <Menu.Item key={e.key} className={ITEM} onClick={e.onSelect}>
-          <e.icon className={cn("mt-0.5 size-4 shrink-0", e.danger ? "text-destructive" : "text-muted-foreground")} strokeWidth={1.75} />
-          <span className="min-w-0">
-            <span dir="auto" className={cn("line-clamp-2 block", e.danger && "text-destructive")}>
-              {e.label}
-            </span>
-            {e.hint && <span className="block text-xs text-muted-foreground">{e.hint}</span>}
-          </span>
-        </Menu.Item>
-      ))}
+      {model.entries.map((e) =>
+        e.submenu ? (
+          <Menu.SubmenuRoot key={e.key}>
+            <Menu.SubmenuTrigger className={cn(ITEM, "data-[popup-open]:bg-accent")}>
+              <Label entry={e} />
+              <ChevronRight className="mt-0.5 ms-auto size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+            </Menu.SubmenuTrigger>
+            <Menu.Portal>
+              <Menu.Positioner className="isolate z-50" sideOffset={4} alignOffset={-6}>
+                <Menu.Popup className={POPUP}>
+                  <Entries model={{ entries: e.submenu }} />
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.SubmenuRoot>
+        ) : (
+          <Menu.Item key={e.key} className={ITEM} onClick={e.onSelect}>
+            <Label entry={e} />
+            {e.checked && <Check className="mt-0.5 ms-auto size-4 shrink-0" />}
+          </Menu.Item>
+        ),
+      )}
+    </>
+  );
+}
+
+function Label({ entry: e }: { entry: MenuEntry }) {
+  return (
+    <>
+      <e.icon className={cn("mt-0.5 size-4 shrink-0", e.danger ? "text-destructive" : "text-muted-foreground")} strokeWidth={1.75} />
+      <span className="min-w-0">
+        <span dir="auto" className={cn("line-clamp-2 block", e.danger && "text-destructive")}>
+          {e.label}
+        </span>
+        {e.hint && <span className="block text-xs text-muted-foreground">{e.hint}</span>}
+      </span>
     </>
   );
 }

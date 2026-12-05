@@ -95,11 +95,13 @@ describe("migration 0006 (transfers)", () => {
   });
 });
 
-// 0010 (spec 20) adds `transactions.source` and 0014 (spec 33) `paid_back_for`
+// 0010 (spec 20) adds `transactions.source` 0014 (spec 33) `paid_back_for` and 0020 (spec 55) `paid_with`
 // later; every column before them must hold.
 function withoutSource(row: unknown): unknown {
   const rest = { ...(row as Record<string, unknown>) };
   delete rest.source;
   delete rest.paid_back_for;
+  delete rest.paid_with;
+  delete rest.paid_with_source;
   return rest;
 }

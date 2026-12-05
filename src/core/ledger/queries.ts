@@ -12,6 +12,8 @@ import type {
   IsoMonth,
   MonthSummary,
   PaidBackLink,
+  PaidWith,
+  PaidWithSource,
   ReviewFlag,
   ScrapedStatus,
   TransactionFilter,
@@ -29,6 +31,7 @@ import { FLOWS, assertIds, assertOptionalDate, check, isId } from "./validate";
 import { getCashWallet } from "./cash";
 import { isCashWithdrawal } from "./cash-patterns";
 import { likelyCardOf } from "./card-bills";
+import { isPaidWith } from "./paid-with";
 
 const WITH_LEDGER = `WITH ledger AS (${LEDGER_SQL})`;
 
@@ -63,6 +66,8 @@ interface LedgerRow {
   paid_back_description: string | null;
   paid_back_date: IsoDate | null;
   paid_back_amount: Agorot | null;
+  paid_with: PaidWith | null;
+  paid_with_source: PaidWithSource | null;
 }
 
 /**
@@ -145,6 +150,19 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
   if (filter.pending !== undefined) {
     where.push(`(ledger.status = 'pending' AND ledger.flow <> 'gone') = ?`);
     params.push(filter.pending ? 1 : 0);
+  }
+
+  // spec 55: any of the chosen ways to pay; `null` is the rows with none set.
+  if (filter.paidWith !== undefined) {
+    check(Array.isArray(filter.paidWith) && filter.paidWith.every((p) => p === null || isPaidWith(p)));
+  }
+  if (filter.paidWith?.length) {
+    const chosen = filter.paidWith.filter(isPaidWith);
+    const parts: string[] = [];
+    if (filter.paidWith.includes(null)) parts.push("ledger.paid_with IS NULL");
+    if (chosen.length) parts.push(`ledger.paid_with IN (${marks(chosen.length)})`);
+    where.push(`(${parts.join(" OR ")})`);
+    params.push(...chosen);
   }
 
   const sort = filter.sort ?? "date";
@@ -247,6 +265,8 @@ function toTransactionRow(r: LedgerRow, wallet: number | null, likelyCard: Retur
     source: r.source,
     movedToCash: movedToCash(r, wallet),
     paidBackFor: paidBackLink(r),
+    paidWith: r.paid_with,
+    paidWithSource: r.paid_with_source,
     paysCardAccountId:
       r.flow === "internal" && r.card_bill_account_id !== wallet
         ? r.card_bill_account_id

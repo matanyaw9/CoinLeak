@@ -16,6 +16,7 @@ function actions(): RowMenuActions {
     openNote: vi.fn(),
     editCash: vi.fn(),
     openPaidBack: vi.fn(),
+    setPaidWith: vi.fn(),
     setIgnored: vi.fn(),
     trash: vi.fn(),
     clearSelection: vi.fn(),
@@ -26,12 +27,12 @@ const keys = (m: ReturnType<typeof rowMenu>) => m.entries.map((e) => e.key);
 const entry = (m: ReturnType<typeof rowMenu>, key: string) => m.entries.find((e) => e.key === key);
 
 describe("row menu entries", () => {
-  it("one sorted synced row: rule, known place, note, ignore, trash", () => {
+  it("one sorted synced row: rule, known place, note, paid with, ignore, trash", () => {
     const one = row(1, { categoryId: 2 });
     const act = actions();
     const menu = rowMenu(one, [one], index, act);
     expect(menu.heading).toBeUndefined();
-    expect(keys(menu)).toEqual(["rule", "known", "note", "ignore", "trash"]);
+    expect(keys(menu)).toEqual(["rule", "known", "note", "paidWith", "ignore", "trash"]);
     entry(menu, "known")?.onSelect();
     expect(act.addKnownPlace).toHaveBeenCalledWith(" Shop ", groceries);
     entry(menu, "ignore")?.onSelect();
@@ -42,7 +43,7 @@ describe("row menu entries", () => {
     const cash = row(1, { source: "manual" });
     const act = actions();
     const menu = rowMenu(cash, [cash], index, act);
-    expect(keys(menu)).toEqual(["rule", "note", "edit", "ignore", "trash"]);
+    expect(keys(menu)).toEqual(["rule", "note", "edit", "paidWith", "ignore", "trash"]);
     entry(menu, "edit")?.onSelect();
     expect(act.editCash).toHaveBeenCalledWith(cash);
   });
@@ -52,7 +53,7 @@ describe("row menu entries", () => {
     const act = actions();
     const menu = rowMenu(targets[0] as TransactionRow, targets, index, act);
     expect(menu.heading).toBe(s.rowMenu.forSelection(2));
-    expect(keys(menu)).toEqual(["rule", "ignore", "trash"]);
+    expect(keys(menu)).toEqual(["rule", "paidWith", "ignore", "trash"]);
     entry(menu, "ignore")?.onSelect();
     expect(act.setIgnored).toHaveBeenCalledWith(targets, true, act.clearSelection);
     entry(menu, "trash")?.onSelect();
@@ -76,7 +77,7 @@ describe("paid back entries", () => {
     const moneyIn = row(1, { amount: 5000, flow: "income", status: "completed" });
     const act = actions();
     const menu = rowMenu(moneyIn, [moneyIn], index, act);
-    expect(keys(menu)).toEqual(["rule", "note", "paidBack", "ignore", "trash"]);
+    expect(keys(menu)).toEqual(["rule", "note", "paidBack", "paidWith", "ignore", "trash"]);
     const paidBack = entry(menu, "paidBack");
     expect(paidBack?.label).toBe(s.paidBack.menu);
     paidBack?.onSelect();
@@ -88,7 +89,7 @@ describe("paid back entries", () => {
     const linked = row(1, { amount: 5000, flow: "refund", categoryId: 2, paidBackFor: link });
     const act = actions();
     const menu = rowMenu(linked, [linked], index, act);
-    expect(keys(menu)).toEqual(["rule", "known", "note", "notPaidBack", "ignore", "trash"]);
+    expect(keys(menu)).toEqual(["rule", "known", "note", "notPaidBack", "paidWith", "ignore", "trash"]);
     expect(entry(menu, "notPaidBack")?.label).toBe(s.paidBack.clear);
     entry(menu, "notPaidBack")?.onSelect();
     expect(act.openPaidBack).toHaveBeenCalledWith(linked);
@@ -100,5 +101,37 @@ describe("paid back entries", () => {
     expect(has(row(1, { amount: 5000, flow: "internal" }))).toBe(false);
     expect(has(row(1, { amount: 5000, flow: "gone", status: "gone" }))).toBe(false);
     expect(has(row(1, { amount: 5000, flow: "income" }), [row(1, { amount: 5000 }), row(2, { amount: 10 })])).toBe(false);
+  });
+});
+
+// Spec 55: Paid with is a submenu of the list and Not set, on one row or a selection.
+describe("paid with entry", () => {
+  const submenu = (m: ReturnType<typeof rowMenu>) => entry(m, "paidWith")?.submenu ?? [];
+
+  it("lists the seven ways and Not set, and a pick goes to the page", () => {
+    const one = row(1);
+    const act = actions();
+    const items = submenu(rowMenu(one, [one], index, act));
+    expect(items.map((e) => e.label)).toEqual([...Object.values(s.paidWith.label), s.paidWith.notSet]);
+    items.find((e) => e.label === s.paidWith.label.bit)?.onSelect();
+    expect(act.setPaidWith).toHaveBeenCalledWith([one], "bit", undefined);
+    items.find((e) => e.label === s.paidWith.notSet)?.onSelect();
+    expect(act.setPaidWith).toHaveBeenCalledWith([one], null, undefined);
+  });
+
+  it("ticks the current choice, and Not set when none is set", () => {
+    const bit = row(1, { paidWith: "bit" });
+    const ticked = (r: TransactionRow[]) => submenu(rowMenu(r[0] as TransactionRow, r, index, actions())).filter((e) => e.checked).map((e) => e.label);
+    expect(ticked([bit])).toEqual([s.paidWith.label.bit]);
+    expect(ticked([row(1)])).toEqual([s.paidWith.notSet]);
+    expect(ticked([bit, row(2, { paidWith: "bit" })])).toEqual([s.paidWith.label.bit]);
+    expect(ticked([bit, row(2, { paidWith: "cash" })])).toEqual([]);
+  });
+
+  it("on a selection acts on all of it and clears the selection after", () => {
+    const targets = [row(1), row(2)];
+    const act = actions();
+    submenu(rowMenu(targets[0] as TransactionRow, targets, index, act)).find((e) => e.label === s.paidWith.label.cash)?.onSelect();
+    expect(act.setPaidWith).toHaveBeenCalledWith(targets, "cash", act.clearSelection);
   });
 });

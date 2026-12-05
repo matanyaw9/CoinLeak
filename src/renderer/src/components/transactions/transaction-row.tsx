@@ -8,6 +8,7 @@
 // moved into the cash wallet. Spec 31: Shift+click and Ctrl+click on the row.
 // Spec 36: the gutter box is the row's one Tab stop in the list; arrow keys
 // move between rows (lib/roving.ts), Space selects, the menu key opens the menu.
+// Spec 55: a small "paid with" chip under the account chip (Bit, PayBox...).
 
 import { useState } from "react";
 import { ArrowLeftRight, Check, CircleDashed, Clock, EyeOff, StickyNote, Wallet, WandSparkles } from "lucide-react";
@@ -30,6 +31,7 @@ import { CardBillPrompt, GonePrompt, InternalMenu } from "./review-prompt";
 import { NoteButton } from "./note-editor";
 import { RowContextMenu, RowMenuButton, type RowMenuModel } from "./row-menu";
 import { rowClickKind } from "./selection";
+import { PAID_WITH_ICON } from "./row-menu-entries";
 
 /** Parts of a row that keep their own click: the box, chips, pickers, the note and menu buttons. */
 const ROW_CONTROLS = 'button, a, input, textarea, select, label, [role="button"], [role="checkbox"], [role="combobox"]';
@@ -283,8 +285,9 @@ export function TransactionRow({
             )}
           </div>
 
-          <div className="hidden w-32 shrink-0 lg:block">
+          <div className="hidden w-32 shrink-0 flex-col items-start gap-1 lg:flex">
             {row.source === "manual" ? <CashChip /> : <AccountChip account={account} />}
+            {showsPaidWith(row) && <PaidWithChip row={row} />}
           </div>
 
           <div className="flex w-28 shrink-0 flex-col items-end justify-center gap-1 xl:w-36">
@@ -404,6 +407,31 @@ function ReasonChip({ label, hint, warn }: { label: string; hint: string; warn?:
         )}
       >
         {label}
+      </span>
+    </Hint>
+  );
+}
+
+/** Spec 55: Cash on a cash-wallet row is not shown again; the account chip already says Cash. */
+export function showsPaidWith(row: Row): boolean {
+  return row.paidWith != null && !(row.paidWith === "cash" && row.source === "manual");
+}
+
+/** Spec 55: how it was paid. A guess from the bank's text says so in its hint. */
+function PaidWithChip({ row }: { row: Row }) {
+  if (row.paidWith == null) return null;
+  const Icon = PAID_WITH_ICON[row.paidWith];
+  const label = s.paidWith.label[row.paidWith];
+  return (
+    <Hint label={row.paidWithSource === "auto" ? `${s.paidWith.chip(label)}. ${s.paidWith.guessed}` : `${s.paidWith.chip(label)}. ${s.paidWith.chosen}.`}>
+      <span
+        data-paid-with={row.paidWith}
+        className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-background py-0.5 ps-1 pe-2 text-xs text-foreground/80"
+      >
+        <span className="flex size-4 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+          <Icon className="size-2.5" strokeWidth={2.5} />
+        </span>
+        <span className="truncate">{label}</span>
       </span>
     </Hint>
   );
