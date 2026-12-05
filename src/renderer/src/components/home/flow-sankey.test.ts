@@ -37,8 +37,8 @@ describe("Enter on a name does what a click does", () => {
     expect(pickOf({ ...item, slice, drill: true })).toEqual({ drill: 7 });
   });
 
-  it("opens the transactions of any other category", () => {
-    expect(pickOf({ ...item, slice, drill: false })).toEqual({ open: slice });
+  it("goes back to all on any other category (spec 48 A)", () => {
+    expect(pickOf({ ...item, slice, drill: false })).toEqual({ all: true });
   });
 
   it("does nothing on the hub and the other totals", () => {

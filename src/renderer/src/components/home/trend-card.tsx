@@ -1,12 +1,13 @@
 // Month by month: the last 12 months up to the period (more if it is longer) as stacked
-// bars by top-level category (spec 16). Ticking categories (in the chooser, or by
-// clicking a bar segment or legend name) shows only theirs, one level down,
-// with a clear way back. Once ticked, a click opens Transactions (spec 38,
-// trend-filter.ts says which). Pointing at a segment or a legend name lights
-// that series in every bar (F60). Keys: the bars are one Tab stop (Left and
-// Right light a month, Enter opens it); the legend is one roving list. Core
-// sends each bar ready to draw; a group whose refunds beat its spending has no
-// bar and shows as money back in the tooltip and the legend (spec 44).
+// bars by top-level category (spec 16). Clicking a bar segment or legend name (or
+// ticking in the chooser) shows only that category, one level down; a category that
+// holds nothing goes back to all spending, and Back goes up one level (spec 48 A).
+// A click never opens Transactions: "Jump to transactions" is in the tooltip, the
+// right-click menu and on J. Pointing at a segment or a legend name lights that
+// series in every bar (F60). Keys: the bars are one Tab stop (Left and Right light
+// a month, J jumps to it); the legend is one roving list. Core sends each bar
+// ready to draw; a group whose refunds beat its spending has no bar and shows as
+// money back in the tooltip and the legend (spec 44).
 
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import {
@@ -35,13 +36,16 @@ import { Card, CardHeader } from "@/components/common/card";
 import { EmptyState } from "@/components/common/empty-state";
 import { Money } from "@/components/common/money";
 import { Button } from "@/components/ui/button";
-import { chartAnimation, ChartTooltip } from "@/components/charts/chart-tooltip";
+import { chartAnimation, type TooltipRow } from "@/components/charts/chart-tooltip";
 import { CategoryChooser } from "./category-chooser";
+import { ChartMenu, JumpTooltip, TipPopup, useTip } from "./hover-tip";
 import { MoneyBack } from "./category-donut-card";
 import {
+  backTicks,
+  clickAction,
+  jumpAction,
   legendAction,
   monthAction,
-  segmentAction,
   toggleTick,
   TREND_LIMIT,
   type TrendAction,
@@ -49,6 +53,8 @@ import {
 } from "./trend-filter";
 import { usePeriodTrend } from "./period-data";
 
+/** What the tooltip is of: a month (the bar's index) and the series last pointed at in it. */
+type TipValue = { i: number; key: string | null };
 type Row = { month: IsoMonth; label: string; total: number; drawn: number; top?: string } & Record<string, number | string | undefined>;
 
 export function TrendCard({
@@ -68,10 +74,14 @@ export function TrendCard({
   const [keyed, setKeyed] = useState(false);
   // The series under the pointer; demo screenshots (`?shot=trend-hover`) light the first group.
   const [lit, setLit] = useState<string | null>(shot === "trend-hover" ? String(firstGroups(index, 1)[0]) : null);
-  const box = useRef<HTMLDivElement>(null);
+  const page = useRef<HTMLDivElement>(null);
+  // The tooltip holds the month; the series and legend name last pointed at tell "Jump" what it is for.
+  const { box, tip, show, showAt, leave, keep, close, width } = useTip<TipValue>();
+  const lastLit = useRef<string | null>(null);
+  const overLegend = useRef<string | null>(null);
   // Demo screenshots: `?shot=trend...` scroll here.
   useEffect(() => {
-    if (shot?.startsWith("trend")) box.current?.scrollIntoView({ block: "center" });
+    if (shot?.startsWith("trend")) page.current?.scrollIntoView({ block: "center" });
   }, [shot]);
   const trend = usePeriodTrend(trendRange(range), ticks);
   const points = trend.data?.points ?? [];
@@ -107,6 +117,7 @@ export function TrendCard({
 
   const act = (a: TrendAction | null) => {
     if (a?.kind === "tick") toggle(a.id);
+    else if (a?.kind === "all") showAll();
     else if (a?.kind === "month") onOpen(a.categories, a.month);
     else if (a?.kind === "range") {
       // Every month the bars show, first day to last.
@@ -115,13 +126,48 @@ export function TrendCard({
       if (first && last) onOpen(a.categories, { from: monthRange(first).from, to: monthRange(last).to });
     }
   };
+  const back = () => {
+    close();
+    setTicks(backTicks(ticks, index));
+  };
+  const seriesOf = (key: string | null) => series.find((x) => x.key === key);
 
-  /** The tooltip's last line: what a click on the segment under the pointer does. */
-  const tooltipHint = (month: IsoMonth) => {
-    if (!filtered) return s.periodHome.trendPickHint;
-    const x = series.find((y) => y.key === lit);
-    if (!x) return s.periodHome.trendFilterHint;
-    return segmentAction(ticks, index, x, month).kind === "tick" ? s.trendClick.drill(x.name) : s.trendClick.month(formatMonth(month));
+  /** "Jump to transactions" for a month: the series last pointed at in it, else the chart's own filter. */
+  const jumpMonth = ({ i, key }: TipValue) => {
+    const month = data[i]?.month;
+    if (!month) return;
+    const slice = seriesOf(key);
+    close();
+    act(slice ? jumpAction(slice, month) : monthAction(ticks, month));
+  };
+  const jumpLegend = (slice: Slice) => {
+    close();
+    act(jumpAction(slice, null));
+  };
+
+  /** The tooltip's rows for one month; the series last pointed at is in bold. */
+  const tipRows = (row: Row, key: string | null): TooltipRow[] => {
+    const spent = series
+      .map((x) => ({ x, amount: Number(row[x.key] ?? 0) }))
+      .filter((r) => r.amount > 0)
+      .sort((a, b) => b.amount - a.amount)
+      .map(({ x, amount }) => ({ key: x.key, label: x.name, amount, color: x.color, note: percent(amount, row.drawn), strong: x.key === key }));
+    // Money back has no bar: it is listed under the spending, most first.
+    const back = series
+      .flatMap((x) => {
+        const amount = backOf(row.month, x.key);
+        if (amount === undefined) return [];
+        return [{ key: x.key, label: x.name, amount: -amount, color: x.color, note: s.moneyBack.word, strong: x.key === key }];
+      })
+      .sort((a, b) => b.amount - a.amount);
+    return [...spent, ...back];
+  };
+
+  /** The tooltip's note: what a click on the segment under the pointer does. */
+  const tooltipHint = (key: string | null) => {
+    const x = seriesOf(key);
+    if (!x) return filtered ? s.periodHome.trendFilterHint : s.periodHome.trendPickHint;
+    return clickAction(ticks, index, x).kind === "tick" ? s.chartJump.open(x.name) : s.chartJump.all;
   };
 
   // Demo screenshots (`?shot=trend-legend`): the first legend name, clicked once the bars are in.
@@ -129,21 +175,33 @@ export function TrendCard({
   useEffect(() => {
     if (shot !== "trend-legend" || clicked.current || !trend.data || series.length === 0) return;
     clicked.current = true;
-    act(legendAction(ticks, series[0] as Slice));
+    act(legendAction(ticks, index, series[0] as Slice));
   });
 
-  /** The bars' keys: Left and Right (Home, End) light a month as pointing does; Enter opens it. */
+  /** Shows the tooltip of month `i` at its place in the bars (from the keys). */
+  const tipAtMonth = (i: number) => {
+    const wide = width();
+    const x = ((i + 0.5) / Math.max(data.length, 1)) * wide;
+    showAt({ i, key: null }, x, 24, x > wide / 2);
+  };
+
+  /** The bars' keys: Left and Right (Home, End) light a month as pointing does; J jumps to it, Backspace goes back. */
   const onBarsKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const at = hover ?? restIndex;
     const to =
       e.key === "ArrowLeft" ? at - 1 : e.key === "ArrowRight" ? at + 1 : e.key === "Home" ? 0 : e.key === "End" ? data.length - 1 : null;
     if (to !== null) {
       e.preventDefault();
+      const next = Math.min(Math.max(to, 0), data.length - 1);
       setKeyed(true);
-      setHover(Math.min(Math.max(to, 0), data.length - 1));
-    } else if (e.key === "Enter" && data[at]) {
+      setHover(next);
+      tipAtMonth(next);
+    } else if ((e.key === "j" || e.key === "J") && !e.ctrlKey && !e.metaKey && !e.altKey && data[at]) {
       e.preventDefault();
       act(monthAction(ticks, data[at].month));
+    } else if (e.key === "Backspace" && filtered) {
+      e.preventDefault();
+      back();
     }
   };
   const onBarsFocus = (e: FocusEvent<HTMLDivElement>) => {
@@ -151,11 +209,23 @@ export function TrendCard({
     if (e.target !== e.currentTarget || !e.currentTarget.matches(":focus-visible")) return;
     setKeyed(true);
     setHover(restIndex);
+    tipAtMonth(restIndex);
   };
   const onBarsBlur = () => {
     if (!keyed) return;
     setKeyed(false);
     setHover(null);
+    close();
+  };
+
+  /** What a right click means here: the legend name, else the month and series under the pointer. */
+  const jumpTarget = () => {
+    const name = seriesOf(overLegend.current);
+    if (name) return { name: name.name, onJump: () => jumpLegend(name) };
+    if (!tip) return null;
+    const x = seriesOf(tip.value.key);
+    const month = data[tip.value.i]?.month;
+    return month ? { name: x ? x.name : formatMonth(month), onJump: () => jumpMonth(tip.value) } : null;
   };
 
   const cellOpacity = (key: string, month: IsoMonth) => {
@@ -165,14 +235,14 @@ export function TrendCard({
   };
 
   return (
-    <div ref={box}>
+    <div ref={page}>
       <Card>
         <CardHeader
           label={s.periodHome.trendTitle}
           action={
             <span className="flex items-center gap-2">
               {filtered && (
-                <Button variant="ghost" className="h-8 rounded-xl px-2.5" title={s.periodHome.trendBackHint} onClick={showAll}>
+                <Button variant="ghost" className="h-8 rounded-xl px-2.5" title={s.periodHome.trendBackHint} onClick={back}>
                   <ArrowLeft />
                   {s.periodHome.trendBack}
                 </Button>
@@ -194,7 +264,7 @@ export function TrendCard({
         ) : !hasData ? (
           <EmptyState compact title={filtered ? s.periodHome.trendEmptyOne : s.home.trendEmpty} />
         ) : (
-          <>
+          <ChartMenu target={jumpTarget}>
             {focus && (
               <div className="mb-4 flex items-baseline gap-2.5">
                 {focus.total < 0 ? (
@@ -212,7 +282,8 @@ export function TrendCard({
               onKeyDown={onBarsKey}
               onFocus={onBarsFocus}
               onBlur={onBarsBlur}
-              className="-mx-2 h-64 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="relative -mx-2 h-64 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              ref={box}
             >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
@@ -222,13 +293,20 @@ export function TrendCard({
                   maxBarSize={72}
                   // The box around the chart is the one Tab stop and takes the keys.
                   accessibilityLayer={false}
-                  onMouseMove={(st) => {
+                  onMouseMove={(st, e) => {
                     setKeyed(false);
-                    setHover(typeof st.activeTooltipIndex === "number" ? st.activeTooltipIndex : null);
+                    const i = typeof st.activeTooltipIndex === "number" ? st.activeTooltipIndex : null;
+                    setHover(i);
+                    if (i !== null) show({ i, key: lastLit.current }, e);
+                  }}
+                  onMouseEnter={() => {
+                    // A new visit starts with no series in mind.
+                    if (!tip) lastLit.current = null;
                   }}
                   onMouseLeave={() => {
                     setLit(null);
                     if (!keyed) setHover(null);
+                    leave();
                   }}
                 >
                   <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -256,51 +334,12 @@ export function TrendCard({
                     }}
                   />
                   <YAxis hide />
+                  {/* Drawn only for its cursor and the keys' month: the tooltip itself is below, so it can hold a button. */}
                   <Tooltip
                     cursor={{ fill: "var(--accent)", opacity: 0.5, radius: 10 } as object}
-                    // The arrow keys show the tooltip on their month, as pointing does.
                     active={keyed ? true : undefined}
                     defaultIndex={keyed && hover != null ? hover : undefined}
-                    content={({ active, payload }) => {
-                      const row = payload?.[0]?.payload as Row | undefined;
-                      if (!active || !row) return null;
-                      const rows = series
-                        .map((x) => ({ x, amount: Number(row[x.key] ?? 0) }))
-                        .filter((r) => r.amount > 0)
-                        .sort((a, b) => b.amount - a.amount)
-                        .map(({ x, amount }) => ({
-                          key: x.key,
-                          label: x.name,
-                          amount,
-                          color: x.color,
-                          note: percent(amount, row.drawn),
-                          strong: x.key === lit,
-                        }));
-                      // Money back has no bar: it is listed under the spending, most first.
-                      const backRows = series
-                        .flatMap((x) => {
-                          const amount = backOf(row.month, x.key);
-                          if (amount === undefined) return [];
-                          return [{ key: x.key, label: x.name, amount: -amount, color: x.color, note: s.moneyBack.word, strong: x.key === lit }];
-                        })
-                        .sort((a, b) => b.amount - a.amount);
-                      return (
-                        <ChartTooltip
-                          title={formatMonth(row.month)}
-                          rows={[...rows, ...backRows]}
-                          hint={
-                            <>
-                              {averageLine && (
-                                <div className="mb-1">
-                                  {s.average.line(ils(averageLine.amount, { decimals: false }))} · {averageNote}
-                                </div>
-                              )}
-                              {tooltipHint(row.month)}
-                            </>
-                          }
-                        />
-                      );
-                    }}
+                    content={() => null}
                   />
                   {series.map((x) => (
                     <Bar
@@ -313,9 +352,15 @@ export function TrendCard({
                       )}
                       {...chartAnimation()}
                       className="cursor-pointer"
-                      onMouseEnter={() => setLit(x.key)}
+                      onMouseEnter={() => {
+                        setLit(x.key);
+                        lastLit.current = x.key;
+                      }}
                       onMouseLeave={() => setLit(null)}
-                      onClick={(entry: { payload?: Row }) => entry.payload && act(segmentAction(ticks, index, x, entry.payload.month))}
+                      onClick={() => {
+                        close();
+                        act(clickAction(ticks, index, x));
+                      }}
                     >
                       {data.map((d) => (
                         <Cell key={d.month} opacity={cellOpacity(x.key, d.month)} className="transition-opacity" />
@@ -338,13 +383,32 @@ export function TrendCard({
                   )}
                 </BarChart>
               </ResponsiveContainer>
+              {tip && data[tip.value.i] && (
+                <TipPopup tip={tip} onEnter={keep} onLeave={leave}>
+                  <JumpTooltip
+                    title={formatMonth((data[tip.value.i] as Row).month)}
+                    rows={tipRows(data[tip.value.i] as Row, tip.value.key)}
+                    note={
+                      <>
+                        {averageLine && (
+                          <div className="mb-1">
+                            {s.average.line(ils(averageLine.amount, { decimals: false }))} · {averageNote}
+                          </div>
+                        )}
+                        {tooltipHint(tip.value.key)}
+                      </>
+                    }
+                    onJump={() => jumpMonth(tip.value)}
+                  />
+                </TipPopup>
+              )}
             </div>
             <div className="mt-4 flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground">
               <div ref={legendList} role="group" aria-label={s.trendClick.legendLabel} className="contents">
                 {series.map((x, i) => {
-                  const action = legendAction(ticks, x);
+                  const action = legendAction(ticks, index, x);
                   // The month on show: what this name gave back then.
-                  const back = focus && backOf(focus.month, x.key);
+                  const monthBack = focus && backOf(focus.month, x.key);
                   return (
                     <button
                       key={x.key}
@@ -352,10 +416,25 @@ export function TrendCard({
                       {...legendItem(i)}
                       // aria-disabled, not disabled: a disabled button gets no hover, so it could not light its bars.
                       aria-disabled={!action}
-                      title={!action ? undefined : filtered ? s.periodHome.trendRangeHint : s.periodHome.trendPickHint}
+                      title={!action ? undefined : action.kind === "tick" ? s.chartJump.open(x.name) : s.chartJump.all}
                       onClick={() => act(action)}
-                      onMouseEnter={() => setLit(x.key)}
-                      onMouseLeave={() => setLit(null)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Backspace" && filtered) {
+                          e.preventDefault();
+                          back();
+                        } else if ((e.key === "j" || e.key === "J") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                          e.preventDefault();
+                          jumpLegend(x);
+                        } else legendItem(i).onKeyDown(e);
+                      }}
+                      onMouseEnter={() => {
+                        setLit(x.key);
+                        overLegend.current = x.key;
+                      }}
+                      onMouseLeave={() => {
+                        setLit(null);
+                        overLegend.current = null;
+                      }}
                       // The keys light the name's bars too.
                       onFocus={() => {
                         legendItem(i).onFocus();
@@ -374,7 +453,7 @@ export function TrendCard({
                     >
                       <span className="size-2.5 rounded-full" style={{ backgroundColor: x.color }} />
                       {x.name}
-                      {back !== undefined && <MoneyBack amount={back} />}
+                      {monthBack !== undefined && <MoneyBack amount={monthBack} />}
                     </button>
                   );
                 })}
@@ -388,7 +467,7 @@ export function TrendCard({
                 <span className="px-1.5 py-1">{s.average.none}</span>
               )}
             </div>
-          </>
+          </ChartMenu>
         )}
       </Card>
     </div>

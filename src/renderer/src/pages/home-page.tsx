@@ -1,13 +1,15 @@
 // Home: money left this month, then the chosen period at a glance (specs 16
-// and 22). Hero, spending curve, categories, money flow, category curves,
-// month by month, saved or overspent, all of the period's spending. Before the
-// first sync it greets instead.
+// and 22). Hero, spending curve, categories, money flow, month by month, saved
+// or overspent, then each day's spending by category (spec 48 A). A click on a
+// chart never leaves Home; "Jump to transactions" does. Before the first sync
+// it greets instead.
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router";
 import type { DateRange, IsoMonth } from "@shared/types";
 import { s } from "@/strings";
 import { useCategories, useFirstRun } from "@/lib/hooks";
+import { shiftMonth } from "@/lib/month";
 import { usePeriod } from "@/lib/month-context";
 import { indexCategories, type Slice } from "@/lib/categories";
 import { useShot } from "@/lib/shot";
@@ -55,9 +57,14 @@ export function HomePage() {
   // spec 27: budgets follow the chosen month; any other period shows the month it ends in.
   const budgetMonth = choice.kind === "month" ? choice.month : minMonth(range.to.slice(0, 7), today.slice(0, 7));
   useOverspentShot(shot, left.data);
+  // Demo screenshots: `?shot=curves-prev` shows last month, a whole month of days.
+  useEffect(() => {
+    if (shot === "curves-prev") showMonth(shiftMonth(today.slice(0, 7), -1));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
+  }, [shot]);
 
-  const open = (slice: Slice) => void navigate(sliceLink(slice));
-  /** spec 38: chosen categories in this period (the curves card). */
+  const jump = (slice: Slice) => void navigate(sliceLink(slice));
+  /** spec 48 A: the curves card's line, in this period (spec 38: chosen categories each with everything under them). */
   const openCategories = (categories: (number | null)[]) => void navigate(spendingLink(categories));
   /** spec 38: the bars' categories in one month, or over a range of days (shown as a custom period). */
   const openWhen = (categories: (number | null)[], when: IsoMonth | DateRange) => {
@@ -111,33 +118,20 @@ export function HomePage() {
           </div>
           <div className="col-span-12 lg:col-span-5">
             {summary.data && categories.data ? (
-              <CategoryDonutCard summary={summary.data} words={words} index={index} onOpen={(x) => open(x)} />
+              <CategoryDonutCard summary={summary.data} words={words} index={index} onJump={(x) => jump(x)} />
             ) : (
               <CardSkeleton label={s.home.donutTitle} height={300} />
             )}
           </div>
           <div className="col-span-12">
             {flow.data && categories.data ? (
-              <MoneyFlowCard flow={flow.data} index={index} onOpen={(x) => open(x)} />
+              <MoneyFlowCard flow={flow.data} index={index} onJump={(x) => jump(x)} />
             ) : flow.isError ? (
               <Card>
                 <QueryError compact error={flow.error} />
               </Card>
             ) : (
               <CardSkeleton label={s.flow.title} height={360} />
-            )}
-          </div>
-          <div className="col-span-12">
-            {summary.data && categories.data ? (
-              <CategoryCurvesCard
-                choice={choice}
-                words={words}
-                summary={summary.data}
-                index={index}
-                onOpen={openCategories}
-              />
-            ) : (
-              <CardSkeleton label={s.curves.title} height={300} />
             )}
           </div>
           <div className="col-span-12">
@@ -149,6 +143,20 @@ export function HomePage() {
           </div>
           <div className="col-span-12">
             <NetCard range={range} onMonth={openMonth} />
+          </div>
+          {/* spec 48 A: last on the page. */}
+          <div className="col-span-12">
+            {summary.data && categories.data ? (
+              <CategoryCurvesCard
+                choice={choice}
+                words={words}
+                summary={summary.data}
+                index={index}
+                onJump={openCategories}
+              />
+            ) : (
+              <CardSkeleton label={s.curves.title} height={300} />
+            )}
           </div>
         </div>
       )}
