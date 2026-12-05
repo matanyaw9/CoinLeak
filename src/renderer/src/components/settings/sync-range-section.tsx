@@ -12,7 +12,7 @@ import { useShot } from "@/lib/shot";
 import { useSync } from "@/lib/sync";
 import { Card, Label } from "@/components/common/card";
 import { Segmented } from "@/components/common/segmented";
-import { Input } from "@/components/ui/misc";
+import { DateField } from "@/components/common/date-field";
 import { visibleProviders } from "@/components/accounts/provider-groups";
 import { ENABLED_PROVIDERS } from "@shared/providers";
 import { groupLimits, useSaveSyncFrom, useSyncFrom, useSyncRanges } from "@/components/sync/sync-range";
@@ -75,15 +75,7 @@ export function SyncRangeSection() {
             ]}
           />
           {mode === "day" && (
-            <Input
-              type="date"
-              aria-label={r.dayLabel}
-              className="h-9 w-44"
-              min={FIRST_DAY}
-              max={today}
-              value={day}
-              onChange={(e) => pickDay(e.target.value)}
-            />
+            <DateField label={r.dayLabel} className="w-44" min={FIRST_DAY} max={today} value={day} onChange={pickDay} />
           )}
         </div>
         {mode === "day" && <p className="mt-3 text-xs text-muted-foreground">{r.earlierNote}</p>}
