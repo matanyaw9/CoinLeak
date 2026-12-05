@@ -68,8 +68,11 @@ Releases come from tagged versions on `main`, never from every push (F28).
 GitHub builds them (owner, 2026-12-05): the build runs on GitHub's own
 Windows machine from the tagged commit, with a public log, and gets a
 build provenance stamp, so anyone can check the installer came from this
-code. Installed apps find new versions themselves (spec 51, F108): they read
-`latest.yml` from the newest release and offer an Update button.
+code. Installed apps (Windows, and the Linux AppImage since spec 53) find
+new versions themselves (spec 51, F108): they read
+`latest.yml` (Linux: `latest-linux.yml`) from the newest release and offer an
+Update button. A release builds on Windows, then Linux, and goes public only
+once both files are uploaded; a failed step leaves a hidden draft.
 
 The download link never changes and always gives the newest version:
 `https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak-Setup.exe`.

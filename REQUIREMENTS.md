@@ -57,7 +57,7 @@ Change a decision only by editing this table and the affected specs together.
 | D16 | Built by AI agents, one spec per agent, each in its own git worktree. The lead (Claude in the main session) writes specs, reviews and merges. |
 | D17 | English UI first with all strings in one place, so Hebrew can be added. Transaction text is shown as the bank sends it, with `dir="auto"`. |
 | D18 | Releases are built by GitHub Actions on Windows from a `v*` tag on `main` (`.github/workflows/release.yml`), with a build provenance stamp, and go live once every check passes (owner, 2026-12-05; first releases were drafts). A normal release (not a pre-release) with the fixed file name `CoinLeak-Setup.exe`, so one link always gives the newest version. Owner, 2026-12-05. |
-| D19 | In-app updates like VS Code (spec 51, F108, owner 2026-12-05): the installed Windows app checks GitHub at start and every 4 hours (a Settings switch turns it off), and the user clicks Update, then Restart to update. Nothing downloads or installs without that click. The updater has its own network session that may only reach `github.com` and GitHub's release file hosts. |
+| D19 | In-app updates like VS Code (spec 51, F108, owner 2026-12-05; Linux AppImage spec 53, F110): the installed Windows app or Linux AppImage checks GitHub at start and every 4 hours (a Settings switch turns it off), and the user clicks Update, then Restart to update. Nothing downloads or installs without that click. The updater has its own network session that may only reach `github.com` and GitHub's release file hosts. |
 
 ## 3. Security model
 
