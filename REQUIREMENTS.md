@@ -56,6 +56,7 @@ Change a decision only by editing this table and the affected specs together.
 | D15 | Supply chain: exact versions, install scripts off by default, new versions only after a two-week cooldown (Electron security patches excepted), scraper diffs reviewed before upgrade. |
 | D16 | Built by AI agents, one spec per agent, each in its own git worktree. The lead (Claude in the main session) writes specs, reviews and merges. |
 | D17 | English UI first with all strings in one place, so Hebrew can be added. Transaction text is shown as the bank sends it, with `dir="auto"`. |
+| D18 | Releases are built by GitHub Actions on Windows from a `v*` tag on `main` (`.github/workflows/release.yml`), with a build provenance stamp, as a draft the owner publishes. A normal release (not a pre-release) with the fixed file name `CoinLeak-Setup.exe`, so one link always gives the newest version. Owner, 2026-12-05. |
 
 ## 3. Security model
 

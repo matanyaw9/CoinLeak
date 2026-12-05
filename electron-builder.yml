@@ -48,4 +48,6 @@ nsis:
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
   deleteAppDataOnUninstall: false
-  artifactName: CoinLeak-Setup-${version}.${ext}
+  # No version in the name: releases/latest/download/CoinLeak-Setup.exe then
+  # always gives the newest one (owner, 2026-12-05).
+  artifactName: CoinLeak-Setup.${ext}

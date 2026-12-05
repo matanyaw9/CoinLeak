@@ -1,10 +1,3 @@
-# CoinLeak 0.1.0 (draft release notes)
-
-Draft for the first GitHub pre-release. The owner edits and approves
-these before the tag; paste them into the release page.
-
----
-
 **CoinLeak 0.1.0: first test version for Windows**
 
 CoinLeak shows where your money goes, from your Israeli bank and credit
@@ -14,14 +7,14 @@ password: you log in on the bank's own page.
 
 ### Install
 
-1. Download `CoinLeak-Setup-0.1.0.exe` below.
+1. Download `CoinLeak-Setup.exe` below.
 2. Windows says "Windows protected your PC" because the installer is not
    code-signed. Click "More info", then "Run anyway".
 3. It installs for your Windows user only and opens. Press Sync and log in
    to your bank.
 
 Optional: check the download in PowerShell with
-`Get-FileHash .\CoinLeak-Setup-0.1.0.exe` and compare it with
+`Get-FileHash .\CoinLeak-Setup.exe` and compare it with
 `SHA256SUMS.txt`.
 
 ### What it does

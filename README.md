@@ -1,5 +1,11 @@
 # CoinLeak
 
+**Download for Windows:**
+[CoinLeak-Setup.exe](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak-Setup.exe)
+(the newest version; Windows 10 or 11). Windows will say "Windows protected
+your PC": click "More info", then "Run anyway". See "Install on Windows"
+below.
+
 Local-only personal finance for Israeli bank and credit card accounts.
 Press Sync, log in to your bank yourself, and see where the money goes in
 clear, friendly charts. Your data stays in one file on your computer.
@@ -9,7 +15,7 @@ Status: early development. See `REQUIREMENTS.md` for the plan.
 
 ## Install on Windows
 
-1. Download `CoinLeak-Setup-<version>.exe` from the
+1. Download `CoinLeak-Setup.exe` (link above) or pick a version on the
    [Releases page](https://github.com/matanyaw9/CoinLeak/releases).
    Optional: check it in PowerShell with `Get-FileHash` against
    `SHA256SUMS.txt` on the same page.
