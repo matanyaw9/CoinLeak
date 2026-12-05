@@ -329,6 +329,8 @@ function useDemoShot(
       if (what === "edit") show({ name: "editor", request: { mode: "edit", category: c } });
       if (what === "move") show({ name: "move", category: c });
       if (what === "delete") show({ name: "delete", category: c });
+      // spec 48 B: `?shot=scroll-<name>` brings that category to the top of the page.
+      if (what === "scroll") setTimeout(() => document.querySelector(`[style*="category-${c.id};"]`)?.scrollIntoView({ block: "start" }), 200);
       if (what === "drag") {
         setDragging(c);
         const target = all.find((x) => x.name === b);

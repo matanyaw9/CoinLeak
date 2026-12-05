@@ -186,7 +186,7 @@ export function TransactionsPage() {
       { ids, patch: { categoryId: category?.id ?? null } },
       {
         onSuccess: ({ updated }) => {
-          if (offered && one && category) offer(one, category);
+          if (offered && one && category) void offer(one, category);
           else toast.success(category ? s.transactions.categorized(category.name, updated) : s.transactions.uncategorizedDone(updated));
           selection.clear();
         },

@@ -44,8 +44,11 @@ export function useDemoShot(
       if (shot === "select") aids.select(new Set(spending.slice(0, 3).map((r) => r.id)));
       if (shot === "bills" || shot === "bills-on") aids.lastMonth();
       if (shot === "bills-on") aids.setShowBills(true);
-      const groceries = [...aids.index.byId.values()].find((c) => c.name === "Groceries");
-      if (shot === "offer" && spending[0] && groceries) aids.offerRule(spending[0], groceries, true);
+      // spec 48 B: an uncategorized shop other uncategorized rows share, so the offer can count them.
+      const twin = rows.find((r) => r.categoryId === null && r.amount < 0 && rows.filter((o) => o.categoryId === null && o.description === r.description).length > 1);
+      const named = (name: string) => [...aids.index.byId.values()].find((c) => c.name === name);
+      const offerFor = twin ? { row: twin, category: named("Local groceries") } : { row: spending[0], category: named("Supermarket") };
+      if (shot === "offer" && offerFor.row && offerFor.category) aids.offerRule(offerFor.row, offerFor.category, true);
       const source = shot === "hover" ? "rule" : shot === "hover-user" ? "user" : null;
       if (source) setHintRow(rows.find((r) => r.categorySource === source && r.categoryId != null)?.id ?? null);
       // spec 20: two rows of a busy day (that day's box and the top box mixed),
