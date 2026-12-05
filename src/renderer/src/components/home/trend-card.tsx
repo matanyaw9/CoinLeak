@@ -51,6 +51,7 @@ import {
   type TrendAction,
   type TrendTicks,
 } from "./trend-filter";
+import { tooltipIndex } from "./chart-click";
 import { usePeriodTrend } from "./period-data";
 
 /** What the tooltip is of: a month (the bar's index) and the series last pointed at in it. */
@@ -297,7 +298,7 @@ export function TrendCard({
                   accessibilityLayer={false}
                   onMouseMove={(st, e) => {
                     setKeyed(false);
-                    const i = typeof st.activeTooltipIndex === "number" ? st.activeTooltipIndex : null;
+                    const i = tooltipIndex(st.activeTooltipIndex) ?? null;
                     setHover(i);
                     if (i === null) return;
                     // Same month: the tooltip stays where it is, so the pointer can reach its Jump button.

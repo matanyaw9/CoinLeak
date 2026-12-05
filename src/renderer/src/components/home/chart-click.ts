@@ -20,3 +20,9 @@ export function pathAfterClick(path: number[], index: CategoryIndex, id: number 
 
 /** Back one level. */
 export const pathBack = (path: number[]): number[] => path.slice(0, -1);
+
+/** Recharts gives the hovered point's index as text ("3"), or nothing: a number or undefined. */
+export const tooltipIndex = (index: unknown): number | undefined => {
+  const n = index == null || index === "" ? NaN : Number(index);
+  return Number.isInteger(n) && n >= 0 ? n : undefined;
+};

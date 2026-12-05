@@ -199,4 +199,9 @@
   .recharts-surface:focus {
     outline: none;
   }
+  /* Recharts puts cursor: default on its wrapper; a chart that is clickable
+     all over (cursor-pointer around it) shows the hand instead. */
+  .cursor-pointer .recharts-wrapper {
+    cursor: inherit !important;
+  }
 }
