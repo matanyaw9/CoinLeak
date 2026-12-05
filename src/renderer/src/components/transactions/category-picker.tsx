@@ -1,6 +1,7 @@
 // Searchable category popover: the three-level tree while browsing (every
-// level pickable, spec 34), a flat list of full paths while searching.
-// Arrow keys move, Enter picks (the first match while searching), Esc closes.
+// level pickable, spec 34), a flat list of full paths while searching, and a
+// last row that turns the popover into a short new-category form (spec 52).
+// Arrow keys move, Enter picks (the first match while searching), Esc goes back, then closes.
 // Adapted from Spent (github.com/Shaya16/Spent), src/components/transactions/category-picker.tsx.
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -10,6 +11,7 @@ import { s } from "@/strings";
 import { cn } from "@/lib/utils";
 import { pathOf, treeOf, type CategoryIndex } from "@/lib/categories";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { QuickAdd, newRowLabel } from "./category-quick-add";
 
 const KIND_LABEL: Record<CategoryKind, () => string> = {
   expense: () => s.picker.spending,
@@ -44,14 +46,18 @@ const INDENT = ["", "ps-2", "ps-7", "ps-12"];
 
 /** The search the next picker to open starts with: set only by a screenshot run. */
 let demoSearch: string | null = null;
+/** Whether that picker opens on the new-category form (spec 52), again only for a screenshot run. */
+let demoForm = false;
 
 /**
  * Screenshot aid (spec 34), called once by the Transactions page's screenshot
  * hooks (demo-shot.ts) for `?shot=pick-<text>`: opens the first picker on the
- * page, as a click would, with `text` typed in its search.
+ * page, as a click would, with `text` typed in its search. `pick-new-<text>`
+ * opens it on the new-category form (spec 52), "Inside" set to the first group.
  */
 export function openFirstPicker(text: string): void {
-  demoSearch = text;
+  demoForm = text.startsWith("new-");
+  demoSearch = demoForm ? text.slice("new-".length) : text;
   document.querySelector<HTMLElement>("[data-category-picker]")?.click();
 }
 
@@ -84,13 +90,23 @@ export function CategoryPicker({
   side?: "top" | "bottom";
 }) {
   // Null while closed; while open, the search it opened with, and whether a screenshot run opened it.
-  const [opened, setOpened] = useState<{ search: string; demo: boolean } | null>(null);
+  const [opened, setOpened] = useState<{ search: string; demo: boolean; form: boolean } | null>(null);
+  // Spec 52: whether the new-category form is showing instead of the list.
+  const [adding, setAdding] = useState(false);
   return (
     <Popover
       open={opened !== null}
-      onOpenChange={(next) => {
-        setOpened(next ? { search: demoSearch ?? "", demo: demoSearch !== null } : null);
+      onOpenChange={(next, details) => {
+        // Esc in the form goes back to the list; a second Esc closes.
+        if (!next && adding && details.reason === "escape-key") {
+          details.cancel();
+          setAdding(false);
+          return;
+        }
+        setAdding(false);
+        setOpened(next ? { search: demoSearch ?? "", demo: demoSearch !== null, form: demoForm } : null);
         demoSearch = null;
+        demoForm = false;
       }}
     >
       <PopoverTrigger data-category-picker="" className={triggerClassName}>
@@ -103,8 +119,12 @@ export function CategoryPicker({
           value={value}
           preferKind={preferKind}
           start={opened?.search ?? ""}
+          adding={adding}
+          setAdding={setAdding}
+          demoForm={opened?.form ?? false}
           onSelect={(c) => {
             setOpened(null);
+            setAdding(false);
             onSelect(c);
           }}
         />
@@ -114,7 +134,16 @@ export function CategoryPicker({
 }
 
 /** The open picker: the search box and the list. A new one each time the picker opens. */
-function PickerList({ index, value, preferKind = "expense", start, onSelect }: PickerProps & { start: string }) {
+function PickerList({
+  index,
+  value,
+  preferKind = "expense",
+  start,
+  adding,
+  setAdding,
+  demoForm,
+  onSelect,
+}: PickerProps & { start: string; adding: boolean; setAdding: (adding: boolean) => void; demoForm: boolean }) {
   const idBase = useId();
   const [query, setQuery] = useState(start);
   const searching = query.trim() !== "";
@@ -125,13 +154,21 @@ function PickerList({ index, value, preferKind = "expense", start, onSelect }: P
   const list = useRef<HTMLDivElement>(null);
   // "No category" is the last choice while browsing, when there is one to clear.
   const withNone = !searching && value != null;
-  const count = items.length + (withNone ? 1 : 0);
+  // "+ New category" is always the last row (spec 52), after "No category".
+  const newIndex = items.length + (withNone ? 1 : 0);
+  const count = newIndex + 1;
 
-  // Focus after the popup is positioned, so the page does not jump.
+  // Focus after the popup is positioned, so the page does not jump; again when the form goes back to the list.
   useEffect(() => {
+    if (adding) return;
     const frame = requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [adding]);
+
+  // A screenshot run opens straight on the form.
+  useEffect(() => {
+    if (demoForm) setAdding(true);
+  }, [demoForm, setAdding]);
 
   // Keep the highlighted line in view as the arrow keys move it.
   useEffect(() => {
@@ -141,6 +178,7 @@ function PickerList({ index, value, preferKind = "expense", start, onSelect }: P
   const pick = (i: number) => {
     if (i >= 0 && i < items.length) onSelect((items[i] as PickerItem).category);
     else if (withNone && i === items.length) onSelect(null);
+    else if (i === newIndex) setAdding(true);
   };
   const optionId = (i: number) => `${idBase}-${i}`;
 
@@ -178,6 +216,19 @@ function PickerList({ index, value, preferKind = "expense", start, onSelect }: P
       </button>
     );
   };
+
+  if (adding) {
+    return (
+      <QuickAdd
+        index={index}
+        name={query.trim()}
+        preferKind={preferKind}
+        inFirstGroup={demoForm}
+        onCreated={onSelect}
+        onBack={() => setAdding(false)}
+      />
+    );
+  }
 
   return (
     <>
@@ -245,6 +296,23 @@ function PickerList({ index, value, preferKind = "expense", start, onSelect }: P
             {s.picker.none}
           </button>
         )}
+        <button
+          id={optionId(newIndex)}
+          type="button"
+          role="option"
+          aria-selected={active === newIndex}
+          data-active={active === newIndex}
+          tabIndex={-1}
+          onClick={() => setAdding(true)}
+          onMouseMove={() => active !== newIndex && setActive(newIndex)}
+          className={cn(
+            "mt-1 flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-start text-sm text-primary transition-colors",
+            !withNone && "border-t border-border",
+            active === newIndex && "bg-accent",
+          )}
+        >
+          <span className="min-w-0 flex-1 break-words">{newRowLabel(index, query)}</span>
+        </button>
       </div>
     </>
   );
