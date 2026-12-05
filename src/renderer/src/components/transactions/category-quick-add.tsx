@@ -8,6 +8,7 @@ import { pathOf, parentChoices, type CategoryIndex } from "@/lib/categories";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/misc";
 import { Choices, SWATCHES } from "@/components/categories/category-editor";
+import { KIND_TONES } from "@/components/common/segmented";
 import { KINDS, kindLabel, problemText, useCategoryActions } from "@/components/categories/category-actions";
 
 // What the Categories page gives a new category (category-editor.tsx): this emoji,
@@ -112,7 +113,7 @@ export function QuickAdd({
       )}
 
       <FieldLabel text={s.picker.formKind} />
-      <Choices value={form.kind} options={KINDS.map((k) => ({ value: k, label: kindLabel(k) }))} onChange={(k) => setForm(withKind(form, k))} />
+      <Choices value={form.kind} options={KINDS.map((k) => ({ value: k, label: kindLabel(k), tone: KIND_TONES[k] }))} onChange={(k) => setForm(withKind(form, k))} />
 
       <FieldLabel text={s.picker.formInside} />
       <select
