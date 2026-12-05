@@ -204,4 +204,9 @@
   .cursor-pointer .recharts-wrapper {
     cursor: inherit !important;
   }
+  /* The hover band Recharts draws over a month must not catch the pointer:
+     the bar segments under it tell which category the pointer is on. */
+  .recharts-tooltip-cursor {
+    pointer-events: none;
+  }
 }

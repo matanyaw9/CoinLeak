@@ -296,11 +296,19 @@ export function TrendCard({
                   maxBarSize={72}
                   // The box around the chart is the one Tab stop and takes the keys.
                   accessibilityLayer={false}
+                  // Each mouse move at once (Recharts waits for a frame by default), so the segment under the pointer is read right.
+                  throttledEvents={[]}
                   onMouseMove={(st, e) => {
                     setKeyed(false);
                     const i = tooltipIndex(st.activeTooltipIndex) ?? null;
                     setHover(i);
                     if (i === null) return;
+                    // The segment under the pointer, read from the page, so sliding up or down one month's bar
+                    // moves the tooltip to that category (owner, 2026-12-05).
+                    const target = (e as { target?: EventTarget | null } | undefined)?.target;
+                    const under = target instanceof Element ? target.closest("[data-series]")?.getAttribute("data-series") : null;
+                    if (under && under !== lit) setLit(under);
+                    if (under) lastLit.current = under;
                     // Same month: the tooltip stays where it is, so the pointer can reach its Jump button.
                     if (tip && tip.value.i === i) showAt({ i, key: lastLit.current }, tip.x, tip.y, tip.flip);
                     else show({ i, key: lastLit.current }, e);
@@ -354,7 +362,10 @@ export function TrendCard({
                       stackId="spend"
                       fill={x.color}
                       shape={(props: BarShapeProps) => (
-                        <Rectangle {...props} radius={(props.payload as Row | undefined)?.top === x.key ? [6, 6, 0, 0] : 0} />
+                        // Marked with its series, so the chart's mouse move can tell which category is under the pointer.
+                        <g data-series={x.key}>
+                          <Rectangle {...props} radius={(props.payload as Row | undefined)?.top === x.key ? [6, 6, 0, 0] : 0} />
+                        </g>
                       )}
                       {...chartAnimation()}
                       className="cursor-pointer"
