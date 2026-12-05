@@ -60,6 +60,8 @@
 }
 
 :root {
+  /* Built-in controls (dropdown lists, scrollbars) follow the theme too. */
+  color-scheme: light;
   /* Buttercream light theme - brighter warm cream that lifts white cards */
   --background: #FCF7ED;
   --foreground: #2C2A27;
@@ -105,6 +107,7 @@
 
 .dark {
   /* Warm dark theme */
+  color-scheme: dark;
   --background: oklch(0.18 0.008 60);
   --foreground: oklch(0.94 0.018 85);
   --card: oklch(0.22 0.010 60);
@@ -173,6 +176,11 @@
   select,
   label:has(input:not(:disabled), button:not(:disabled), [role="checkbox"]) {
     cursor: pointer;
+  }
+  /* A dropdown's list is drawn by the system: give its rows the theme's colors. */
+  select option {
+    background-color: var(--popover);
+    color: var(--popover-foreground);
   }
   button:disabled {
     cursor: default;
