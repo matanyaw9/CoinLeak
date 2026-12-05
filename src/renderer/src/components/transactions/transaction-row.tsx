@@ -304,13 +304,14 @@ export function TransactionRow({
               <>
                 <Money
                   amount={moneyIn ? row.amount : -row.amount}
-                  sign={moneyIn}
+                  // Between my pockets is not counted as income or spending: no "+" for it (owner, 2026-12-06).
+                  sign={moneyIn && row.flow !== "transfer"}
                   className={cn(
                     "text-[17px] leading-none",
                     !counted
                       ? "text-muted-foreground/70"
                       : row.flow === "transfer"
-                        ? "text-kind-transfer"
+                        ? "text-kind-transfer opacity-75"
                         : moneyIn
                           ? "text-status-on-track"
                           : "text-foreground",
