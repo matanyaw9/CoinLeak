@@ -37,7 +37,7 @@ function withExceptions(): { db: Db; rule: Rule; unticked: number[] } {
   const unticked = matching.slice(0, 2).map((t) => t.id).sort((a, b) => a - b);
   expect(unticked).toHaveLength(2);
   const input = {
-    ...ruleInput({ matchText: shop, name: "Presents", setCategoryId: categoryId(db, "Gifts & donations") }),
+    ...ruleInput({ matchText: shop, name: "Presents", setCategoryId: categoryId(db, "Gifts & Donations") }),
     setExcluded: true,
   };
   const { rule } = saveRule(db, { id: null, rule: input, unticked }, TODAY);

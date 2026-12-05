@@ -62,12 +62,10 @@ export function seedDemo(db: Db, today: Date): void {
   // About six months of history up to today, card bills included.
   const drafts = makeDrafts(todayIso);
 
-  // spec 34: level 3 examples. New profiles no longer get these (F94), so the Demo makes its own.
+  // spec 34: level 3 examples. New profiles get only Bus and Train under Public Transport (spec 50), so the Demo adds its own for groceries.
   for (const [parent, name, emoji, color] of [
-    ["Supermarket", "Weekly shop", "🥦", "#74AC76"],
-    ["Supermarket", "Top-up", "🥛", "#96C696"],
-    ["Public transport", "Bus", "🚍", "#5BA4CC"],
-    ["Public transport", "Train", "🚆", "#74BEDA"],
+    ["Groceries", "Weekly shop", "🥦", "#74AC76"],
+    ["Groceries", "Top-up", "🥛", "#96C696"],
   ] as const) {
     createCategory(db, { name, kind: "expense", parentId: categoryId(db, parent), emoji, color });
   }
@@ -103,10 +101,10 @@ export function seedDemo(db: Db, today: Date): void {
   // Sorted by hand: Bit transfers to friends, and one big dentist bill.
   const byText = (text: string) => listTransactions(db, { search: text }).map((r) => r.id);
   const bits = byText("העברה ב-BIT").filter((id, i) => i > 0);
-  if (bits.length > 0) updateTransactions(db, bits, { categoryId: categoryId(db, "Gifts & donations") }, now);
+  if (bits.length > 0) updateTransactions(db, bits, { categoryId: categoryId(db, "Gifts & Donations") }, now);
   updateTransactions(db, byText("מרפאת שיניים"), { categoryId: categoryId(db, "Health") }, now);
   // spec 34: rows on level 3 categories. Big supermarket trips are the weekly
-  // shop, AM:PM is a top-up, Rav-Kav loads are the bus; the rest stay on Supermarket.
+  // shop, AM:PM is a top-up, Rav-Kav loads are the bus; the rest stay on Groceries.
   const weekly = [...listTransactions(db, { search: "שופרסל" }), ...listTransactions(db, { search: "רמי לוי" })]
     .filter((r) => r.amount <= -30_000)
     .map((r) => r.id);
@@ -149,7 +147,7 @@ export function seedDemo(db: Db, today: Date): void {
 function addBudgets(db: Db, today: IsoDate): void {
   const { from, until } = monthBounds(today.slice(0, 7));
   // Rent and bills are fixed amounts, a poor show for a budget.
-  const bills = categoryId(db, "Home");
+  const bills = categoryId(db, "Home & Bills");
   // Level 2 only (spec 34): none sits inside another, so no budget holds a bigger one.
   const all = listCategories(db);
   const topLevel = new Set(all.filter((c) => c.parentId === null).map((c) => c.id));
@@ -199,11 +197,11 @@ const later = (a: IsoDate, b: IsoDate): IsoDate => (a > b ? a : b);
 /** Rows typed into the cash wallet, the days after the ATM withdrawal (`ATM_DAYS_AGO`). */
 const ATM_DAYS_AGO = 6;
 const CASH: { daysAgo: number; amount: Agorot; description: string; category?: string; note?: string }[] = [
-  { daysAgo: 5, amount: -1800, description: "קפה ברחוב", category: "Small treats" },
-  { daysAgo: 4, amount: -6400, description: "שוק הכרמל", category: "Local groceries", note: "Fruit and vegetables for the week" },
-  { daysAgo: 3, amount: -3200, description: "פלאפל", category: "Restaurants & cafes", note: "Lunch with Noa" },
+  { daysAgo: 5, amount: -1800, description: "קפה ברחוב", category: "Cafes" },
+  { daysAgo: 4, amount: -6400, description: "שוק הכרמל", category: "Local shop", note: "Fruit and vegetables for the week" },
+  { daysAgo: 3, amount: -3200, description: "פלאפל", category: "Restaurants", note: "Lunch with Noa" },
   { daysAgo: 2, amount: 20000, description: "מזומן מסבתא", note: "Birthday money" },
-  { daysAgo: 1, amount: -1000, description: "חניה ברחוב", category: "Car" },
+  { daysAgo: 1, amount: -1000, description: "חניה ברחוב", category: "Parking" },
 ];
 
 function makeDrafts(today: IsoDate): Draft[] {
