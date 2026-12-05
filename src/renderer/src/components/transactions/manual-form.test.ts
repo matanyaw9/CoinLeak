@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TransactionRow } from "@shared/types";
-import { emptyForm, formOf, inputOf } from "./manual-form";
+import { emptyForm, formOf, inputOf, neitherNeedsCategory } from "./manual-form";
 
 describe("inputOf", () => {
   const form = { ...emptyForm("2026-11-09"), amount: "18", description: " קפה " };
@@ -30,5 +30,33 @@ describe("inputOf", () => {
   it("an edited row comes back as it was", () => {
     const row = { date: "2026-11-02", amount: 20000, description: "מזומן מסבתא", categoryId: null, note: "Birthday" } as TransactionRow;
     expect(inputOf(formOf(row))).toEqual({ date: "2026-11-02", amount: 20000, description: "מזומן מסבתא", categoryId: null, note: "Birthday" });
+  });
+});
+
+describe("Neither (spec 54)", () => {
+  const isTransfer = (id: number) => id === 7;
+  const form = { ...emptyForm("2026-11-09"), amount: "50", description: "Into savings", direction: "neither" as const };
+
+  it("stores a negative amount, like Spending", () => {
+    expect(inputOf({ ...form, categoryId: 7 }, isTransfer)).toMatchObject({ amount: -5000, categoryId: 7 });
+  });
+
+  it("is refused without a Between my pockets category", () => {
+    expect(inputOf(form, isTransfer)).toBeNull();
+    expect(inputOf({ ...form, categoryId: 3 }, isTransfer)).toBeNull();
+    expect(neitherNeedsCategory(form, isTransfer)).toBe(true);
+    expect(neitherNeedsCategory({ ...form, categoryId: 7 }, isTransfer)).toBe(false);
+  });
+
+  it("Spending and Income do not need one", () => {
+    expect(inputOf({ ...form, direction: "out" }, isTransfer)).toMatchObject({ amount: -5000 });
+    expect(neitherNeedsCategory({ ...form, direction: "in" }, isTransfer)).toBe(false);
+  });
+
+  it("an edited row with such a category opens on Neither", () => {
+    const row = { date: "2026-11-02", amount: -20000, description: "Savings", categoryId: 7, note: null } as TransactionRow;
+    expect(formOf(row, isTransfer).direction).toBe("neither");
+    expect(formOf({ ...row, categoryId: 3 }, isTransfer).direction).toBe("out");
+    expect(inputOf(formOf(row, isTransfer), isTransfer)).toMatchObject({ amount: -20000, categoryId: 7 });
   });
 });
