@@ -135,6 +135,9 @@ tests, 2026-11-27).
 | F108 | Update from inside the app, like VS Code | built (wave 23, spec 51), in 0.1.3, owner to test | Owner, 2026-12-05: "In VS Code when there is a new release there is an update button that allows me to decide to update myself." Checks GitHub at start and every 4 hours, can be turned off in Settings; the user clicks Update, then Restart to update. Releases go live once every check passes (no draft). |
 | F109 | Make a new category right from the category picker | built (wave 23, spec 52), for 0.1.4, owner to test | Owner, 2026-12-05: "there should be a quick option to add a new category quickly, instead of switching to the categories tab and then to find back the transaction I was dealing with." A "+ New category" row at the end of every picker opens a short form (name, kind, inside which group) in the same popover; the new category is picked at once. |
 | F110 | Linux: an AppImage that updates itself | built (wave 24, spec 53), owner to test | Owner, 2026-12-05: "make that the check for updates and the auto update work on Linux. Instead of me running git pull all the time." Lead picked AppImage: one file for every distribution, updates in place without the root password. |
+| F111 | Dates as dd-mm-yyyy everywhere | spec 54, building (wave 24) | Owner, 2026-12-06: "dates must be clear. dd-mm-yyyy". Typed dates used the computer's language (12/05/2026 on an American Windows). |
+| F112 | A "+" on every day in Transactions adds cash on that day | spec 54, building (wave 24) | Owner, 2026-12-06: "A small + button should be in transactions near every day offering the user to add a cash transaction on that day." |
+| F113 | Spending, Income or Neither, in color | spec 54, building (wave 24) | Owner, 2026-12-06: "there should also be a neither option, and they should have a color because they are easy to miss." |
 
 ## Later
 
