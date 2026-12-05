@@ -32,8 +32,7 @@ to the window: copy that pattern), and
 `src/main/log.ts` (new area), `src/shared/ipc.ts` and `src/shared/types.ts`
 (additive), `src/shared/errors.ts` (one new code), the sidebar component,
 `about-section.tsx`, `strings.ts`, the keyboard shortcut list, their tests,
-`electron-builder.yml` (the `publish` block only), `package.json` and
-`package-lock.json` (the one dependency below).
+`electron-builder.yml` (the `publish` block only).
 
 Not yours (the lead does them): `.github/workflows/release.yml`, README,
 REQUIREMENTS, RELEASE.md.
@@ -44,7 +43,8 @@ REQUIREMENTS, RELEASE.md.
 two-week cooldown; its `builder-util-runtime` 9.7.0 is the same one
 `electron-builder` 26.18.0 uses):
 `npm install --save-exact electron-updater@6.8.12 --before=2026-11-21`.
-Say in your report that you added it. Nothing else new.
+The lead already added it on `dev` (package.json, package-lock.json):
+do not run npm install. Nothing else new.
 
 ## electron-builder.yml
 
