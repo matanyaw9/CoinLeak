@@ -521,7 +521,7 @@ export const s = {
     takenFromSavings: "Taken from savings",
     movedHint: "Not spending: still your money",
     takenHint: "Not income: your own money back",
-    pickerTransfer: "Savings & investments",
+    pickerTransfer: "Between my pockets",
   },
 
   // spec 15
@@ -541,7 +541,7 @@ export const s = {
     emojiHint: "Pick one or type your own",
     color: "Color",
     kind: "Kind",
-    kinds: { expense: "Spending", income: "Income", transfer: "Transfers" } as Record<string, string>, // spec 48 B: a placeholder name, the owner may rename it
+    kinds: { expense: "Spending", income: "Income", transfer: "Between my pockets" } as Record<string, string>, // spec 48 B, owner 2026-12-05: may change later
     noGroup: "None (top level)",
     save: "Save",
     create: "Create",
