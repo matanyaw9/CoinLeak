@@ -1,15 +1,16 @@
 // The Transactions toolbar pieces for spec 17 (F23): a filter popover
-// (category, money account, kind, status), and the active filters as chips
+// (category, money account, kind, status, paid with), and the active filters as chips
 // with an X each and "Clear all". Spec 31 moved the sort to the column headers.
 
-import { Check, ListFilter, X } from "lucide-react";
-import type { Account } from "@shared/types";
+import { Check, CircleOff, ListFilter, X } from "lucide-react";
+import { PAID_WITH, type Account, type PaidWith } from "@shared/types";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
 import { colorOf, treeOf, type CategoryIndex } from "@/lib/categories";
 import { accountLabel } from "@/components/common/chips";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { FLOW_CHOICES, clearFilters, toggle, type FilterChip, type FlowChoice, type ListView } from "./list-view";
+import { PAID_WITH_ICON } from "./row-menu-entries";
 
 const PILL =
   "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50";
@@ -65,7 +66,7 @@ export function FilterMenu({
   defaultOpen?: boolean;
 }) {
   const f = s.txTools.filter;
-  const count = view.categories.length + view.accounts.length + view.flows.length + (view.pending ? 1 : 0);
+  const count = view.categories.length + view.accounts.length + view.flows.length + view.paidWith.length + (view.pending ? 1 : 0);
   const cat = (id: number | null) => onChange({ ...view, categories: toggle(view.categories, id) });
   return (
     <Popover defaultOpen={defaultOpen}>
@@ -108,6 +109,21 @@ export function FilterMenu({
               {f.review}
             </Option>
           </Section>
+          <Section title={s.paidWith.filter}>
+            {PAID_WITH.map((id) => {
+              const Icon = PAID_WITH_ICON[id];
+              return (
+                <Option key={id} on={view.paidWith.includes(id)} onClick={() => onChange({ ...view, paidWith: toggle(view.paidWith, id) })}>
+                  <Icon className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+                  {s.paidWith.label[id]}
+                </Option>
+              );
+            })}
+            <Option on={view.paidWith.includes(null)} onClick={() => onChange({ ...view, paidWith: toggle(view.paidWith, null) })}>
+              <CircleOff className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+              {s.paidWith.notSet}
+            </Option>
+          </Section>
           <Section title={f.accounts}>
             {accounts.length === 0 && walletId === null && <p className="px-2 py-1.5 text-xs text-muted-foreground">{f.noAccounts}</p>}
             {accounts.map((a) => (
@@ -142,6 +158,7 @@ export function FilterChips({ chips, view, onChange }: { chips: FilterChip[]; vi
               <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: colorOf(chip.category) }} />
             )}
             {chip.category?.emoji && <span className="leading-none">{chip.category.emoji}</span>}
+            {chip.paidWith !== undefined && <PaidWithIcon id={chip.paidWith} />}
             {chip.text}
           </span>
           <button
@@ -163,4 +180,10 @@ export function FilterChips({ chips, view, onChange }: { chips: FilterChip[]; vi
       </button>
     </div>
   );
+}
+
+/** The small icon of a "paid with" filter chip; Not set has its own. */
+function PaidWithIcon({ id }: { id: PaidWith | null }) {
+  const Icon = id === null ? CircleOff : PAID_WITH_ICON[id];
+  return <Icon className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.75} />;
 }

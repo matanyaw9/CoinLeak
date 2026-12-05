@@ -2,6 +2,7 @@
 // functions that decide what a key press means. use-shortcuts.ts listens,
 // keyboard-help.tsx lists this same table, so the two never drift.
 // Spec 36: Delete and I on rows, and the keys of lists (lib/roving.ts).
+// Spec 55: P opens Paid with for the selected rows.
 
 export type ShortcutId =
   | "home"
@@ -25,6 +26,7 @@ export type ShortcutId =
   | "rowExtend"
   | "deleteRows"
   | "ignoreRows"
+  | "paidWith"
   | "addCash"
   | "pickerNew"
   | "rowMenu"
@@ -93,6 +95,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "rowExtend", group: "rows", listed: true, label: "Shift+↑ ↓" },
   { id: "deleteRows", group: "transactions", key: "Delete" },
   { id: "ignoreRows", group: "transactions", key: "i" },
+  // spec 55: opens the bulk bar's Paid with list for the selected rows.
+  { id: "paidWith", group: "transactions", key: "p" },
   // spec 54: on Transactions; with a row focused the dialog opens on that row's day.
   { id: "addCash", group: "transactions", key: "n" },
   // spec 52: the picker handles this itself.
