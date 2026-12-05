@@ -1,10 +1,11 @@
 // Which categories the trend card shows (spec 16, F43), and what a click on
-// it does (spec 38, F78). An empty list is all spending. Ticks never overlap,
+// it does (spec 48 A, F102). An empty list is all spending. Ticks never overlap,
 // so no money is counted twice: ticking a category unticks everything under
 // it and everything above it (spec 34).
 
 import type { IsoMonth } from "@shared/types";
 import { ancestorsOf, idsUnder, type CategoryIndex, type Slice } from "@/lib/categories";
+import { clickOf } from "./chart-click";
 
 /** null is uncategorized. */
 export type TrendTicks = (number | null)[];
@@ -23,37 +24,47 @@ export function toggleTick(ticks: TrendTicks, id: number | null, index: Category
 }
 
 /**
- * What a click does: tick a category (one level down), or open Transactions
- * for one month or for every month the bars show, filtered to `categories`
- * (each with everything under it; none is all spending).
+ * What a click does (spec 48 A): tick a category (one level down), or go back
+ * to all spending. Jumping to Transactions is its own act: for one month or
+ * for every month the bars show, filtered to `categories` (each with
+ * everything under it; none is all spending).
  */
 export type TrendAction =
   | { kind: "tick"; id: number | null }
+  | { kind: "all" }
   | { kind: "month"; categories: TrendTicks; month: IsoMonth }
   | { kind: "range"; categories: TrendTicks };
 
 /**
- * A bar segment. All spending: a category ticks, "Other" opens the month.
- * Ticked: a category with children ticks (one more level down); one without
- * children, "Other in <name>" and Uncategorized open the month.
+ * A bar segment or a legend name: a category that holds others ticks (one
+ * more level down), any other goes back to all. A ticked category's own
+ * segment ("Other in <name>") holds nothing, though the category does.
  */
-export function segmentAction(ticks: TrendTicks, index: CategoryIndex, slice: Slice, month: IsoMonth): TrendAction {
+export function clickAction(ticks: TrendTicks, index: CategoryIndex, slice: Slice): TrendAction {
   const id = slice.categoryId;
-  if (id === undefined) return { kind: "month", categories: [], month };
-  if (ticks.length === 0) return { kind: "tick", id };
-  // A ticked category's own segment is "Other in <name>", or itself when nothing under it spent.
-  const deeper = id !== null && !ticks.includes(id) && (index.children.get(id)?.length ?? 0) > 0;
-  return deeper ? { kind: "tick", id } : { kind: "month", categories: [id], month };
+  if (id === undefined || ticks.includes(id)) return { kind: "all" };
+  return clickOf(index, id).kind === "drill" ? { kind: "tick", id } : { kind: "all" };
 }
 
-/** A legend name. All spending: ticks it ("Other" does nothing). Ticked: every month the bars show. */
-export function legendAction(ticks: TrendTicks, slice: Slice): TrendAction | null {
-  const id = slice.categoryId;
-  if (ticks.length === 0) return id === undefined ? null : { kind: "tick", id };
-  return { kind: "range", categories: id === undefined ? [] : [id] };
+/** A legend name's click; null when it would change nothing (all spending, nothing to open). */
+export function legendAction(ticks: TrendTicks, index: CategoryIndex, slice: Slice): TrendAction | null {
+  const action = clickAction(ticks, index, slice);
+  return action.kind === "all" && ticks.length === 0 ? null : action;
 }
 
-/** Enter on a month (keyboard): that month with the chart's filter, the ticked categories or all spending. */
+/** "Jump to transactions" for a segment (one month) or a legend name (`month` null: every month the bars show). */
+export function jumpAction(slice: Slice, month: IsoMonth | null): TrendAction {
+  const categories = slice.categoryId === undefined ? [] : [slice.categoryId];
+  return month === null ? { kind: "range", categories } : { kind: "month", categories, month };
+}
+
+/** Jump for a month with no series in view: the chart's own filter, the ticked categories or all spending. */
 export function monthAction(ticks: TrendTicks, month: IsoMonth): TrendAction {
   return { kind: "month", categories: [...ticks], month };
+}
+
+/** Back one level: a single ticked category goes up to its parent, anything else to all spending. */
+export function backTicks(ticks: TrendTicks, index: CategoryIndex): TrendTicks {
+  const only = ticks.length === 1 && ticks[0] != null ? index.byId.get(ticks[0]) : undefined;
+  return only?.parentId != null ? [only.parentId] : [];
 }
