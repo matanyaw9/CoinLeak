@@ -37,10 +37,12 @@ const LABEL = "mb-1.5 block text-[13px] font-medium";
 const TOAST_CLASS = "cash-toast cursor-pointer";
 
 /** The message after saving: Show it on the button, or a click anywhere on the message (F114). */
-export function announceCash(edited: boolean, show: () => void) {
+export function announceCash(edited: boolean, show: () => void, stay = false) {
   toast.success(edited ? s.cash.updated : s.cash.added, {
     className: TOAST_CLASS,
     action: { label: s.cash.showIt, onClick: show },
+    // A screenshot run keeps the message up.
+    ...(stay ? { duration: Infinity } : {}),
   });
 }
 
