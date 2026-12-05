@@ -10,7 +10,7 @@ import type { Browser, BrowserContext, HTTPRequest, LaunchOptions, Page, Protoco
 import { CodedError, type ErrorCode } from "@shared/errors";
 import type { EnabledProviderId } from "@shared/providers";
 import { BlockedCounter, hostResolverRules, isAllowedUrl } from "./allowlist";
-import { findBrowser } from "./find-browser";
+import { browserKind, findBrowser } from "./find-browser";
 import { logEvent } from "../log";
 
 export const PROFILE_PREFIX = "coinleak-sync-";
@@ -254,6 +254,7 @@ export async function withSyncBrowser<T>(
   const { signal } = options;
   if (signal?.aborted) throw new CodedError("LOGIN_CANCELLED");
   const executablePath = await deps.findBrowser();
+  logEvent("sync", "browser", { browser: browserKind(executablePath) });
   const root = deps.tmpRoot();
   await sweepStaleProfiles(root);
   const dir = await createProfile(root);
@@ -270,7 +271,7 @@ export async function withSyncBrowser<T>(
     try {
       browser = await deps.launch(launchOptions(executablePath, provider, dir));
     } catch {
-      throw new CodedError("BROWSER_MISSING");
+      throw new CodedError("BROWSER_WONT_START");
     }
     const live = browser;
     live.on("disconnected", () => {

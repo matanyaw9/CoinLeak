@@ -197,7 +197,7 @@ describe("withSyncBrowser", () => {
       }),
     }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(CodedError);
-    expect((err as CodedError).code).toBe("BROWSER_MISSING");
+    expect((err as CodedError).code).toBe("BROWSER_WONT_START");
     expect(String((err as Error).message)).not.toContain("secret");
     expect(existsSync(profileDirFromArgs(launched[0]))).toBe(false);
   });

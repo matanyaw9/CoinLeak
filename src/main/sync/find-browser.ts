@@ -1,5 +1,6 @@
-// Picks the Chromium used for syncing: the system's own Chrome, Chromium or
-// Edge (kept up to date by the OS or vendor), or COINLEAK_CHROME if set.
+// Picks the Chromium used for syncing: the system's own Chrome or Edge (kept up
+// to date by the OS or vendor), else Brave, Vivaldi or Chromium, or
+// COINLEAK_CHROME if set.
 
 import { constants } from "node:fs";
 import { access, realpath } from "node:fs/promises";
@@ -14,15 +15,23 @@ export function browserCandidates(platform: NodeJS.Platform, env: Env): string[]
     const roots = [env["PROGRAMFILES"], env["PROGRAMFILES(X86)"], env["LOCALAPPDATA"]].filter(
       (r): r is string => !!r,
     );
-    const chrome = roots.map((r) => win32.join(r, "Google", "Chrome", "Application", "chrome.exe"));
-    const edge = roots.map((r) => win32.join(r, "Microsoft", "Edge", "Application", "msedge.exe"));
-    return [...chrome, ...edge];
+    const at = (...parts: string[]) => roots.map((r) => win32.join(r, ...parts));
+    return [
+      ...at("Google", "Chrome", "Application", "chrome.exe"),
+      ...at("Microsoft", "Edge", "Application", "msedge.exe"),
+      // Some people remove Edge; these Chromium browsers work the same way.
+      ...at("BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+      ...at("Vivaldi", "Application", "vivaldi.exe"),
+      ...at("Chromium", "Application", "chrome.exe"),
+    ];
   }
   if (platform === "darwin") {
     return [
       "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
       "/Applications/Chromium.app/Contents/MacOS/Chromium",
       "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+      "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+      "/Applications/Vivaldi.app/Contents/MacOS/Vivaldi",
     ];
   }
   return [
@@ -34,6 +43,9 @@ export function browserCandidates(platform: NodeJS.Platform, env: Env): string[]
     "/usr/bin/microsoft-edge-stable",
     "/usr/bin/microsoft-edge",
     "/opt/microsoft/msedge/msedge",
+    "/usr/bin/brave-browser",
+    "/usr/bin/brave",
+    "/usr/bin/vivaldi-stable",
   ];
 }
 
@@ -79,4 +91,18 @@ export async function findBrowser(
     if (!isSnap(real)) return candidate;
   }
   throw new CodedError("BROWSER_MISSING");
+}
+
+export const BROWSER_KINDS = ["chrome", "edge", "brave", "vivaldi", "chromium", "other"] as const;
+export type BrowserKind = (typeof BROWSER_KINDS)[number];
+
+/** Which browser a path is, as a fixed word for the log (never the path itself). */
+export function browserKind(path: string): BrowserKind {
+  const p = path.toLowerCase();
+  if (p.includes("msedge") || p.includes("microsoft edge") || p.includes("microsoft-edge")) return "edge";
+  if (p.includes("brave")) return "brave";
+  if (p.includes("vivaldi")) return "vivaldi";
+  if (p.includes("chromium")) return "chromium";
+  if (p.includes("chrome")) return "chrome";
+  return "other";
 }
