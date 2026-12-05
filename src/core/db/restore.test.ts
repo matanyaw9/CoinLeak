@@ -26,7 +26,7 @@ afterEach(() => {
 
 const NOTE = "פתק סודי מאוד";
 
-/** The Demo profile plus an exception, a note, a tombstone, an ignoring rule, a Groceries budget and picked curves. */
+/** The Demo profile plus an exception, a note, a tombstone, an ignoring rule, a Supermarket budget and picked curves. */
 function fullDatabase(): { db: Db; path: string } {
   const dir = mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "coinleak-restore-"));
   dirs.push(dir);
@@ -39,9 +39,9 @@ function fullDatabase(): { db: Db; path: string } {
   updateTransactions(db, [first as number], { note: NOTE });
   db.prepare("INSERT INTO rule_exceptions (rule_id, transaction_id) SELECT MIN(id), ? FROM rules").run(second as number);
   db.exec("INSERT INTO trash_tombstones SELECT account_id, 'gone-for-good', 0, '2026-01-01' FROM transactions LIMIT 1");
-  setBudget(db, categoryId(db, "Groceries"), 150_000, { raiseParents: true });
+  setBudget(db, categoryId(db, "Supermarket"), 150_000, { raiseParents: true });
   setSetting(db, { key: "addedProviders", value: ["discount", "visaCal"] });
-  setSetting(db, { key: "homeCurveCategories", value: [categoryId(db, "Groceries")] });
+  setSetting(db, { key: "homeCurveCategories", value: [categoryId(db, "Supermarket")] });
   applyAllRules(db, NOW);
   return { db, path };
 }
@@ -170,20 +170,20 @@ describe("trimRestored", () => {
       number,
     ];
     const set = (row: number, category: number | null) => updateTransactions(db, [row], { categoryId: category });
-    set(inDefault, categoryId(db, "Restaurants"));
+    set(inDefault, categoryId(db, "Restaurants & cafes"));
     // A default the user moved and one they wrote in another case are still found by name.
-    updateCategory(db, categoryId(db, "Bars"), { parentId: categoryId(db, "Lifestyle") });
-    set(inMoved, categoryId(db, "Bars"));
-    updateCategory(db, categoryId(db, "Fuel"), { name: "FUEL" });
-    set(inRecased, categoryId(db, "FUEL"));
-    set(inOwn, add("Dog walking", "expense", "Lifestyle"));
-    set(inOtherKind, add("Parking", "income", null));
+    updateCategory(db, categoryId(db, "Small treats"), { parentId: categoryId(db, "Fun") });
+    set(inMoved, categoryId(db, "Small treats"));
+    updateCategory(db, categoryId(db, "Car"), { name: "CAR" });
+    set(inRecased, categoryId(db, "CAR"));
+    set(inOwn, add("Dog walking", "expense", "Fun"));
+    set(inOtherKind, add("Car", "income", null));
     set(byHandNone, null);
     set(trashed, categoryId(db, "Dog walking"));
     db.prepare("UPDATE transactions SET trashed_at = '2026-03-01' WHERE id = ?").run(trashed);
     // New ids differ from old ones, so a match by id would show here.
     db.exec("PRAGMA foreign_keys = OFF");
-    const restaurants = categoryId(db, "Restaurants");
+    const restaurants = categoryId(db, "Restaurants & cafes");
     db.prepare("UPDATE categories SET id = 900 WHERE id = ?").run(restaurants);
     db.prepare("UPDATE transactions SET category_id = 900 WHERE category_id = ?").run(restaurants);
     db.prepare("UPDATE rules SET set_category_id = 900 WHERE set_category_id = ?").run(restaurants);
@@ -201,9 +201,9 @@ describe("trimRestored", () => {
 
     expect(brought.uncategorized).toBe(lost);
     const after = new Map(placed(db).map((row) => [row.id, row]));
-    expect(after.get(inDefault)).toMatchObject({ name: "Restaurants", source: "user" });
-    expect(after.get(inMoved)).toMatchObject({ name: "Bars", source: "user" });
-    expect(after.get(inRecased)).toMatchObject({ name: "Fuel", source: "user" });
+    expect(after.get(inDefault)).toMatchObject({ name: "Restaurants & cafes", source: "user" });
+    expect(after.get(inMoved)).toMatchObject({ name: "Small treats", source: "user" });
+    expect(after.get(inRecased)).toMatchObject({ name: "Car", source: "user" });
     for (const id of [inOwn, inOtherKind, trashed]) expect(after.get(id)).toMatchObject({ name: null, source: null });
     // Left without a category by hand: still the user's choice.
     expect(after.get(byHandNone)).toMatchObject({ name: null, source: "user" });
@@ -212,7 +212,7 @@ describe("trimRestored", () => {
       const now = after.get(row.id);
       expect(now?.name?.toLowerCase() ?? null).toBe(stays(row) ? row.name?.toLowerCase() : null);
     }
-    expect(listCategories(db).some((c) => c.name === "Dog walking" || c.name === "Rent")).toBe(false);
+    expect(listCategories(db).some((c) => c.name === "Dog walking" || c.name === "Weekly shop")).toBe(false);
   });
 
   it("when two defaults share a name and kind, takes the one under a parent of the same name", () => {
