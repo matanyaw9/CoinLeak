@@ -567,11 +567,11 @@ the app grid. Use the Demo profile or a spare one for 1 to 3.
 5. **Rule offer counts (F107).** Sort an uncategorized transaction from a
    shop that has other uncategorized rows: the "Always put X in Y?" box
    says how many others it would sort.
-6. **New defaults (F104, F49).** Settings, Profiles, Add profile, empty:
-   Categories shows the new tree (Groceries: Supermarket, Local
-   groceries, Specialty food; Home has Rent; ...). Rules there offers the
-   starter lists. Your own profile's categories did not change. Delete
-   the test profile after.
+6. **Your defaults (F104, spec 50).** Settings, Profiles, Add profile,
+   empty: Categories shows the tree you built (Groceries & Shop with
+   Specialty food, Transportation with Public Transport > Bus and Train,
+   Vacation, Miluim under Income, ...). Rules there offers the starter
+   lists. Your own profile did not change. Delete the test profile after.
 7. **Drag scrolls (owner, 2026-12-05).** Categories: drag a category and
    hold it near the bottom edge of the window: the page scrolls down,
    faster the closer to the edge; near the top it scrolls up. Drop it into
