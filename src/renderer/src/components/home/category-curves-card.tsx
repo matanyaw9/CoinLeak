@@ -105,7 +105,7 @@ export function CategoryCurvesCard({
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   // F60: the category under the pointer (a line or a legend name) stands out.
   const [lit, setLit] = useState<string | null>(null);
-  const { box, tip, show, close, keep, leave } = useTip<TipValue>();
+  const { box, tip, show, showAt, close, keep, leave } = useTip<TipValue>();
   // The line last pointed at tells "Jump" what it is for; it is kept while the tooltip is open.
   const lastLit = useRef<string | null>(null);
   const overLegend = useRef<string | null>(null);
@@ -326,7 +326,11 @@ export function CategoryCurvesCard({
                     if (!tip) lastLit.current = null;
                   }}
                   onMouseMove={(st, e) => {
-                    if (typeof st.activeTooltipIndex === "number") show({ i: st.activeTooltipIndex, key: lastLit.current }, e);
+                    const i = typeof st.activeTooltipIndex === "number" ? st.activeTooltipIndex : null;
+                    if (i === null) return;
+                    // Same day: the tooltip stays where it is, so the pointer can reach its Jump button.
+                    if (tip && tip.value.i === i) showAt({ i, key: lastLit.current }, tip.x, tip.y, tip.flip);
+                    else show({ i, key: lastLit.current }, e);
                   }}
                   onMouseLeave={() => {
                     setLit(null);

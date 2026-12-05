@@ -112,7 +112,8 @@ export function FlowSankey({
     if (!what) return undefined;
     return "drill" in what ? s.chartJump.open(item.name) : s.chartJump.all;
   };
-  const hoverItem = (e: MouseEvent<SVGGraphicsElement>, i: number) => show(i, e);
+  // Same node or link: the tooltip stays where it is, so the pointer can reach its Jump button.
+  const hoverItem = (e: MouseEvent<SVGGraphicsElement>, i: number) => (tip && tip.value === i ? keep() : show(i, e));
 
   const node = (p: NodeProps) => {
     const item = items[p.index];

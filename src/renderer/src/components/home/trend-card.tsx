@@ -299,7 +299,10 @@ export function TrendCard({
                     setKeyed(false);
                     const i = typeof st.activeTooltipIndex === "number" ? st.activeTooltipIndex : null;
                     setHover(i);
-                    if (i !== null) show({ i, key: lastLit.current }, e);
+                    if (i === null) return;
+                    // Same month: the tooltip stays where it is, so the pointer can reach its Jump button.
+                    if (tip && tip.value.i === i) showAt({ i, key: lastLit.current }, tip.x, tip.y, tip.flip);
+                    else show({ i, key: lastLit.current }, e);
                   }}
                   onMouseEnter={() => {
                     // A new visit starts with no series in mind.
