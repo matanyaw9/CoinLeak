@@ -11,7 +11,7 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "setup": "node node_modules/electron/install.js",
+    "setup": "node scripts/patch-libraries.mjs && node node_modules/electron/install.js",
     "dev": "electron-vite dev",
     "build": "electron-vite build && node --check out/main/index.js && node --check out/preload/index.cjs",
     "preview": "electron-vite preview",

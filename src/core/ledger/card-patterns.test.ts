@@ -130,7 +130,7 @@ describe("Mastercard, spelled either way (a user report, 2026-12-05)", () => {
 
 describe("Isracard Direct (a user report, 2026-12-05)", () => {
   it("reads דירקט מצטבר, with one or two yods, as a card bill", () => {
-    expect(readCardLine("דירקט מצטבר")).toEqual({ numbers: [], companies: [] });
+    expect(readCardLine("דירקט מצטבר")).toEqual({ numbers: [], companies: [], direct: true });
     expect(readCardLine("דיירקט מצטבר")).not.toBeNull();
     // Any wording with Direct as a word of its own.
     expect(readCardLine("דירקט")).not.toBeNull();

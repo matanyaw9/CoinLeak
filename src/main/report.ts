@@ -193,6 +193,14 @@ function cardBillLine(db: Db): string {
   const unmatched = one(
     "SELECT COUNT(*) AS n FROM transactions WHERE trashed_at IS NULL AND gone_at IS NULL AND possible_card_bill = 1",
   );
+  // Of those, how many have a card purchase of the same amount anywhere: many means the days do
+  // not line up; none means that card's purchases are not synced.
+  const sameAmount = one(
+    `SELECT COUNT(*) AS n FROM transactions t
+     WHERE t.trashed_at IS NULL AND t.gone_at IS NULL AND t.possible_card_bill = 1 AND EXISTS (
+       SELECT 1 FROM transactions c JOIN accounts a ON a.id = c.account_id
+       WHERE a.kind = 'card' AND c.amount = t.amount AND c.trashed_at IS NULL AND c.gone_at IS NULL)`,
+  );
   const cards = one("SELECT COUNT(*) AS n FROM accounts WHERE kind = 'card'");
-  return `Card bills: ${matched} matched to a card, ${unmatched} marked "card bill?" (not matched), ${cards} cards synced`;
+  return `Card bills: ${matched} matched to a card, ${unmatched} marked "card bill?" (not matched, ${sameAmount} with a same-amount card purchase), ${cards} cards synced`;
 }

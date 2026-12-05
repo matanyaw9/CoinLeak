@@ -31,6 +31,8 @@ interface CardRow {
   amount: number;
   /** The day the row hits the bank: processed date, else purchase date. */
   billDate: IsoDate;
+  /** The purchase day: a Direct (debit) card's bank line can follow it, whatever billing date the card company reports. */
+  date: IsoDate;
 }
 
 interface MatchState {
@@ -256,7 +258,7 @@ function loadWallet(db: Db): Wallet | null {
 
 /** A numbered line can only pay the card with that number. A line naming a
  *  company can only pay that company's cards. Otherwise any card. */
-function eligibleCards(info: CardLine, cards: CardAccount[]): CardAccount[] {
+function eligibleByWording(info: CardLine, cards: CardAccount[]): CardAccount[] {
   if (info.numbers.length > 0) return cards.filter((c) => c.last4 !== null && info.numbers.includes(c.last4));
   if (info.companies.length > 0) {
     return cards.filter((c) => {
@@ -269,8 +271,13 @@ function eligibleCards(info: CardLine, cards: CardAccount[]): CardAccount[] {
 
 function debitMatches(line: BankLine, free: CardRow[]): { rows: CardRow[]; billDate: IsoDate }[] {
   return free
-    .filter((r) => r.amount === line.amount && daysApart(r.billDate, line.date) <= MATCH_WINDOW_DAYS)
-    .map((r) => ({ rows: [r], billDate: r.billDate }));
+    .filter(
+      (r) =>
+        r.amount === line.amount &&
+        Math.min(daysApart(r.billDate, line.date), daysApart(r.date, line.date)) <= MATCH_WINDOW_DAYS,
+    )
+    // The closer of the two days, so the strongest pairing is the nearest one.
+    .map((r) => ({ rows: [r], billDate: daysApart(r.date, line.date) < daysApart(r.billDate, line.date) ? r.date : r.billDate }));
 }
 
 function cycleMatches(line: BankLine, free: CardRow[]): { rows: CardRow[]; billDate: IsoDate }[] {
@@ -321,7 +328,7 @@ function loadCards(db: Db): CardAccount[] {
 function loadCardRows(db: Db): CardRow[] {
   return db
     .prepare(
-      `SELECT t.id, t.account_id AS accountId, t.amount, COALESCE(t.processed_date, t.date) AS billDate
+      `SELECT t.id, t.account_id AS accountId, t.amount, COALESCE(t.processed_date, t.date) AS billDate, t.date AS date
        FROM transactions t JOIN accounts a ON a.id = t.account_id
        WHERE a.kind = 'card' AND t.gone_at IS NULL AND t.trashed_at IS NULL ORDER BY t.id`,
     )
@@ -471,4 +478,16 @@ export function likelyCardOf(db: Db): (description: string) => number | null {
     const eligible = eligibleCards(info, cards);
     return eligible.length === 1 ? (eligible[0]?.id ?? null) : null;
   };
+}
+
+/**
+ * The cards a bank line can pay, by its wording (eligibleByWording); a Direct
+ * line ("דירקט") goes to the cards set to "charged per purchase" when there
+ * are any, so the user can point those lines at the Direct card once.
+ */
+function eligibleCards(info: CardLine, cards: CardAccount[]): CardAccount[] {
+  const fit = eligibleByWording(info, cards);
+  if (!info.direct) return fit;
+  const perPurchase = fit.filter((c) => c.mode === "debit");
+  return perPurchase.length > 0 ? perPurchase : fit;
 }
