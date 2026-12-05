@@ -10,7 +10,7 @@ import { check } from "../ledger/validate";
 import { runRules, wouldCategorize, type RuleLike, type StoredRow } from "./engine";
 import { compileMatcher, normalizeText, prepareRow } from "./match";
 import { appendPlaces, loadListRules } from "./places";
-import { STARTER_LISTS, type StarterData } from "./starter-places";
+import { STARTER_LISTS, type StarterData, type StarterPlace } from "./starter-places";
 import { loadRules } from "./store";
 
 interface Offer {
@@ -93,14 +93,33 @@ function findOffers(db: Db): Offer[] {
   return offers;
 }
 
-/** The seeded category when it still has its seeded name and parent, and is not archived. */
+/** The first of the list's places that exists, by seeded name (any case), parent and kind, not archived. */
 function seededCategory(db: Db, data: StarterData): number | null {
+  for (const place of data.places) {
+    const id = place.parent === null ? topLevel(db, place) : underParent(db, place, place.parent);
+    if (id !== null) return id;
+  }
+  return null;
+}
+
+function topLevel(db: Db, place: StarterPlace): number | null {
+  const row = db
+    .prepare(
+      `SELECT id FROM categories
+       WHERE name = ? COLLATE NOCASE AND kind = ? AND parent_id IS NULL AND archived = 0`,
+    )
+    .get(place.category, place.kind) as { id: number } | undefined;
+  return row?.id ?? null;
+}
+
+function underParent(db: Db, place: StarterPlace, parent: string): number | null {
   const row = db
     .prepare(
       `SELECT c.id FROM categories c JOIN categories p ON p.id = c.parent_id
-       WHERE c.name = ? AND p.name = ? AND p.parent_id IS NULL AND c.archived = 0 AND p.archived = 0`,
+       WHERE c.name = ? COLLATE NOCASE AND c.kind = ? AND p.name = ? COLLATE NOCASE
+         AND p.parent_id IS NULL AND c.archived = 0 AND p.archived = 0`,
     )
-    .get(data.category, data.parent) as { id: number } | undefined;
+    .get(place.category, place.kind, parent) as { id: number } | undefined;
   return row?.id ?? null;
 }
 
