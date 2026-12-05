@@ -217,7 +217,7 @@ function movedToCash(r: LedgerRow, wallet: number | null): boolean {
   return r.internal_by_user === 1 && r.card_bill_account_id === null && isCashWithdrawal(r.description, r.amount);
 }
 
-function toTransactionRow(r: LedgerRow, wallet: number | null, likelyCard: (description: string) => number | null): TransactionRow {
+function toTransactionRow(r: LedgerRow, wallet: number | null, likelyCard: ReturnType<typeof likelyCardOf>): TransactionRow {
   const flags: ReviewFlag[] = [];
   if (r.flag_uncategorized) flags.push("uncategorized");
   if (r.flag_possible_card_bill) flags.push("possible_card_bill");
@@ -251,7 +251,7 @@ function toTransactionRow(r: LedgerRow, wallet: number | null, likelyCard: (desc
       r.flow === "internal" && r.card_bill_account_id !== wallet
         ? r.card_bill_account_id
         : r.flag_possible_card_bill
-          ? likelyCard(r.description)
+          ? likelyCard({ description: r.description, amount: r.amount, date: r.date })
           : null,
   };
 }
