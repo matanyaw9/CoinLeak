@@ -38,6 +38,16 @@ win:
       arch: x64
   icon: build/icon.ico
 
+# Linux (spec 53): one AppImage with a fixed name. The in-app updater replaces
+# this file in place, so no root password is needed.
+linux:
+  target:
+    - target: AppImage
+      arch: x64
+  artifactName: CoinLeak.${ext}
+  category: Finance
+  icon: build/icons
+
 # Per-user install (no admin prompt), Start menu and desktop shortcuts.
 nsis:
   oneClick: true

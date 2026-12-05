@@ -1368,7 +1368,7 @@ export const s = {
     title: "About CoinLeak",
     version: (version: string) => `Version ${version}`,
     updates: "Check for updates",
-    updatesHint: "Download the newest installer and run it. Your data stays.",
+    updatesHint: "Download the newest version and run it. Your data stays.",
     // spec 51
     autoCheck: "Check for updates automatically",
     autoCheckHint: "Looks on GitHub a few seconds after start and every 4 hours. Nothing downloads or installs until you click Update.",

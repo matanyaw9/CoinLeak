@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { desktopEntry, quoteArg } from "./desktop-entry";
+import { appImageEntry, desktopEntry, quoteArg } from "./desktop-entry";
 
 describe("desktopEntry", () => {
   it("runs this checkout's dev build and matches the window by app id", () => {
@@ -9,6 +9,21 @@ describe("desktopEntry", () => {
     expect(text).toContain("Icon=coinleak\n");
     expect(text).toContain("StartupWMClass=coinleak\n");
     expect(text.startsWith("[Desktop Entry]\n")).toBe(true);
+  });
+
+  it("spec 53: an AppImage entry runs that file, with the same icon and window class", () => {
+    const text = appImageEntry("/home/u/My Apps/CoinLeak.AppImage");
+    expect(text).toContain('Exec="/home/u/My Apps/CoinLeak.AppImage"\n');
+    expect(text).toContain("Name=CoinLeak\n");
+    expect(text).toContain("Icon=coinleak\n");
+    expect(text).toContain("StartupWMClass=coinleak\n");
+    expect(text).not.toContain("Path=");
+    expect(text).not.toContain("npm");
+    expect(text.startsWith("[Desktop Entry]\n")).toBe(true);
+  });
+
+  it("spec 53: an AppImage path with quotes or a dollar sign stays one quoted argument", () => {
+    expect(appImageEntry('/a/"b"/$c.AppImage')).toContain('Exec="/a/\\"b\\"/\\$c.AppImage"\n');
   });
 
   it("quotes Exec arguments safely", () => {
