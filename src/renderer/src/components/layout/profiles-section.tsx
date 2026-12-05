@@ -49,7 +49,6 @@ export function ProfilesSection() {
   }, [open]);
   if (!list) return null;
 
-  const hasDemo = list.profiles.some((x) => x.demo);
   const toDelete = open?.kind === "delete" ? list.profiles.find((x) => x.id === open.id) : undefined;
 
   /** Runs a change, refreshes the list, and closes the dialog. */
@@ -83,7 +82,7 @@ export function ProfilesSection() {
             isCurrent={profile.id === list.current}
             busy={busy}
             startRenaming={shot === "profiles-rename" && profile.id === list.current}
-            onReset={() => change(() => call("profiles:resetDemo", undefined), () => toast.success(p.resetDone))}
+            onReset={() => change(() => call("profiles:resetDemo", { id: profile.id }), () => toast.success(p.resetDone))}
             onDelete={() => setOpen({ kind: "delete", id: profile.id })}
           />
         ))}
@@ -95,7 +94,7 @@ export function ProfilesSection() {
         </Button>
       </div>
 
-      {open?.kind === "add" && <AddDialog hasDemo={hasDemo} busy={busy} onClose={() => setOpen(null)} onPick={pick} />}
+      {open?.kind === "add" && <AddDialog busy={busy} onClose={() => setOpen(null)} onPick={pick} />}
       {open?.kind === "name" && (
         <NameDialog busy={busy} onClose={() => setOpen(null)} onSave={(name) => change(() => call("profiles:add", { name }))} />
       )}
@@ -256,10 +255,8 @@ type Way = (typeof WAYS)[number];
 const WAY_ICONS: Record<Way, LucideIcon> = { empty: FilePlus2, restore: ArchiveRestore, demo: FlaskConical };
 
 /** "Add a profile" (F98): three ways in one list. Up and Down move, Enter picks. */
-function AddDialog(props: { hasDemo: boolean; busy: boolean; onClose: () => void; onPick: (way: Way) => void }) {
-  // There is only ever one Demo profile.
-  const taken = (way: Way | undefined) => way === "demo" && props.hasDemo;
-  const { list, item } = useRoving(WAYS, { skip: (i) => taken(WAYS[i]) });
+function AddDialog(props: { busy: boolean; onClose: () => void; onPick: (way: Way) => void }) {
+  const { list, item } = useRoving(WAYS);
   const choices = useRef<HTMLDivElement>(null);
   return (
     <Dialog open onOpenChange={(o) => !o && props.onClose()}>
@@ -276,7 +273,7 @@ function AddDialog(props: { hasDemo: boolean; busy: boolean; onClose: () => void
                   <button
                     type="button"
                     {...item(i)}
-                    disabled={taken(way) || props.busy}
+                    disabled={props.busy}
                     onClick={() => props.onPick(way)}
                     className="flex w-full items-start gap-3 rounded-2xl border border-border px-3.5 py-3 text-start outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-60 disabled:hover:bg-transparent"
                   >
@@ -284,7 +281,7 @@ function AddDialog(props: { hasDemo: boolean; busy: boolean; onClose: () => void
                     <span className="min-w-0">
                       <span className="block text-sm font-medium">{p.ways[way].label}</span>
                       <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
-                        {taken(way) ? p.demoTaken : p.ways[way].hint}
+                        {p.ways[way].hint}
                       </span>
                     </span>
                   </button>

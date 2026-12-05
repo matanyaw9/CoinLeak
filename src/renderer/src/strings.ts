@@ -822,7 +822,6 @@ export const s = {
       },
       demo: { label: "Try the Demo", hint: "A profile full of made-up money, to try things without touching yours." },
     },
-    demoTaken: "You already have the Demo profile.",
     resetDemo: "Reset demo data",
     resetDone: "The demo data is fresh again.",
     syncOff: "Demo: made-up numbers. Sync is off in this profile.",

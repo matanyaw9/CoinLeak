@@ -180,10 +180,10 @@ export interface IpcContract {
   "profiles:delete": { args: { id: string }; result: null };
   /** Opens the other profile's database and reloads the window. Refused while a sync runs. */
   "profiles:switch": { args: { id: string }; result: null };
-  /** Adds the Demo profile, filled with made-up data. Only when there is none. */
+  /** Adds a Demo profile, filled with made-up data ("Demo", "Demo 2", ...). */
   "profiles:addDemo": { args: undefined; result: Profile };
-  /** Throws the Demo data away and makes it fresh. */
-  "profiles:resetDemo": { args: undefined; result: null };
+  /** Throws this Demo profile's data away and makes it fresh. */
+  "profiles:resetDemo": { args: { id: string }; result: null };
   // ---- spec 20: the cash wallet and rows typed by hand ----
   /** The profile's cash wallet, or null before the first row is added. */
   "cash:wallet": { args: undefined; result: CashWallet | null };

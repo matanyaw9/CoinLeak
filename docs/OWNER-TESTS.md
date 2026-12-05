@@ -576,3 +576,10 @@ the app grid. Use the Demo profile or a spare one for 1 to 3.
    hold it near the bottom edge of the window: the page scrolls down,
    faster the closer to the edge; near the top it scrolls up. Drop it into
    a group further down.
+8. **Month by month, one category (owner).** Click a category with no
+   subcategories (Specialty food): the bars show only it, month by month.
+   Click it again: back to all.
+9. **Pointer everywhere.** Buttons, chart slices and bars, legend names,
+   menu items: the mouse shows a hand wherever a click does something.
+10. **Several Demo profiles.** Add profile, Try the Demo, twice: "Demo" and
+    "Demo 2". Reset demo data on one leaves the other alone.

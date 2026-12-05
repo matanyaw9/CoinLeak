@@ -118,7 +118,7 @@ describe("profile channels", () => {
     await ask("transactions:emptyTrash", undefined);
     await ask("rules:delete", { id: rules[0]?.id ?? 0 });
 
-    await ask("profiles:resetDemo", undefined);
+    await ask("profiles:resetDemo", { id: demo.id });
     expect((await ask("transactions:list", {})).rows).toHaveLength(before.length);
     expect(await ask("rules:list", undefined)).toHaveLength(rules.length);
     expect((await ask("transactions:list", { flows: ["trashed"] })).rows.length).toBeGreaterThan(0);

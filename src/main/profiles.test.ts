@@ -95,9 +95,14 @@ describe("profiles.json", () => {
     expect(readProfiles(dir).profiles).toHaveLength(1);
   });
 
-  it("allows one Demo profile, on demo.db", () => {
+  it("adds as many Demo profiles as wanted, each with its own file and name", () => {
     expect(addDemoProfile(dir)).toEqual({ id: "demo", name: "Demo", file: "demo.db", demo: true });
-    expect(code(() => addDemoProfile(dir))).toBe("BAD_REQUEST");
+    expect(addDemoProfile(dir)).toEqual({ id: "demo-2", name: "Demo 2", file: "demo-2.db", demo: true });
+    // A free slot is used again, and a real profile's name is never taken.
+    deleteProfile(dir, "demo");
+    addProfile(dir, "demo 3");
+    expect(addDemoProfile(dir)).toMatchObject({ id: "demo", name: "Demo" });
+    expect(addDemoProfile(dir)).toMatchObject({ id: "demo-4", name: "Demo 4" });
   });
 
   it("refuses empty or long names and unknown ids", () => {

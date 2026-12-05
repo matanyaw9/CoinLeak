@@ -58,7 +58,7 @@ import {
   currentProfile,
   databasePath,
   deleteProfile,
-  DEMO_PROFILE,
+  nextDemoProfile,
   readProfiles,
   removeDatabaseFiles,
   renameProfile,
@@ -244,15 +244,14 @@ function profileHandlers(deps: HandlerDeps): Pick<Handlers, ProfileChannel> {
       return null;
     },
     "profiles:addDemo": () => {
-      if (readProfiles(dataDir).profiles.some((p) => p.demo)) throw new CodedError("BAD_REQUEST");
-      const path = databasePath(dataDir, DEMO_PROFILE);
+      const path = databasePath(dataDir, nextDemoProfile(readProfiles(dataDir)));
       removeDatabaseFiles(path);
       createDemoDatabase(path, now());
       return addDemoProfile(dataDir);
     },
-    "profiles:resetDemo": () => {
+    "profiles:resetDemo": (args) => {
       const list = readProfiles(dataDir);
-      const demo = list.profiles.find((p) => p.demo);
+      const demo = list.profiles.find((p) => p.demo && p.id === args?.id);
       if (!demo) throw new CodedError("BAD_REQUEST");
       const isOpen = list.current === demo.id;
       if (isOpen) closeDb();
