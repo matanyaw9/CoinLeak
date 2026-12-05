@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/misc";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/common/card";
 import { CategoryBubble } from "@/components/common/chips";
+import { KIND_TONES, ToneDot, type Tone } from "@/components/common/segmented";
 import { KINDS, kindLabel, problemText, useCategoryActions } from "./category-actions";
 import { ColorGrid } from "./color-grid";
 import { EmojiGrid } from "./emoji-grid";
@@ -148,7 +149,7 @@ export function CategoryEditor({
             <Field label={s.catEdit.kind}>
               <Choices
                 value={kind}
-                options={KINDS.map((k) => ({ value: k, label: kindLabel(k) }))}
+                options={KINDS.map((k) => ({ value: k, label: kindLabel(k), tone: KIND_TONES[k] }))}
                 onChange={(k) => setKind(k)}
               />
             </Field>
@@ -215,7 +216,7 @@ export function Choices<T extends string | number | null>({
   onChange,
 }: {
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; tone?: Tone }[];
   onChange: (value: T) => void;
 }) {
   return (
@@ -231,9 +232,15 @@ export function Choices<T extends string | number | null>({
             onClick={() => onChange(o.value)}
             className={cn(
               "rounded-full border px-3 py-1.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50",
-              on ? "border-primary/50 bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:bg-accent",
+              "inline-flex items-center gap-1.5",
+              on
+                ? o.tone
+                  ? cn("border-transparent font-medium text-foreground", o.tone.on)
+                  : "border-primary/50 bg-primary/10 text-foreground"
+                : "border-border text-muted-foreground hover:bg-accent",
             )}
           >
+            {o.tone && <ToneDot tone={o.tone} />}
             {o.label}
           </button>
         );

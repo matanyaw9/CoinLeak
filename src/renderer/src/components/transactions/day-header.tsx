@@ -2,27 +2,32 @@
 // its date, and core's totals for it. Also the select-all box itself, which
 // the list's top bar uses too.
 
+import { Plus } from "lucide-react";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
-import { formatDayLong } from "@/lib/format";
+import { formatDayLong, formatDayShort } from "@/lib/format";
 import type { DayGroup } from "@/lib/day-groups";
 import { Checkbox } from "@/components/ui/misc";
 import { Money } from "@/components/common/money";
+import { Hint } from "@/components/ui/tooltip";
 import { checkState, checkedProp, type CheckState } from "./selection";
 
 export function DayHeader({
   group,
   selected,
   onToggle,
+  onAddCash,
 }: {
   group: DayGroup;
   selected: ReadonlySet<number>;
   onToggle: (ids: number[]) => void;
+  /** The small "+": start an Add cash on this day. */
+  onAddCash: (date: string) => void;
 }) {
   const ids = group.rows.map((r) => r.id);
   const day = formatDayLong(group.date);
   return (
-    <div className="group/day flex items-center justify-between border-t border-border bg-secondary/45 pe-6">
+    <div data-day-header className="group/day flex items-center justify-between border-t border-border bg-secondary/45 pe-6">
       <span className="flex items-center gap-1">
         <SelectBox
           state={checkState(ids, selected)}
@@ -45,6 +50,17 @@ export function DayHeader({
             <Money amount={-group.spent} sign className="text-[13px] text-status-on-track" /> {s.transactions.dayBack}
           </span>
         )}
+        <Hint label={s.transactions.addCashOn(formatDayShort(group.date))}>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={s.transactions.addCashOn(formatDayShort(group.date))}
+            onClick={() => onAddCash(group.date)}
+            className="flex size-6 items-center justify-center rounded-full text-muted-foreground opacity-45 transition-opacity outline-none hover:bg-accent hover:text-foreground group-hover/day:opacity-100 group-data-[shot-hover]/day:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            <Plus className="size-4" />
+          </button>
+        </Hint>
       </span>
     </div>
   );

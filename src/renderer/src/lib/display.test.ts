@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { Category, TransactionRow } from "@shared/types";
 import { indexCategories, OTHER_COLOR, otherSlice, parentSlices } from "./categories";
 import { groupByDay } from "./day-groups";
-import { awaitingShekels, formatForeign, ils } from "./format";
+import { awaitingShekels, formatDateNumeric, formatForeign, formatRelative, ils } from "./format";
 
 const cat = (id: number, parentId: number | null): Category => ({
   id, parentId, name: `c${id}`, kind: "expense", emoji: null, color: "#888888", archived: false,
@@ -56,5 +56,15 @@ describe("display helpers", () => {
     expect(ils(123456)).not.toMatch(/[‎‏]/);
     expect(ils(123456)).toContain("1,234.56");
     expect(ils(-5000, { decimals: false })).toBe("-₪50");
+  });
+});
+
+describe("numeric dates (F111)", () => {
+  it("writes a day as dd-mm-yyyy", () => {
+    expect(formatDateNumeric("2026-12-05")).toBe("05-12-2026");
+  });
+
+  it("an old time shows the same way", () => {
+    expect(formatRelative("2026-11-02T10:00:00", new Date("2026-12-05T10:00:00"))).toBe("02-11-2026");
   });
 });

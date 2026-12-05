@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Category, CategoryKind } from "@shared/types";
 import { indexCategories } from "@/lib/categories";
-import { CategoryPicker, pickerItems } from "./category-picker";
+import { CategoryPicker, kindsFor, pickerItems } from "./category-picker";
 
 const cat = (id: number, name: string, parentId: number | null = null, kind: CategoryKind = "expense"): Category => ({
   id,
@@ -78,5 +78,12 @@ describe("the picker outside the router", () => {
     expect(markup).toContain("data-category-picker");
     expect(markup).not.toContain('role="listbox"');
     expect(markup).not.toContain("Groceries");
+  });
+});
+
+describe("kindsFor (spec 54)", () => {
+  it("lists Between my pockets first when Neither is chosen", () => {
+    expect(kindsFor("transfer")).toEqual(["transfer", "expense", "income"]);
+    expect(kindsFor("expense")[0]).toBe("expense");
   });
 });
