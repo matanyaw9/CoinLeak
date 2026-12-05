@@ -167,7 +167,9 @@ export function TrendCard({
   const tooltipHint = (key: string | null) => {
     const x = seriesOf(key);
     if (!x) return filtered ? s.periodHome.trendFilterHint : s.periodHome.trendPickHint;
-    return clickAction(ticks, index, x).kind === "tick" ? s.chartJump.open(x.name) : s.chartJump.all;
+    if (clickAction(ticks, index, x).kind !== "tick") return s.chartJump.all;
+    const holds = x.categoryId != null && (index.children.get(x.categoryId)?.length ?? 0) > 0;
+    return holds ? s.chartJump.open(x.name) : s.chartJump.only(x.name);
   };
 
   // Demo screenshots (`?shot=trend-legend`): the first legend name, clicked once the bars are in.
