@@ -712,3 +712,14 @@ describe("restoreInternal (undo of a card-bill answer, spec 44)", () => {
     expect(restoreInternal(db, [], NOW)).toEqual({ updated: 0 });
   });
 });
+
+describe("one bank line per card purchase (a user report, 2026-12-05)", () => {
+  it("a bank line spelled מסטרקרד pairs with the same-amount card purchase, so it counts once", () => {
+    const db = newDb();
+    ingest(db, [card("7788", [charge("2026-11-24", -12345, "GAME STORE", "2026-11-25")])], { now: NOW });
+    ingest(db, [bank([line("2026-11-25", -12345, "מסטרקרד")])], { now: NOW });
+
+    expect(row(db, idOf(db, "מסטרקרד"))).toMatchObject({ flow: "internal" });
+    expect(monthSummary(db, "2026-11").spending).toBe(12345);
+  });
+});
