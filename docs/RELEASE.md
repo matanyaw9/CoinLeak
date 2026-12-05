@@ -1,11 +1,12 @@
 # Making a Windows build
 
 CoinLeak ships to Windows as one unsigned installer,
-`release/CoinLeak-Setup-<version>.exe`, built on Linux (spec 29). There is
+`CoinLeak-Setup.exe`, built by GitHub on Windows when a version is tagged
+(`.github/workflows/release.yml`; a Linux build with wine also works, spec 29). There is
 no auto-updater (F28): a new version is a new installer, installed over the
 old one. Data in `%APPDATA%\CoinLeak\data` stays.
 
-## Build it (on Linux)
+## Build it yourself (on Linux, for testing)
 
 You need the normal developer setup (`npm ci`, `npm run setup`) and `wine`
 (the `wine` package of your distribution).
@@ -31,7 +32,7 @@ in `.npmrc`); the app always uses the system Edge or Chrome.
 
 ## Check it
 
-- The output is `release/CoinLeak-Setup-<version>.exe`.
+- The output is `release/CoinLeak-Setup.exe`.
   `release/` is in `.gitignore`: never commit it.
 - Fuses (REQUIREMENTS section 3) on the packaged app:
 
@@ -63,24 +64,36 @@ folder.
 ## Publish a version (GitHub Releases)
 
 Releases come from tagged versions on `main`, never from every push (F28).
-The app's "Check for updates" button (Settings, About) opens
+GitHub builds them (owner, 2026-12-05): the build runs on GitHub's own
+Windows machine from the tagged commit, with a public log, and gets a
+build provenance stamp, so anyone can check the installer came from this
+code. The app's "Check for updates" button (Settings, About) opens
 `https://github.com/matanyaw9/CoinLeak/releases`; there is no updater.
 
+The download link never changes and always gives the newest version:
+`https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak-Setup.exe`.
+It only works for a normal release, so never tick "Set as a pre-release".
+
 1. `dev` is tested by the owner and merged into `main`.
-2. Set the version in `package.json` (for example `0.1.0`), commit
-   `chore: version 0.1.0` on `main`.
+2. Set the version in `package.json` and `package-lock.json`
+   (`npm version 0.1.0 --no-git-tag-version`), commit `chore: version 0.1.0`
+   on `main`. `docs/release-notes-0.1.0.md` must exist: the workflow uses
+   it as the release text.
 3. Re-run the secrets scan (`docs/PUBLISH-CHECKLIST.md` section 1).
-4. `npm run dist:win`. It prints the installer's SHA-256 and writes
-   `release/SHA256SUMS.txt`.
-5. Check the fuses and the asar contents (above).
-6. `git tag v0.1.0` and push the tag.
-7. On GitHub, Releases, "Draft a new release" from the tag. Upload
-   `release/CoinLeak-Setup-0.1.0.exe` and `release/SHA256SUMS.txt`. Notes
-   in plain words: what is new, which banks are verified (Discount, Cal)
-   and which are experimental, and the SmartScreen steps below. Tick
-   "Set as a pre-release" until a friend has used it for a while.
-8. Publish. The friend's "Check for updates" now lands on it.
+4. `git tag v0.1.0`, then push `main` and the tag.
+5. GitHub, Actions, "Release": it checks the tag matches `package.json` and
+   is on `main`, runs `npm run check`, builds, checks the fuses and what
+   ships, writes `SHA256SUMS.txt`, stamps the provenance and makes a
+   **draft** release with the installer and the checksum. About 15 minutes.
+6. Download the draft's installer and test it in the Windows VM
+   (OWNER-TESTS 14.6, 16.3).
+7. Publish the draft. The fixed link and "Check for updates" now give it.
+
+If the workflow fails, nothing is published: fix on `dev`, merge to `main`,
+delete the tag (`git tag -d v0.1.0`, `git push origin :v0.1.0`), and tag
+again.
 
 To check a download on Windows (PowerShell):
-`Get-FileHash .\CoinLeak-Setup-0.1.0.exe` must match the line in
-`SHA256SUMS.txt`.
+`Get-FileHash .\CoinLeak-Setup.exe` must match the line in
+`SHA256SUMS.txt`. With the GitHub CLI, `gh attestation verify
+CoinLeak-Setup.exe --repo matanyaw9/CoinLeak` checks the provenance stamp.

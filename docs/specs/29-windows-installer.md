@@ -40,6 +40,8 @@ finds the system browser (`COINLEAK_CHROME`).
    `build/`. `wine` is installed on the owner's Linux machine, so
    `npm run dist:win` must build the `.exe` from Linux. Output under
    `release/` (add it to `.gitignore`).
+   Note (2026-12-05, D18): releases are now built by GitHub on Windows;
+   the Linux build stays for testing.
 3. **Fuses** (REQUIREMENTS section 3): RunAsNode off,
    EnableNodeOptionsEnvironmentVariable off,
    EnableNodeCliInspectArguments off, asar integrity validation on,
