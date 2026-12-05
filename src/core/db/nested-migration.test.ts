@@ -66,13 +66,13 @@ describe("migration 0015 (nested categories)", () => {
   });
 
   it("swaps the two-level triggers for the tree triggers", () => {
-    const db = openDatabase(":memory:");
+    const db = databaseBefore(18);
     const triggers = all(db, "SELECT name FROM sqlite_schema WHERE type = 'trigger' AND tbl_name = 'categories' ORDER BY name");
     expect(triggers).toEqual([{ name: "categories_tree_insert" }, { name: "categories_tree_update" }]);
   });
 
   it("accepts three levels of the same kind, and rows on every level", () => {
-    const db = openDatabase(":memory:");
+    const db = databaseBefore(18);
     const groceries = idOf(db, "Groceries");
     const bakery = insert(db, groceries, "Bakery");
     const savings = idOf(db, "Savings");
@@ -90,7 +90,7 @@ describe("migration 0015 (nested categories)", () => {
   });
 
   it("refuses a fourth level, on insert and on a move", () => {
-    const db = openDatabase(":memory:");
+    const db = databaseBefore(18);
     const bakery = insert(db, idOf(db, "Groceries"), "Bakery");
     expect(() => insert(db, bakery, "Too deep")).toThrow(/three levels/);
     const travel = idOf(db, "Travel");
@@ -98,7 +98,7 @@ describe("migration 0015 (nested categories)", () => {
   });
 
   it("refuses a parent of another kind, on insert, on a move and on a kind change", () => {
-    const db = openDatabase(":memory:");
+    const db = databaseBefore(18);
     expect(() => insert(db, idOf(db, "Groceries"), "Wage", "income")).toThrow(/same kind/);
     expect(() => move(db, idOf(db, "Groceries"), idOf(db, "Salary"))).toThrow(/same kind/);
     // A parent cannot change kind under its children, nor a child away from its parent.
@@ -111,7 +111,7 @@ describe("migration 0015 (nested categories)", () => {
   });
 
   it("refuses a category under itself or its own subcategory", () => {
-    const db = openDatabase(":memory:");
+    const db = databaseBefore(18);
     const shop = idOf(db, "Groceries & Shop");
     const groceries = idOf(db, "Groceries");
     const bakery = insert(db, groceries, "Bakery");
@@ -122,7 +122,7 @@ describe("migration 0015 (nested categories)", () => {
   });
 
   it("refuses a move that would put a descendant below level 3, and allows one that fits", () => {
-    const db = openDatabase(":memory:");
+    const db = databaseBefore(18);
     const groceries = idOf(db, "Groceries");
     insert(db, groceries, "Bakery");
     // Groceries spans two levels: under a top-level category it fits, under a level 2 one it does not.
