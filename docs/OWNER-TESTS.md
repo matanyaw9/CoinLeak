@@ -546,3 +546,29 @@ the app grid. Use the Demo profile or a spare one for 1 to 3.
    the stage and a code.
 4. **Delete everything** (only on a spare data folder, or skip): the log
    files go too.
+
+## 20. Wave 22 (specs 48, 49)
+
+1. **Charts go into groups (F102).** Home, in each of: where the money
+   went (donut), money flow, month by month, spending through the month.
+   Click a group (Transportation): the chart shows its subcategories, with
+   Back. Click a category with no subcategories: back to all. A click
+   never leaves Home.
+2. **Jump to transactions.** Hover a slice or bar: the tooltip has "Jump
+   to transactions"; move into it and click: Transactions for that
+   category and the chart's months. Right-click a slice: the same, as a
+   menu. Keyboard: Tab to a chart's names, arrows move, Enter goes in,
+   Backspace goes back, J jumps. `?` lists J and Backspace.
+3. **Per day (F103).** "Spending by category through the month" is the
+   last card on Home and shows each day's spending, not a running total.
+   Say if bars would read better than lines.
+4. **Between my pockets (F105).** Categories: the third kind is called
+   "Between my pockets"; its amounts in Transactions are yellow.
+5. **Rule offer counts (F107).** Sort an uncategorized transaction from a
+   shop that has other uncategorized rows: the "Always put X in Y?" box
+   says how many others it would sort.
+6. **New defaults (F104, F49).** Settings, Profiles, Add profile, empty:
+   Categories shows the new tree (Groceries: Supermarket, Local
+   groceries, Specialty food; Home has Rent; ...). Rules there offers the
+   starter lists. Your own profile's categories did not change. Delete
+   the test profile after.
