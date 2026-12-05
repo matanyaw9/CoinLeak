@@ -98,3 +98,22 @@ on Neither with the colored choice and a date in `dd-mm-yyyy`, a day
 header with its `+` (use or add a `?shot=` scene that hovers or shows it),
 and the quick new-category form's colored kinds. Report to
 `.claude/shots/REPORT.md`.
+
+## 4. Jump to the cash you just added (F114, added 2026-12-06)
+
+Owner: "The popup of a cash transaction added should be clickable and make
+me jump to that specific transaction (making the dates change to that
+specific month)."
+
+- The "Cash added" (and "Cash updated") message gets a **Show it** action
+  (sonner's `action`), and clicking anywhere on the message does the same.
+- Show it: Transactions switches to the row's month (`usePeriod().showMonth`),
+  clears any search or filter that would hide the row, scrolls the row
+  into view, focuses it (the roving list's focus, so the arrow keys go on
+  from there) and highlights it briefly (about 2 seconds, a soft tint that
+  fades; no motion when reduced motion is on).
+- The id comes from `transactions:addManual`'s result (`{ id }`); an edit
+  already knows its row.
+- Test the pure part (which filters must be cleared for a row to show, if
+  that logic is not trivial) and add a `?shot=cash-added` scene showing the
+  message, and one with the row highlighted after Show it.
