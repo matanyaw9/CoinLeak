@@ -763,3 +763,21 @@ describe("a card bill nothing matched still names its card when it can (owner, 2
     expect(row(db, idOf(db, "דירקט")).paysCardAccountId).toBeNull();
   });
 });
+
+describe("Direct cards: per purchase, by the purchase day (owner's friend, 2026-12-05)", () => {
+  it("a bank דירקט line pairs with the same purchase even when the card company reports a later billing day", () => {
+    const db = newDb();
+    // Purchase on 20 November, billed by the card company on 10 December.
+    ingest(db, [card("3311", [charge("2026-11-20", -4660, "SHOP", "2026-12-10")])], { now: NOW });
+    ingest(db, [bank([line("2026-11-20", -4660, "דירקט")])], { now: NOW });
+    expect(row(db, idOf(db, "דירקט"))).toMatchObject({ flow: "internal", paysCardAccountId: accountId(db, "visaCal", "3311") });
+  });
+
+  it("with two cards, an unmatched דירקט line names the card set to charged per purchase", () => {
+    const db = newDb();
+    ingest(db, [card("1111", []), card("2222", [])], { now: NOW });
+    setCardMode(db, accountId(db, "visaCal", "2222"), "debit");
+    ingest(db, [bank([line("2026-11-20", -9999, "דירקט")])], { now: NOW });
+    expect(row(db, idOf(db, "דירקט"))).toMatchObject({ flow: "spending", paysCardAccountId: accountId(db, "visaCal", "2222") });
+  });
+});

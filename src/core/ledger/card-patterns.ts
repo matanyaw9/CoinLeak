@@ -26,6 +26,9 @@ const COMPANY_PATTERNS: Record<CardCompany, readonly RegExp[]> = {
   max: [/מקסימום/, /מקס\s*איט/, /לאומי\s*קארד/, /\bMAX\b/i, /\bLEUMI\s*CARD\b/i],
 };
 
+// A Direct debit card ("דירקט", "דיירקט"), as a word of its own.
+const DIRECT = new RegExp(`${NOT_IN_WORD_BEFORE}[ולמבהש]?די?ירקט${NOT_IN_WORD_AFTER}`);
+
 // Card networks and generic wording: a card bill, but no company named.
 const GENERIC_PATTERNS: readonly RegExp[] = [
   /ויזה/,
@@ -33,7 +36,7 @@ const GENERIC_PATTERNS: readonly RegExp[] = [
   /מא?סטר\s*קא?רד/,
   // Direct debit cards ("דירקט", "דיירקט", e.g. Hapoalim's "דירקט מצטבר"), as a word of its own
   // (owner's friend, 2026-12-05: several wordings, all card charges).
-  new RegExp(`${NOT_IN_WORD_BEFORE}[ולמבהש]?די?ירקט${NOT_IN_WORD_AFTER}`),
+  DIRECT,
   /תשלום\s*אשראי/,
   /כרטיס\s*אשראי/,
   /חיוב\s*כרטיס/,
@@ -59,6 +62,8 @@ export interface CardLine {
   numbers: string[];
   /** Card companies the line names. Empty when it names none. */
   companies: CardCompany[];
+  /** Names a Direct (debit) card: then a card set to "charged per purchase" is preferred. */
+  direct?: true;
 }
 
 /** `null` when the line does not look like a card bill at all. */
@@ -71,7 +76,7 @@ export function readCardLine(description: string): CardLine | null {
   const generic = [...GENERIC_PATTERNS, ...PENDING_AGGREGATE_PATTERNS].some((p) => p.test(text));
   if (companies.length === 0 && !generic) return null;
   const numbers = (text.match(/\d{4,}/g) ?? []).map((run) => run.slice(-4));
-  return { numbers, companies };
+  return DIRECT.test(text) ? { numbers, companies, direct: true } : { numbers, companies };
 }
 
 // Exactly 4 digits on their own (spec 32): not inside a longer number like
