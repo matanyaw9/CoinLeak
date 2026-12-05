@@ -75,6 +75,7 @@ describe("buildReport", () => {
 
   it("says so when no bank was added", () => {
     expect(buildReport(input({ db: newDb() }))).toContain("Banks:\n  none added");
+    expect(buildReport(input({ db: newDb() }))).toContain('Card bills: 0 matched to a card, 0 marked "card bill?" (not matched), 0 cards synced');
   });
 
   it("still reports when the database would not open", () => {

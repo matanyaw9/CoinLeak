@@ -165,7 +165,9 @@ export const s = {
       excludedHint: "You chose not to count this one.",
       refund: "Refund",
       possibleCardBill: "Card bill?",
-      possibleCardBillHint: "Looks like a card bill for a card that is not tracked here. It counts as spending until you add that card.",
+      possibleCardBillFor: (card: string, digits: string) => `Card bill? ${card} ··${digits}`,
+      possibleCardBillHint:
+        "Looks like a card payment, but no purchases on your synced cards add up to it (or that card is not synced here). It counts as spending until you mark it.",
     },
     emptyTitle: (when: string) => `No transactions from ${when}`,
     emptyBody: "Pick another month, or sync your accounts to bring in new ones.",

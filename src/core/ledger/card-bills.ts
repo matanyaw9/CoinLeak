@@ -456,3 +456,19 @@ export function setCardMode(db: Db, accountId: number, mode: CardMode): void {
     applyCardBills(db);
   });
 }
+
+/**
+ * For a bank line marked "card bill?" that nothing matched: the one card it
+ * can be for, read from its wording (a synced card's last 4 digits, or the
+ * only synced card of the company it names, or the only synced card at all),
+ * else null. Only for showing which card; it decides nothing (owner, 2026-12-05).
+ */
+export function likelyCardOf(db: Db): (description: string) => number | null {
+  const cards = loadCards(db);
+  return (description) => {
+    const info = readCardLine(description);
+    if (!info) return null;
+    const eligible = eligibleCards(info, cards);
+    return eligible.length === 1 ? (eligible[0]?.id ?? null) : null;
+  };
+}

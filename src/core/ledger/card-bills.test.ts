@@ -743,3 +743,23 @@ describe("Isracard Direct and the card a bill pays (a user report, 2026-12-05)",
     expect(row(db, idOf(db, "מכולת")).paysCardAccountId).toBeNull();
   });
 });
+
+describe("a card bill nothing matched still names its card when it can (owner, 2026-12-05)", () => {
+  it("the only synced card is named on a דירקט line with no matching purchases", () => {
+    const db = newDb();
+    ingest(db, [card("4433", [charge("2026-11-02", -1000, "SHOP", "2026-11-03")])], { now: NOW });
+    ingest(db, [bank([line("2026-11-20", -9999, "דירקט")])], { now: NOW });
+
+    const r = row(db, idOf(db, "דירקט"));
+    expect(r.flags).toContain("possible_card_bill");
+    expect(r.flow).toBe("spending");
+    expect(r.paysCardAccountId).toBe(accountId(db, "visaCal", "4433"));
+  });
+
+  it("with two possible cards it names none", () => {
+    const db = newDb();
+    ingest(db, [card("4433", []), card("8877", [])], { now: NOW });
+    ingest(db, [bank([line("2026-11-20", -9999, "דירקט")])], { now: NOW });
+    expect(row(db, idOf(db, "דירקט")).paysCardAccountId).toBeNull();
+  });
+});

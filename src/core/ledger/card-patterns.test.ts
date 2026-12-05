@@ -132,7 +132,10 @@ describe("Isracard Direct (a user report, 2026-12-05)", () => {
   it("reads דירקט מצטבר, with one or two yods, as a card bill", () => {
     expect(readCardLine("דירקט מצטבר")).toEqual({ numbers: [], companies: [] });
     expect(readCardLine("דיירקט מצטבר")).not.toBeNull();
-    // Only the card wording, not any line that says Direct.
-    expect(readCardLine("ביטוח דירקט")).toBeNull();
+    // Any wording with Direct as a word of its own.
+    expect(readCardLine("דירקט")).not.toBeNull();
+    expect(readCardLine("חיוב דיירקט 1234")?.numbers).toEqual(["1234"]);
+    // Inside another word (director) it is not a card.
+    expect(readCardLine("דירקטוריון")).toBeNull();
   });
 });
