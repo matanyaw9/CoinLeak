@@ -10,7 +10,10 @@ bank's own page, the same as always.
 
 ### [⬇ Download CoinLeak for Windows](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak-Setup.exe)
 
-Free and open source. Windows 10 or 11. Always the newest version.
+[or for Linux (AppImage)](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak.AppImage)
+
+Free and open source. Windows 10 or 11, or any 64-bit Linux. Always the
+newest version.
 
 ![CoinLeak's Home page: money left this month, and budgets](docs/screenshots/home.png)
 
@@ -85,6 +88,21 @@ a profile**, **Restore from a .coinleak file**.
 In PowerShell, `Get-FileHash .\CoinLeak-Setup.exe` must show the same
 code. Every installer is built by GitHub straight from this code, with a
 public log.
+
+## Install on Linux
+
+1. [Download `CoinLeak.AppImage`](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak.AppImage)
+   and keep it somewhere that stays, for example `~/Applications/`.
+2. Make it runnable: `chmod +x ~/Applications/CoinLeak.AppImage`, then
+   double-click it or run it. If it says something about FUSE, install
+   your system's `fuse2` package (Arch and CachyOS: `sudo pacman -S fuse2`;
+   Ubuntu and Debian: `sudo apt install libfuse2`).
+3. Updates work like on Windows: the **Update** button in the sidebar,
+   then **Restart to update**. It replaces the AppImage file in place, with
+   no password.
+
+Sync uses your installed Chrome, Chromium or another Chromium browser
+(not the Snap one). Your data lives in `~/.config/coinleak/data`.
 
 ## Banks and cards
 
