@@ -612,8 +612,8 @@ export interface PeriodSummary extends DateRange {
   inProgress: boolean;
   previous: PreviousPeriod;
   /**
-   * Income minus all spending minus money moved to savings; negative when
-   * spending and savings outran income.
+   * Income minus all spending; negative when spending outran income. Money
+   * moved to savings is not taken off (owner, 2026-12-06): it shows on its own.
    */
   left: Agorot;
   /** This period's spending against the period before by the same point. */

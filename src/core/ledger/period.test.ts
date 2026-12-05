@@ -481,7 +481,8 @@ describe("money left this month (spec 22)", () => {
 // the numbers core now returns are proven to be the same.
 
 /** hero-card.tsx: income minus all spending minus savings moves, from the unfiltered summary. */
-const windowLeft = (all: { income: number; spending: number; transfers: number }) => all.income - all.spending - all.transfers;
+// Owner, 2026-12-06: savings are shown next to "left", not taken off it.
+const windowLeft = (all: { income: number; spending: number }) => all.income - all.spending;
 
 /** lib/categories.ts `groupByRoot`: each amount under its top-level category, positive ones only. */
 function windowGroups(db: Db, rows: { categoryId: number | null; amount: number }[]): Map<number | null, number> {
@@ -521,7 +522,7 @@ describe("money math the window used to do (spec 25)", () => {
     { from: "2025-12-20", to: "2026-01-10" },
     { from: "2025-04-01", to: "2026-03-31" },
   ];
-  it("left is the hero's income minus spending minus savings", () => {
+  it("left is income minus spending; savings are not taken off", () => {
     for (const range of ranges) {
       const p = periodSummary(db, range, opts);
       expect(p.left, JSON.stringify(range)).toBe(windowLeft(p));
