@@ -572,3 +572,7 @@ the app grid. Use the Demo profile or a spare one for 1 to 3.
    groceries, Specialty food; Home has Rent; ...). Rules there offers the
    starter lists. Your own profile's categories did not change. Delete
    the test profile after.
+7. **Drag scrolls (owner, 2026-12-05).** Categories: drag a category and
+   hold it near the bottom edge of the window: the page scrolls down,
+   faster the closer to the edge; near the top it scrolls up. Drop it into
+   a group further down.
