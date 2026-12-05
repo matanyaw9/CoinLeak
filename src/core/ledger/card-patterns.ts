@@ -31,6 +31,8 @@ const GENERIC_PATTERNS: readonly RegExp[] = [
   /ויזה/,
   // Banks spell it with or without the alefs: מאסטרקארד, מסטרקרד (Hapoalim, 2026-12-05).
   /מא?סטר\s*קא?רד/,
+  // Isracard Direct (a debit card): Hapoalim writes "דירקט מצטבר" (owner's friend, 2026-12-05).
+  /די?ירקט\s*מצטבר/,
   /תשלום\s*אשראי/,
   /כרטיס\s*אשראי/,
   /חיוב\s*כרטיס/,

@@ -24,7 +24,7 @@ import type { RovingItem } from "@/lib/roving";
 import { Hint } from "@/components/ui/tooltip";
 import { useRuleEditor } from "@/components/rules/rule-editor-provider";
 import { Money } from "@/components/common/money";
-import { AccountChip, CategoryBubble, IconBubble } from "@/components/common/chips";
+import { AccountChip, CategoryBubble, IconBubble, lastDigits } from "@/components/common/chips";
 import { CategoryCell } from "./category-cell";
 import { CardBillPrompt, GonePrompt, InternalMenu } from "./review-prompt";
 import { NoteButton } from "./note-editor";
@@ -57,6 +57,7 @@ export interface RowReview {
 export function TransactionRow({
   row,
   account,
+  paysCard,
   index,
   selected,
   selecting,
@@ -74,6 +75,8 @@ export function TransactionRow({
 }: {
   row: Row;
   account: Account | undefined;
+  /** The card a matched card bill pays, for its last 4 digits. */
+  paysCard?: Account;
   index: CategoryIndex;
   selected: boolean;
   /** Some row is selected, so every checkbox shows. */
@@ -314,7 +317,7 @@ export function TransactionRow({
                     ignored && "line-through decoration-muted-foreground/60 decoration-1",
                   )}
                 />
-                <Reason row={row} />
+                <Reason row={row} paysCard={paysCard} />
               </>
             )}
           </div>
@@ -374,10 +377,13 @@ function CashChip() {
   );
 }
 
-function Reason({ row }: { row: Row }) {
+function Reason({ row, paysCard }: { row: Row; paysCard?: Account }) {
   const r = s.transactions.reason;
   if (row.movedToCash) return <ReasonChip label={s.cash.movedChip} hint={s.cash.movedHint} />;
-  if (row.flow === "internal") return <ReasonChip label={r.internal} hint={r.internalHint} />;
+  if (row.flow === "internal") {
+    const label = paysCard ? r.paysCard(s.providers[paysCard.provider].short, lastDigits(paysCard)) : r.internal;
+    return <ReasonChip label={label} hint={r.internalHint} />;
+  }
   if (row.flow === "excluded") return <ReasonChip label={r.excluded} hint={r.excludedHint} />;
   if (isPossibleCardBill(row)) return <ReasonChip label={r.possibleCardBill} hint={r.possibleCardBillHint} warn />;
   if (row.flow === "refund") return <span className="text-[11px] text-status-on-track">{r.refund}</span>;

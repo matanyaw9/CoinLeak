@@ -157,6 +157,7 @@ export const s = {
     chooseCategory: "Choose a category",
     reason: {
       internal: "Card bill",
+      paysCard: (card: string, digits: string) => `Pays ${card} ··${digits}`,
       internalColumn: "Counted on the card",
       internalHint: "This pays a card you track here. Its purchases are counted one by one instead, so this line is not counted.",
       excluded: "Excluded",
