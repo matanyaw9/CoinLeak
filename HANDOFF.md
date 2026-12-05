@@ -42,3 +42,17 @@ Wave 21 (spec 47, troubleshooting log and report, F101) built, merged, reviewed 
 - 2026-11-25: Sure comparison; feedback F67 to F86; wave 13 (specs 31 to 33) merged, owner tested, pushed.
 - 2026-11-19: whole-code review; 5 fixes merged; dev pushed.
 - 2026-11-16: shipping plan; Windows VM test passed.
+
+## 2026-12-05 evening: stopped at the usage limit
+
+- Released and live: 0.1.0, 0.1.2 (0.1.1 draft deleted). On `dev`, not released yet:
+  Mastercard spelling (double counting), savings wording, spec 51 docs and
+  release.yml (now publishes live with latest.yml; do not tag until spec 51 is merged).
+- Spec 51 (in-app updates) half built on branch `wave23/updates`
+  (worktree `.claude/worktrees/wave23-updates`, herdr builders tab): main side
+  committed (165fc99), renderer side not started, `npm run check` not run. See
+  that worktree's `.claude/shots/REPORT.md` for the exact plan of what is left.
+- Next: finish the renderer (sidebar Update button, U key, About switch, shot
+  scenes), check, review, merge, build locally to see latest.yml, release 0.1.3.
+- Friend's PC: Smart App Control blocks updates; waiting on the read-only
+  diagnostic prompt results. Code signing (SignPath / Azure) to look into.
