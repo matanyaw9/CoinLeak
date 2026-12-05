@@ -29,6 +29,7 @@ export interface PickerItem {
 
 /** Transfers (savings, investments) can go either way, so they sit in the middle. */
 export function kindsFor(preferKind: CategoryKind): CategoryKind[] {
+  if (preferKind === "transfer") return ["transfer", "expense", "income"];
   return preferKind === "income" ? ["income", "transfer", "expense"] : ["expense", "transfer", "income"];
 }
 

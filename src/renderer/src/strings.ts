@@ -149,6 +149,7 @@ export const s = {
     clearFilter: "Clear filter",
     daySpent: "spent",
     dayBack: "back",
+    addCashOn: (day: string) => `Add cash on ${day}`,
     pending: "Pending",
     pendingHint: "Not final yet. The amount or date can still change.",
     installment: (n: number, total: number) => `${n} of ${total}`,
@@ -729,6 +730,13 @@ export const s = {
     closeOffer: "Close",
   },
 
+  // spec 54 (F111)
+  date: {
+    placeholder: "dd-mm-yyyy",
+    pick: "Pick a day from the calendar",
+    notADay: "That day does not exist. Write it as dd-mm-yyyy, for example 05-12-2026.",
+  },
+
   // spec 16
   period: {
     kinds: {
@@ -888,12 +896,18 @@ export const s = {
     body: "It goes into your cash wallet and counts like any other transaction.",
     date: "Date",
     amount: "Amount in shekels",
-    out: "Money out",
-    in: "Money in",
+    out: "Spending",
+    in: "Income",
+    neither: "Neither",
+    neitherHint: "Money moved between your own pockets, for example cash put into savings: not spending, not income",
+    neitherNeedsCategory: "Pick a \"Between my pockets\" category, so this is not counted as spending.",
+    kindLabel: "What is it?",
+    showIt: "Show it",
     description: "Description",
     descriptionPlaceholder: "For example: Falafel at the market",
     category: "Category",
     categoryOptional: "Choose a category (optional)",
+    categoryRequired: "Choose a category",
     note: "Note (optional)",
     save: "Save",
     cancel: "Cancel",
@@ -1076,6 +1090,8 @@ export const s = {
     okLine: (key: string) => `OK, when it is not greyed out; ${key} for delete`,
     does: {
       help: "Show this list",
+      // spec 54
+      addCash: "Add cash (on the day of the focused row)",
       update: "Update CoinLeak (when an update is available)",
       find: "Search",
       selectAll: "Select every transaction shown",

@@ -25,6 +25,7 @@ export type ShortcutId =
   | "rowExtend"
   | "deleteRows"
   | "ignoreRows"
+  | "addCash"
   | "pickerNew"
   | "rowMenu"
   | "deleteForGood"
@@ -92,6 +93,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "rowExtend", group: "rows", listed: true, label: "Shift+↑ ↓" },
   { id: "deleteRows", group: "transactions", key: "Delete" },
   { id: "ignoreRows", group: "transactions", key: "i" },
+  // spec 54: on Transactions; with a row focused the dialog opens on that row's day.
+  { id: "addCash", group: "transactions", key: "n" },
   // spec 52: the picker handles this itself.
   { id: "pickerNew", group: "transactions", listed: true, label: "Enter" },
   { id: "rowMenu", group: "transactions", listed: true, label: "Menu / Shift+F10" },
