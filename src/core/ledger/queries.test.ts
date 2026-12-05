@@ -687,3 +687,30 @@ describe("listTransactions hides rows (spec 11)", () => {
     expect(listTransactions(db, { flows: ["spending", "trashed"] }).map((t) => t.id)).toContain(atm);
   });
 });
+
+describe("sort by category (owner, 2026-12-05)", () => {
+  it("sorts by the category's full path A to Z or Z to A, uncategorized last, newest first within a category", () => {
+    const db = newDb();
+    const names = listCategories(db).filter((c) => c.kind === "expense" && c.parentId === null).map((c) => c.name).sort();
+    const [first, second] = [names[0] ?? "", names[1] ?? ""];
+    ingest(
+      db,
+      [
+        bank([
+          txn({ date: "2026-03-01", amount: -100, description: "old in second" }),
+          txn({ date: "2026-03-05", amount: -200, description: "new in second" }),
+          txn({ date: "2026-03-03", amount: -300, description: "in first" }),
+          txn({ date: "2026-03-04", amount: -400, description: "no category" }),
+        ]),
+      ],
+      { now: NOW },
+    );
+    updateTransactions(db, [idOf(db, "old in second"), idOf(db, "new in second")], { categoryId: categoryId(db, second) });
+    updateTransactions(db, [idOf(db, "in first")], { categoryId: categoryId(db, first) });
+    updateTransactions(db, [idOf(db, "no category")], { categoryId: null });
+
+    const order = (sort: "category" | "category_desc") => listTransactions(db, { sort }).map((r) => r.description);
+    expect(order("category")).toEqual(["in first", "new in second", "old in second", "no category"]);
+    expect(order("category_desc")).toEqual(["new in second", "old in second", "in first", "no category"]);
+  });
+});

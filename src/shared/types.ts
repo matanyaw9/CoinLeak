@@ -164,7 +164,7 @@ export interface TransactionFilter {
  * order. Ties always fall back to the newest id first.
  * spec 31: `date_asc` oldest first, `name_desc` Z to A.
  */
-export type TransactionSort = "date" | "date_asc" | "amount_desc" | "amount_asc" | "name" | "name_desc";
+export type TransactionSort = "date" | "date_asc" | "amount_desc" | "amount_asc" | "name" | "name_desc" | "category" | "category_desc";
 
 export interface TransactionPatch {
   categoryId?: number | null;

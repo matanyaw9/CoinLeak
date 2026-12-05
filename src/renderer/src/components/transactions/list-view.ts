@@ -18,15 +18,16 @@ export const FLOW_CHOICES: Record<FlowChoice, Flow[]> = {
   card_bills: ["internal"],
 };
 
-export const SORTS: TransactionSort[] = ["date", "date_asc", "amount_desc", "amount_asc", "name", "name_desc"];
+export const SORTS: TransactionSort[] = ["date", "date_asc", "amount_desc", "amount_asc", "name", "name_desc", "category", "category_desc"];
 
 /** spec 31 (F80): the sortable column headers. Description sorts by name. */
-export type SortColumn = "date" | "name" | "amount";
+export type SortColumn = "date" | "name" | "category" | "amount";
 
 /** Each column's first order, and the order a second click flips it to. */
 const COLUMN_SORTS: Record<SortColumn, [TransactionSort, TransactionSort]> = {
   date: ["date", "date_asc"],
   name: ["name", "name_desc"],
+  category: ["category", "category_desc"],
   amount: ["amount_desc", "amount_asc"],
 };
 
@@ -43,7 +44,7 @@ export function clickColumn(sort: TransactionSort, column: SortColumn): Transact
 
 /** The arrow on the active header: down for newest, largest and Z to A first. */
 export function sortArrow(sort: TransactionSort): "down" | "up" {
-  return sort === "date" || sort === "amount_desc" || sort === "name_desc" ? "down" : "up";
+  return sort === "date" || sort === "amount_desc" || sort === "name_desc" || sort === "category_desc" ? "down" : "up";
 }
 
 /** The list is grouped by day when sorted by date, either way. */
