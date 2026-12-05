@@ -36,10 +36,11 @@ export function useDragScroll(dragging: boolean): void {
       }
       frame = requestAnimationFrame(tick);
     };
-    document.addEventListener("dragover", onDragOver);
+    // Capture: the drop targets stop the event before it would bubble up here.
+    window.addEventListener("dragover", onDragOver, true);
     frame = requestAnimationFrame(tick);
     return () => {
-      document.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("dragover", onDragOver, true);
       cancelAnimationFrame(frame);
     };
   }, [dragging]);
