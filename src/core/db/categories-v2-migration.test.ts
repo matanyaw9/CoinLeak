@@ -89,12 +89,12 @@ function databaseBefore13(): DatabaseSync {
 }
 
 /**
- * Runs the migrations not run yet, through 0014. The layout below is what
+ * Runs the migrations not run yet, up to `last`. The layout below is what
  * 0013 left; 0015 (spec 34) adds level 3 defaults it does not show.
  */
-function migrateThrough14(db: DatabaseSync): void {
+function migrateThrough(db: DatabaseSync, last: number): void {
   const done = new Set((all(db, "SELECT version FROM schema_migrations") as { version: number }[]).map((r) => r.version));
-  for (const m of MIGRATIONS.filter((x) => x.version <= 14 && !done.has(x.version))) {
+  for (const m of MIGRATIONS.filter((x) => x.version <= last && !done.has(x.version))) {
     db.exec(m.sql);
     db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, '')").run(m.version);
   }
@@ -103,7 +103,7 @@ function migrateThrough14(db: DatabaseSync): void {
 /** A new database with every migration through 0014. */
 function databaseThrough14(): DatabaseSync {
   const db = databaseBefore13();
-  migrateThrough14(db);
+  migrateThrough(db, 14);
   return db;
 }
 
@@ -156,7 +156,7 @@ describe("migration 0013 (routine and treat categories)", () => {
     const groceries = idOf(before, "Groceries");
     const shopping = idOf(before, "Shopping", "Lifestyle");
     const food = idOf(before, "Food");
-    migrate(before);
+    migrateThrough(before, 17);
     expect(idOf(before, "Groceries", "Groceries & Shop")).toBe(groceries);
     expect(idOf(before, "Other shopping", "Shopping")).toBe(shopping);
     expect(idOf(before, "Eating out & Treats")).toBe(food);
@@ -170,7 +170,7 @@ describe("migration 0013 (routine and treat categories)", () => {
     const rowsBefore = all(db, "SELECT id, category_id FROM transactions ORDER BY id");
     const rulesBefore = all(db, "SELECT id, set_category_id FROM rules ORDER BY id");
 
-    migrate(db);
+    migrateThrough(db, 17);
 
     expect(all(db, "SELECT id, category_id FROM transactions ORDER BY id")).toEqual(rowsBefore);
     expect(all(db, "SELECT id, set_category_id FROM rules ORDER BY id")).toEqual(rulesBefore);
@@ -201,7 +201,7 @@ describe("migration 0013 (routine and treat categories)", () => {
     db.prepare("INSERT INTO categories (parent_id, name, kind, sort_order, essential) VALUES (?, 'WORK MEALS', 'expense', 1, 1)").run(
       idOf(db, "work"),
     );
-    migrate(db);
+    migrateThrough(db, 17);
     expect(all(db, "SELECT 1 FROM categories WHERE name = 'Work'")).toEqual([]);
     const children = (all(db, WITH_PARENT) as Row[]).filter((r) => r.parent === "work").map((r) => r.name);
     expect(children).toEqual(["WORK MEALS", "Work equipment", "Work travel", "Courses & training"]);
@@ -210,7 +210,7 @@ describe("migration 0013 (routine and treat categories)", () => {
   it("runs after a migration that adds a column to categories (spec 27's 0012)", () => {
     const db = databaseBefore13();
     db.exec("ALTER TABLE categories ADD COLUMN extra_from_0012 INTEGER");
-    migrateThrough14(db);
+    migrateThrough(db, 14);
     expect(layout(db)).toEqual(FRESH_LAYOUT);
   });
 

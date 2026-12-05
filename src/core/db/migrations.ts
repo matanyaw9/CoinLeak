@@ -18,6 +18,7 @@ import m0014 from "./migrations/0014_paid_back.sql?raw";
 import m0015 from "./migrations/0015_nested_categories.sql?raw";
 import m0016 from "./migrations/0016_rule_exceptions.sql?raw";
 import m0017 from "./migrations/0017_two_level_defaults.sql?raw";
+import m0018 from "./migrations/0018_new_default_categories.sql?raw";
 
 export interface Migration {
   version: number;
@@ -42,4 +43,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 15, sql: m0015 },
   { version: 16, sql: m0016 },
   { version: 17, sql: m0017 },
+  { version: 18, sql: m0018 },
 ];

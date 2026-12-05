@@ -403,6 +403,14 @@ export const s = {
     offerInto: " in ",
     offerEnd: "?",
     offerBody: "A rule can sort it for you from now on.",
+    // spec 48 B: what else the rule would sort; `about` when the preview listed only a sample.
+    offerAlso: (others: number, uncategorized: number, about: boolean) => {
+      const some = (n: number) => (about ? `about ${n}` : String(n));
+      const first = `Also sorts ${some(others)} other transaction${others === 1 ? "" : "s"}`;
+      if (uncategorized === 0) return `${first}.`;
+      if (others === 1) return `${first}, uncategorized now.`;
+      return `${first}, ${uncategorized === others && !about ? "all" : some(uncategorized)} of them uncategorized now.`;
+    },
   },
 
   // spec 12
@@ -533,7 +541,7 @@ export const s = {
     emojiHint: "Pick one or type your own",
     color: "Color",
     kind: "Kind",
-    kinds: { expense: "Spending", income: "Income", transfer: "Savings & investments" } as Record<string, string>,
+    kinds: { expense: "Spending", income: "Income", transfer: "Transfers" } as Record<string, string>, // spec 48 B: a placeholder name, the owner may rename it
     noGroup: "None (top level)",
     save: "Save",
     create: "Create",
