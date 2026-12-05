@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { periodWords } from "@/components/home/period-words";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DateField } from "@/components/common/date-field";
 
 export function MonthPicker() {
   const { choice, range, today, current, setChoice } = usePeriod();
@@ -162,17 +163,17 @@ function CustomDays({
   const [b, setB] = useState(shot === "custom-wrong" ? from : to);
   const problem = customDaysProblem(a, b);
   const field = (label: string, value: string, set: (v: string) => void) => (
-    <label className="flex flex-1 flex-col gap-1 text-xs text-muted-foreground">
-      {label}
-      <input
-        type="date"
+    <div className="flex flex-1 flex-col gap-1 text-xs text-muted-foreground">
+      <span>{label}</span>
+      <DateField
         value={value}
         max={today}
-        aria-invalid={problem === "fromAfterTo"}
-        onChange={(e) => set(e.target.value)}
-        className="h-8 rounded-lg border border-input bg-card px-2 text-sm text-foreground tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring/50 dark:scheme-dark"
+        label={label}
+        invalid={problem === "fromAfterTo"}
+        onChange={set}
+        inputClassName="h-8 px-2 text-sm text-foreground"
       />
-    </label>
+    </div>
   );
   return (
     <div className="mt-1.5 border-t border-border px-1.5 pt-2.5 pb-1">

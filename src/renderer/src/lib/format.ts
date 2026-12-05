@@ -4,7 +4,7 @@
 import type { Agorot, IsoDate, IsoMonth, TransactionRow } from "@shared/types";
 import { formatIls } from "@shared/money";
 import { s } from "@/strings";
-import { parseDate, parseMonth } from "./month";
+import { parseDate, parseMonth, toIsoDate } from "./month";
 
 const BIDI_MARKS = /[‎‏]/g;
 
@@ -23,7 +23,6 @@ const monthName = new Intl.DateTimeFormat(LOCALE, { month: "long" });
 const monthShort = new Intl.DateTimeFormat(LOCALE, { month: "short" });
 const dayLong = new Intl.DateTimeFormat(LOCALE, { weekday: "long", day: "numeric", month: "long" });
 const dayShort = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "long" });
-const dayNumeric = new Intl.DateTimeFormat(LOCALE, { day: "2-digit", month: "2-digit", year: "numeric" });
 const time = new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", minute: "2-digit", hour12: false });
 
 const monthDate = (m: IsoMonth) => {
@@ -53,7 +52,7 @@ export function formatRelative(iso: string, now: Date = new Date()): string {
   const days = Math.round(hours / 24);
   if (days <= 1) return s.time.yesterday(time.format(then));
   if (days < 7) return s.time.days(days);
-  return dayNumeric.format(then);
+  return formatDateNumeric(toIsoDate(then));
 }
 
 /** A foreign charge in its own currency, e.g. "$12.99". Minor units in. */
@@ -84,4 +83,10 @@ export function percent(part: number, total: number): string {
   if (total <= 0) return "0%";
   const p = (part / total) * 100;
   return p > 0 && p < 1 ? "<1%" : `${Math.round(p)}%`;
+}
+
+/** "05-12-2026": a day in numbers, always day first (F111). */
+export function formatDateNumeric(d: IsoDate): string {
+  const [y, m, day] = d.split("-");
+  return `${day}-${m}-${y}`;
 }
