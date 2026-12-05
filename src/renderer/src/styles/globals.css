@@ -49,6 +49,7 @@
   --color-status-heads-up: var(--status-heads-up);
   --color-status-over: var(--status-over);
   --color-status-plenty-left: var(--status-plenty-left);
+  --color-kind-transfer: var(--kind-transfer);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -89,6 +90,8 @@
   --status-heads-up: oklch(0.72 0.13 85);
   --status-over: oklch(0.62 0.16 30);
   --status-plenty-left: oklch(0.72 0.08 220);
+  /* spec 48: the transfer kind, a soft yellow next to income green */
+  --kind-transfer: oklch(0.76 0.12 95);
   --radius: 0.875rem;
   --sidebar: oklch(0.95 0.025 85);
   --sidebar-foreground: #2C2A27;
@@ -129,6 +132,7 @@
   --status-heads-up: oklch(0.76 0.14 85);
   --status-over: oklch(0.70 0.17 30);
   --status-plenty-left: oklch(0.74 0.10 220);
+  --kind-transfer: oklch(0.84 0.11 95);
   --sidebar: oklch(0.22 0.010 60);
   --sidebar-foreground: oklch(0.94 0.018 85);
   --sidebar-primary: oklch(0.72 0.08 145);
