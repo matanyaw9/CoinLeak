@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { DatabaseBackup, FileSpreadsheet, LoaderCircle, LockKeyhole, type LucideIcon } from "lucide-react";
+import { DatabaseBackup, FileSpreadsheet, Info, LoaderCircle, LockKeyhole, type LucideIcon } from "lucide-react";
 import { ERROR_MESSAGES } from "@shared/errors";
 import type { FileSaved, RestoreCounts, RestoreKeep } from "@shared/types";
 import { s } from "@/strings";
@@ -120,7 +120,7 @@ export function BackupSection() {
           </Row>
         </div>
         <div className="mt-5 flex gap-3 rounded-2xl bg-primary/[0.06] p-4">
-          <LockKeyhole className="mt-0.5 size-4 shrink-0 text-primary" strokeWidth={1.75} />
+          <Info className="mt-0.5 size-4 shrink-0 text-primary" strokeWidth={1.75} />
           <div>
             <div className="text-sm font-medium">{b.plainTitle}</div>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{b.plainBody}</p>

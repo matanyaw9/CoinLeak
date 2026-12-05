@@ -1276,7 +1276,7 @@ export const s = {
     csvButton: "Export CSV",
     plainTitle: "The backup file is not encrypted",
     plainBody:
-      "Anyone who opens it can read your transactions. Keep it on your own drive or a USB stick. Do not email it or put it in a shared folder.",
+      "Anyone who opens it can read your transactions. Keep it on your own drive or a USB stick, and share it only with people and devices you trust.",
     saved: (n: number) => `Exported the profile with ${plural(n, "transaction", "transactions")}`,
     exported: (n: number) => `Exported ${plural(n, "transaction", "transactions")}`,
     restoredBody: "Sync once to log in to your banks on this computer.",
