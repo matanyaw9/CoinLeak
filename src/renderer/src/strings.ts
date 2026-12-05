@@ -123,6 +123,7 @@ export const s = {
     left: "What was left",
     leftSoFar: "Left so far",
     overspent: "Spent more than came in",
+    belowFromSavings: "Because of savings, not spending",
     incomeHint: "Salary and other money in",
     spentHint: "After refunds, card bills counted once",
     leftHint: "After spending and savings",
@@ -757,6 +758,8 @@ export const s = {
     rangeLine: (range: string) => `Looking at ${range}`,
     overspent: (amount: string) => `You spent ${amount} more than you earned.`,
     overspentSoFar: (amount: string) => `So far you've spent ${amount} more than you earned.`,
+    savingsBeyondIncome: (amount: string) =>
+      `You moved ${amount} more to savings than was left after spending: money from earlier months, not spending.`,
     spentWhen: (when: string) => `Spent ${when}`,
     curveTitle: "Spending as it adds up",
     curvesTitle: "Spending by category as it adds up",
