@@ -56,7 +56,8 @@ Change a decision only by editing this table and the affected specs together.
 | D15 | Supply chain: exact versions, install scripts off by default, new versions only after a two-week cooldown (Electron security patches excepted), scraper diffs reviewed before upgrade. |
 | D16 | Built by AI agents, one spec per agent, each in its own git worktree. The lead (Claude in the main session) writes specs, reviews and merges. |
 | D17 | English UI first with all strings in one place, so Hebrew can be added. Transaction text is shown as the bank sends it, with `dir="auto"`. |
-| D18 | Releases are built by GitHub Actions on Windows from a `v*` tag on `main` (`.github/workflows/release.yml`), with a build provenance stamp, as a draft the owner publishes. A normal release (not a pre-release) with the fixed file name `CoinLeak-Setup.exe`, so one link always gives the newest version. Owner, 2026-12-05. |
+| D18 | Releases are built by GitHub Actions on Windows from a `v*` tag on `main` (`.github/workflows/release.yml`), with a build provenance stamp, and go live once every check passes (owner, 2026-12-05; first releases were drafts). A normal release (not a pre-release) with the fixed file name `CoinLeak-Setup.exe`, so one link always gives the newest version. Owner, 2026-12-05. |
+| D19 | In-app updates like VS Code (spec 51, F108, owner 2026-12-05): the installed Windows app checks GitHub at start and every 4 hours (a Settings switch turns it off), and the user clicks Update, then Restart to update. Nothing downloads or installs without that click. The updater has its own network session that may only reach `github.com` and GitHub's release file hosts. |
 
 ## 3. Security model
 
@@ -68,7 +69,7 @@ website on this laptop.
 | Stored or leaked bank password | Never collected (D7). No credential fields, tables or settings exist. |
 | Phishing | CoinLeak never shows its own password form. If it ever asks for a bank password, it is not CoinLeak. The only place to type it is the bank's page with its real URL visible. |
 | Hijacking the live bank session | Sync browser over a pipe, no debugging port (D8). Browser closed and profile deleted right after download. One sync at a time. |
-| Data sent somewhere | No AI, no telemetry, no update checks, no remote fonts or images. App window network is blocked (D9). Sync browser may only reach the bank's domains. |
+| Data sent somewhere | No AI, no telemetry, no remote fonts or images. App window network is blocked (D9). Sync browser may only reach the bank's domains. The updater (D19) may only reach GitHub's release files, sends nothing about the user, and can be turned off. |
 | Leaks through errors and logs | Fixed error codes (D11). Logs never contain transaction text, amounts, account numbers, or library error messages. No failure screenshots. |
 | Another program talking to the app | No server and no port (D3). IPC checks every request comes from our own page. |
 | Malicious web content in the window | Sandbox, context isolation, no Node in the page, strict CSP, no navigation, no new windows, no webviews, all permissions denied. Links out: only three fixed GitHub pages (feedback, star, releases), opened in the browser by name; the window never sends an address (`src/main/links.ts`, F27, F28). |
