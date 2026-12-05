@@ -21,6 +21,7 @@ import { KeyHint } from "@/components/common/key-hint";
 import { Logo } from "./logo";
 import { ProfileSwitcher } from "./profile-switcher";
 import { UpdateButton } from "./update-button";
+import { useAppInfo } from "@/lib/hooks";
 
 interface NavItem {
   to: string;
@@ -66,6 +67,7 @@ function Item({ to, label, icon: Icon }: NavItem) {
 }
 
 export function AppSidebar({ onShowKeys }: { onShowKeys: () => void }) {
+  const version = useAppInfo().data?.version;
   return (
     <aside className="flex h-full w-60 shrink-0 flex-col border-e border-sidebar-border bg-sidebar text-sidebar-foreground">
       <div className="flex items-center gap-2.5 px-5 pt-6 pb-7">
@@ -100,6 +102,8 @@ export function AppSidebar({ onShowKeys }: { onShowKeys: () => void }) {
           <KeyHint keys={keyFor("help", false)} className="border-sidebar-border text-muted-foreground/80" />
         </button>
         <ProfileSwitcher />
+        {/* The version, on every screen (owner, 2026-12-05). */}
+        {version && <p className="mt-2 px-2 text-[11px] text-muted-foreground/70 tabular-nums">{s.nav.version(version)}</p>}
       </div>
     </aside>
   );

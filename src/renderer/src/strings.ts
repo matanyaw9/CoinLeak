@@ -14,6 +14,7 @@ export const s = {
   },
 
   nav: {
+    version: (v: string) => `CoinLeak ${v}`,
     home: "Home",
     transactions: "Transactions",
     categories: "Categories",
