@@ -119,3 +119,11 @@ describe("standaloneNumbers (spec 32)", () => {
     }
   });
 });
+
+describe("Mastercard, spelled either way (owner's friend, 2026-12-05)", () => {
+  it("reads the bank's short spelling as a card bill", () => {
+    expect(readCardLine("מסטרקרד")).toEqual({ numbers: [], companies: [] });
+    expect(readCardLine("מאסטרקארד")).toEqual({ numbers: [], companies: [] });
+    expect(readCardLine("מסטר קרד 9876")?.numbers).toEqual(["9876"]);
+  });
+});

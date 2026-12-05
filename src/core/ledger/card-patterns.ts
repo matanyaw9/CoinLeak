@@ -29,7 +29,8 @@ const COMPANY_PATTERNS: Record<CardCompany, readonly RegExp[]> = {
 // Card networks and generic wording: a card bill, but no company named.
 const GENERIC_PATTERNS: readonly RegExp[] = [
   /ויזה/,
-  /מאסטרקארד/,
+  // Banks spell it with or without the alefs: מאסטרקארד, מסטרקרד (Hapoalim, 2026-12-05).
+  /מא?סטר\s*קא?רד/,
   /תשלום\s*אשראי/,
   /כרטיס\s*אשראי/,
   /חיוב\s*כרטיס/,
