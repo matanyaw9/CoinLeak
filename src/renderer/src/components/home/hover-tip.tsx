@@ -21,6 +21,15 @@ export interface Tip<T> {
   flip: boolean;
 }
 
+/** Equal values: the same thing, or plain objects with the same fields (`{ i, key }`). */
+export function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => Object.is((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+
 /** Put `box` as the ref of the element (position: relative) the tooltip is drawn in. */
 export function useTip<T>() {
   const boxEl = useRef<HTMLElement | null>(null);
@@ -34,7 +43,11 @@ export function useTip<T>() {
 
   const showAt = (value: T, x: number, y: number, flip: boolean) => {
     keep();
-    setTip({ value, x, y, flip });
+    // The same tooltip in the same place keeps the old state, so the chart is not drawn again
+    // on every mouse move (owner, 2026-12-09: "It lags a bit, in the Home tab").
+    setTip((old) =>
+      old && sameValue(old.value, value) && old.x === x && old.y === y && old.flip === flip ? old : { value, x, y, flip },
+    );
   };
   const show = (value: T, e: { clientX: number; clientY: number }) => {
     const r = boxEl.current?.getBoundingClientRect();
