@@ -26,6 +26,8 @@
   from the selection bar (or press `P`). Bank lines that name Bit or PayBox
   get it on their own, and your own choice always wins. Filter by it too.
   Totals do not change: it is a label.
+- **Smoother Home charts.** Moving the mouse over Month by month and
+  Spending through the month no longer lags.
 - **Card payments naming no card** ("חיוב זמני למפתח מזומן") show which
   card when only one card has a charge of the same amount a few days
   around it.
