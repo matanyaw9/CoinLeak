@@ -218,8 +218,7 @@ the old main process and database code.
 2. `docs/ARCHITECTURE.md`: the path of a request, adding a channel, flows
    and `LEDGER_SQL`, migrations, the Demo profile and screenshots.
 3. `AGENTS.md`: the rules every change follows.
-4. `docs/STATUS.md`: where the project stands now.
-5. `docs/specs/`: one spec per piece of work, newest last.
+4. `docs/specs/`: one spec per piece of work, newest last.
 
 ### Linux dock icon
 
@@ -240,7 +239,7 @@ Run it again if you move the checkout. The icon files live in `build/`
 
 - `REQUIREMENTS.md`: what and why, decisions, security model.
 - `AGENTS.md`: rules for every contributor, human or AI.
-- `docs/HOW-WE-WORK.md`: the workflow.
+- `docs/RELEASE.md`: how a version is released.
 - `docs/specs/`: one spec per piece of work.
 
 ## Credits

@@ -83,7 +83,8 @@ It only works for a normal release, so never tick "Set as a pre-release".
    (`npm version 0.1.0 --no-git-tag-version`), commit `chore: version 0.1.0`
    on `main`. `docs/release-notes-0.1.0.md` must exist: the workflow uses
    it as the release text.
-3. Re-run the secrets scan (`docs/PUBLISH-CHECKLIST.md` section 1).
+3. Re-run the secrets scan: no real data, keys or personal details in
+   the files or history going out.
 4. `git tag v0.1.0`, then push `main` and the tag.
 5. GitHub, Actions, "Release": it checks the tag matches `package.json` and
    is on `main`, runs `npm run check`, builds, checks the fuses and what
@@ -92,7 +93,7 @@ It only works for a normal release, so never tick "Set as a pre-release".
    once** (owner, 2026-12-05). About 15 minutes.
 6. In the Windows VM, update the installed app from inside it (Update, then Restart to
    update) and check Settings, About shows the new version. Before a big
-   version, also try a fresh install in the Windows VM (OWNER-TESTS 14.6, 16.3).
+   version, also try a fresh install in the Windows VM.
 
 If the workflow fails before its last step, nothing is published: fix on `dev`, merge to `main`,
 delete the tag (`git tag -d v0.1.0`, `git push origin :v0.1.0`), and tag

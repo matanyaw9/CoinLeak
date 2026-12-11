@@ -8,8 +8,10 @@ friendly charts of where the money goes. It works fully offline except for
 the moment of syncing.
 
 This file says *what* and *why*. Specs in `docs/specs/` say *how* for one
-piece of work each. `docs/FEATURES.md` is the owner's feature list. `AGENTS.md` holds the rules every agent and human
-follows. `docs/HOW-WE-WORK.md` explains the workflow.
+piece of work each. `AGENTS.md` holds the rules every agent and human
+follows. The maintainer keeps working notes (feature list, test lists,
+reviews) outside this repo; mentions of them below and in older specs are
+history.
 
 Credits: the visual design, money model ideas, and card-bill detection come
 from [Spent](https://github.com/Shaya16/Spent) and the matanyaw9 fork, and

@@ -17,10 +17,6 @@ fixtures/raw/
 *.xlsx
 *.xls
 .env*
-# One exception: the vetted UI/UX Pro Max skill ships public design tables
-# (colors, fonts, UX rules). No personal data lives in this folder.
-!/.claude/skills/ui-ux-pro-max/data/
-!/.claude/skills/ui-ux-pro-max/data/**/*.csv
 
 # Agent worktrees and local Claude Code state
 .claude/worktrees/
@@ -41,3 +37,9 @@ fixtures/raw/
 /.mcp.json
 /.idea
 /.vscode
+
+# The maintainer's private notes (a separate private repo), personal
+# Claude Code instructions, and Claude Code skills (kept in the notes repo)
+/private/
+/CLAUDE.local.md
+/.claude/skills
