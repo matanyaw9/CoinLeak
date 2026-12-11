@@ -30,6 +30,11 @@ what it says, prove it with the tests it lists, stop at its boundary.
   Their tests must keep passing.
 - **Real data stays out of the repo.** Never commit, print, or paste real
   transactions. Test data is synthetic or scrambled.
+- **Nothing personal in the public repo.** No details about the owner,
+  testers, their family, friends, banks or money in code, comments, tests,
+  docs or commit messages; write "a user report". Working notes (feature
+  list, owner tests, reviews, handoff) live in the private `private/`
+  folder, never in this repo.
 - No em dashes anywhere: code, comments, docs, commit messages.
 
 ## Before you report done
