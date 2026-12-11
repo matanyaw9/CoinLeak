@@ -4,12 +4,18 @@
 
 import { useState } from "react";
 import { CircleDashed, CircleHelp, type LucideIcon } from "lucide-react";
-import type { TransactionRow } from "@shared/types";
+import type { Account, TransactionRow } from "@shared/types";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
 import { cardBillActions, type InternalChoice } from "@/lib/review";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { lastDigits } from "@/components/common/chips";
+
+/** The card a bank line pays, in words: "Cal" and "7390". */
+function cardWords(card: Account): [string, string] {
+  return [s.providers[card.provider].short, lastDigits(card)];
+}
 
 function Strip({
   icon: Icon,
@@ -47,15 +53,19 @@ const pill = "h-8 rounded-full px-3.5 text-[13px] font-medium";
 
 export function CardBillPrompt({
   row,
+  paysCard,
   busy,
   onAnswer,
 }: {
   row: TransactionRow;
+  // The card it most likely pays, when one fits (same amount a few days around it, or named in the text).
+  paysCard?: Account;
   busy: boolean;
   onAnswer: (internal: InternalChoice) => void;
 }) {
+  const title = paysCard ? s.review.cardBillTitleFor(...cardWords(paysCard)) : s.review.cardBillTitle;
   return (
-    <Strip icon={CircleHelp} tone="ask" title={s.review.cardBillTitle} body={s.review.cardBillBody}>
+    <Strip icon={CircleHelp} tone="ask" title={title} body={s.review.cardBillBody}>
       {cardBillActions(row).map((a) => (
         <Button key={String(a.internal)} variant="outline" size="sm" className={pill} disabled={busy} onClick={() => onAnswer(a.internal)}>
           {a.label}
@@ -78,13 +88,16 @@ export function GonePrompt({ busy, onDelete, onKeep }: { busy: boolean; onDelete
   );
 }
 
-/** "Counted on the card" in the category column, opening the two answers. */
+/** "Counted on Cal ··7390" (or "on the card") in the category column, opening the two answers. */
 export function InternalMenu({
   row,
+  paysCard,
   busy,
   onAnswer,
 }: {
   row: TransactionRow;
+  // The tracked card this line pays, named in the column so it is clear why it is not counted.
+  paysCard?: Account;
   busy: boolean;
   onAnswer: (internal: InternalChoice) => void;
 }) {
@@ -94,16 +107,21 @@ export function InternalMenu({
   const actions = cardBillActions(row).map((a) =>
     cash ? { ...a, hint: a.internal === false ? s.cash.countItHint : s.cash.letDecideHint } : a,
   );
+  const r = s.transactions.reason;
+  const card = !cash && paysCard ? cardWords(paysCard) : null;
+  const column = cash ? s.cash.movedColumn : card ? r.internalColumnFor(...card) : r.internalColumn;
+  const title = cash ? s.cash.movedTitle : card ? s.review.internalTitleFor(...card) : s.review.internalTitle;
+  const hint = cash ? s.cash.movedHint : card ? r.internalHintFor(...card) : r.internalHint;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger className="inline-flex h-8 max-w-full items-center rounded-full px-3 text-sm text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50">
-        <span className="truncate">{cash ? s.cash.movedColumn : s.transactions.reason.internalColumn}</span>
+        <span className="truncate">{column}</span>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 p-0">
         <div className="px-4 pt-4 pb-3">
-          <p className="text-sm font-medium">{cash ? s.cash.movedTitle : s.review.internalTitle}</p>
+          <p className="text-sm font-medium">{title}</p>
           <p className="mt-1 text-xs leading-relaxed text-pretty text-muted-foreground">
-            {cash ? s.cash.movedHint : s.transactions.reason.internalHint}
+            {hint}
           </p>
         </div>
         <div className="border-t border-border p-1.5">

@@ -270,7 +270,7 @@ export function TransactionRow({
 
           <div className="w-36 shrink-0 xl:w-44">
             {row.flow === "internal" ? (
-              <InternalMenu row={row} busy={review.busy} onAnswer={(internal) => review.onAnswer(row, internal)} />
+              <InternalMenu row={row} paysCard={paysCard} busy={review.busy} onAnswer={(internal) => review.onAnswer(row, internal)} />
             ) : gone ? (
               <span className="block truncate px-3 text-sm text-muted-foreground">{s.review.goneColumn}</span>
             ) : (
@@ -333,7 +333,7 @@ export function TransactionRow({
         {(askCardBill || askGone) && (
           <div className="ps-[78px] pe-6 pb-3">
             {askCardBill ? (
-              <CardBillPrompt row={row} busy={review.busy} onAnswer={(internal) => review.onAnswer(row, internal)} />
+              <CardBillPrompt row={row} paysCard={paysCard} busy={review.busy} onAnswer={(internal) => review.onAnswer(row, internal)} />
             ) : (
               <GonePrompt busy={review.busy} onDelete={() => review.onDelete(row)} onKeep={() => review.onKeep(row)} />
             )}

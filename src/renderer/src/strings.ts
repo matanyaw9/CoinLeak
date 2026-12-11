@@ -161,7 +161,10 @@ export const s = {
       internal: "Card bill",
       paysCard: (card: string, digits: string) => `Pays ${card} ··${digits}`,
       internalColumn: "Counted on the card",
+      internalColumnFor: (card: string, digits: string) => `Counted on ${card} ··${digits}`,
       internalHint: "This pays a card you track here. Its purchases are counted one by one instead, so this line is not counted.",
+      internalHintFor: (card: string, digits: string) =>
+        `This pays ${card} ··${digits}, a card you track here. Its purchases are counted one by one instead, so this line is not counted.`,
       excluded: "Excluded",
       excludedHint: "You chose not to count this one.",
       refund: "Refund",
@@ -188,10 +191,12 @@ export const s = {
 
   review: {
     cardBillTitle: "Is this a card bill?",
+    cardBillTitleFor: (card: string, digits: string) => `Is this a card bill for ${card} ··${digits}?`,
     cardBillBody: "It counts as spending for now.",
     tracked: "This pays a card I track",
     spending: "This is spending",
     internalTitle: "A card bill, not counted",
+    internalTitleFor: (card: string, digits: string) => `Pays ${card} ··${digits}, not counted`,
     countIt: "Count it as spending",
     countItHint: "This line is a real expense, not a card bill.",
     letDecide: "Let CoinLeak decide",
