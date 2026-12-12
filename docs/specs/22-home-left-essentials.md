@@ -29,7 +29,7 @@ Read first: `AGENTS.md`, `REQUIREMENTS.md` sections 4 and 7,
 
 ## Build
 
-1. **Left this month (F51).** A card at the top of Home, always about the
+1. **Left this month (F51).** A card near the top of Home, under the hero, always about the
    current calendar month (Israel time), whatever period the rest of Home
    shows. Owner decision, 2026-11-09: left = income received this month
    minus spending this month (same flows as everywhere: transfers and

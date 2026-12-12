@@ -1,6 +1,6 @@
-// Home: money left this month, then the chosen period at a glance (specs 16
-// and 22). Hero, spending curve, categories, money flow, month by month, saved
-// or overspent, then each day's spending by category (spec 48 A). A click on a
+// Home: the chosen period at a glance (specs 16, 22 and 27). Hero, money left
+// this month, budgets, spending curve, categories, money flow, month by month,
+// saved or overspent, then each day's spending by category (spec 48 A). A click on a
 // chart never leaves Home; "Jump to transactions" does. Before the first sync
 // it greets instead.
 
@@ -96,18 +96,19 @@ export function HomePage() {
         </Card>
       ) : (
         <div className="grid grid-cols-12 gap-6">
-          <div className="col-span-12">
-            {left.data ? <LeftCard left={left.data} /> : <CardSkeleton label={s.left.title} height={70} />}
-          </div>
-          <div className="col-span-12">
-            <BudgetCard month={budgetMonth} index={index} />
-          </div>
+          {/* Owner order, 2026-12-12: hero (today's date first), left this month, budgets, then the charts. */}
           <div className="col-span-12">
             {summary.data ? (
               <HeroCard words={words} today={today} summary={summary.data} shortfall={flow.data?.shortfall ?? 0} />
             ) : (
               <CardSkeleton height={250} />
             )}
+          </div>
+          <div className="col-span-12">
+            {left.data ? <LeftCard left={left.data} /> : <CardSkeleton label={s.left.title} height={70} />}
+          </div>
+          <div className="col-span-12">
+            <BudgetCard month={budgetMonth} index={index} />
           </div>
           <div className="col-span-12 lg:col-span-7">
             {summary.data ? (
