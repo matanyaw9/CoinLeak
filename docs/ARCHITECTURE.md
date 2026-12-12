@@ -8,7 +8,7 @@ layer rules; this page shows how they fit together.
 ```
 src/shared    Types, the IPC contract, error codes, money helpers. No Node, no DOM.
 src/core      All logic and SQL: ledger, dedup, card bills, flows, rules, summaries.
-src/main      Electron main process: window, security, IPC wiring, sync, profiles.
+src/main      Electron main process: window, security, IPC wiring, sync, CoinLeak files, install.
 src/preload   The bridge: `window.coinleak`, only the listed channels.
 src/renderer  React screens. Ask, then render. No sums, no rules, no SQL.
 ```
@@ -29,7 +29,7 @@ Example: Home asks for this month's summary.
    the channel and code only.
 4. **Core.** The handler is one line: `periodSummary(getDb(), args)`. Core
    checks every input (bad input is `BAD_REQUEST`) and runs SQL.
-5. **SQLite.** `node:sqlite` (`DatabaseSync`), one file per profile, opened
+5. **SQLite.** `node:sqlite` (`DatabaseSync`), one file per open CoinLeak file (its working copy), opened
    by `src/core/db`. Synchronous; group writes with `transaction()`.
 
 Events go the other way (only `sync:progress` today): main calls `emit()`
@@ -84,17 +84,20 @@ recorded in `schema_migrations`. **A shipped migration is never edited**:
 change the schema with a new, higher-numbered file. Only one spec per wave
 adds a migration, so numbers land in order.
 
-## Profiles, the Demo profile and screenshots
+## CoinLeak files, the Demo and screenshots
 
-Each profile is its own database file (`src/main/profiles.ts`). The Demo
-profile is the real app on made-up data: `src/core/demo` seeds it through
+The user's data is a `.coinleak` file they open like a document
+(`src/main/documents.ts`, spec 56): CoinLeak works on a copy in its data
+folder and writes the whole file back after changes. Profiles from before
+are only read, to be saved as files where the user picks
+(`src/main/profiles.ts`, spec 57). The Demo is the real app on made-up data: `src/core/demo` seeds it through
 the same `ingest()`, rules and categories code a real sync uses. It never
 syncs.
 
 Dev runs keep their data in a separate `CoinLeak-dev` folder;
 `COINLEAK_DATA_DIR` overrides it. A screenshot run
 (`COINLEAK_SCREENSHOT=path.png npm run shot`, see `AGENTS.md`) always gets
-a fresh temp folder holding only a seeded Demo profile, so it never opens
+a fresh temp folder holding only a seeded Demo, so it never opens
 a real database. `?shot=...` in `COINLEAK_START_ROUTE` asks a page to open
 a dialog or a state for the picture.
 

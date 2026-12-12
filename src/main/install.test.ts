@@ -39,7 +39,7 @@ function setup(over: Partial<InstallerDeps> = {}) {
     userData,
     assetsDir: BUILD,
     documents: {
-      state: () => ({ open, recent, notices: [] }),
+      state: () => ({ open, recent, oldProfiles: [], notices: [] }),
       flush: () => void calls.push("flush"),
       close: () => void calls.push("close"),
       deleteAll: () => {
