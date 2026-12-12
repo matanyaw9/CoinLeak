@@ -11,6 +11,8 @@ const alias = {
 export default defineConfig({
   main: {
     resolve: { alias },
+    // True only in builds made by the release workflow (it sets COINLEAK_RELEASE=1); every other build shows "dev".
+    define: { __COINLEAK_RELEASE__: JSON.stringify(process.env["COINLEAK_RELEASE"] === "1") },
     build: { externalizeDeps: true },
   },
   preload: {

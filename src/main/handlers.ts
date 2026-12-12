@@ -72,6 +72,8 @@ export interface HandlerDeps {
   version: string;
   dataDir: string;
   dev: boolean;
+  /** Built by the release workflow (no "dev" mark). */
+  releaseBuild?: boolean;
   sync: SyncService;
   /** The open profile's database. */
   getDb(): Db;
@@ -96,7 +98,7 @@ export interface HandlerDeps {
 }
 
 export function createHandlers(deps: HandlerDeps): Handlers {
-  const { version, dataDir, dev, sync, getDb } = deps;
+  const { version, dataDir, dev, sync, getDb, releaseBuild = false } = deps;
   const now = deps.now ?? (() => new Date());
   return {
     ...profileHandlers(deps),
@@ -111,7 +113,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       openCurrentDb: deps.openCurrentDb,
       now,
     }),
-    "app:info": () => ({ version, dataDir, dev }),
+    "app:info": () => ({ version, dataDir, dev, release: releaseBuild }),
     // Show a saved backup, CSV or report in the file manager.
     "files:showSaved": () => showSaved(deps.revealFile),
     // spec 47: the troubleshooting report and window failures

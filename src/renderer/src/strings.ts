@@ -15,6 +15,8 @@ export const s = {
 
   nav: {
     version: (v: string) => `CoinLeak ${v}`,
+    devMark: "dev",
+    devMarkHint: "A development build, not a release",
     home: "Home",
     transactions: "Transactions",
     categories: "Categories",

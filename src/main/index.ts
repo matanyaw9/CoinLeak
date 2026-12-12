@@ -22,6 +22,8 @@ import { openAtStartup } from "./startup";
 import { createUpdates, loadElectronUpdater, updaterSupported } from "./updates";
 
 const dev = !app.isPackaged;
+// Set at build time (electron.vite.config.ts): true only in release workflow builds.
+declare const __COINLEAK_RELEASE__: boolean;
 const devServerUrl = dev ? process.env["ELECTRON_RENDERER_URL"] : undefined;
 const here = import.meta.dirname;
 
@@ -125,6 +127,7 @@ function start(): void {
     version: app.getVersion(),
     dataDir,
     dev,
+    releaseBuild: __COINLEAK_RELEASE__,
     sync,
     updates,
     getDb,

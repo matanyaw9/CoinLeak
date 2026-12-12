@@ -9,6 +9,9 @@ on:
     tags: ["v*"]
 permissions:
   contents: read
+# Builds made here are releases: the app shows no "dev" mark next to its version.
+env:
+  COINLEAK_RELEASE: "1"
 jobs:
   windows:
     runs-on: windows-latest

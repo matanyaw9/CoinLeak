@@ -258,6 +258,8 @@ export interface AppInfo {
   version: string;
   dataDir: string;
   dev: boolean;
+  /** Built by the release workflow. Every other build shows a "dev" mark next to the version. */
+  release: boolean;
 }
 
 // ---- Rules (spec 07) ----
