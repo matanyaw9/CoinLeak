@@ -1,6 +1,7 @@
 // App entry: hardening, data folder, the open CoinLeak file, IPC, and the one window.
 
 import { app, BrowserWindow, dialog, nativeTheme, session } from "electron";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +9,7 @@ import { ingest } from "@core/ledger";
 import { ERROR_MESSAGES, toAppError } from "@shared/errors";
 import { createDocuments, fileFromArgs, type Documents } from "./documents";
 import { createHandlers } from "./handlers";
+import { createInstaller } from "./install";
 import { framesOf, initLog, logEvent } from "./log";
 import { moveProfiles } from "./profiles";
 import { emit, registerIpc } from "./ipc";
@@ -163,6 +165,7 @@ function start(): void {
     sync,
     updates,
     documents: docs,
+    installer: installer(docs, () => sync.isRunning()),
     reloadWindow: () => mainWindow?.webContents.reload(),
     // "Delete everything" (spec 23): what the window kept in Electron's own storage.
     clearWindowStorage: async () => {
@@ -173,6 +176,45 @@ function start(): void {
   registerIpc(handlers, (url) => isAppUrl(url, devServerUrl));
   mainWindow = createWindow();
   updates.start();
+}
+
+/** Spec 58: install and uninstall, with the Electron parts they need. */
+function installer(docs: Documents, isSyncing: () => boolean) {
+  return createInstaller({
+    platform: process.platform,
+    isPackaged: app.isPackaged,
+    env: process.env,
+    home: app.getPath("home"),
+    execPath: process.execPath,
+    dataDir,
+    userData: app.getPath("userData"),
+    assetsDir: join(process.resourcesPath, "desktop"),
+    documents: docs,
+    isSyncing,
+    run: (command, args) => {
+      // Without the AppImage's own libraries, which system tools must not load.
+      const env = { ...process.env, LD_LIBRARY_PATH: undefined };
+      execFileSync(command, args, { stdio: "ignore", timeout: 10_000, env });
+    },
+    // Starts the new file once this one has quit.
+    relaunch: (execPath) => {
+      app.relaunch({ execPath });
+      app.quit();
+    },
+    sayUninstalled: async (leftover) => {
+      const options = {
+        type: "info" as const,
+        message: "CoinLeak is uninstalled",
+        detail: leftover.length > 0 ? `These files could not be removed:\n${leftover.join("\n")}` : "",
+        buttons: ["Close"],
+      };
+      const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+      await (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options));
+    },
+    exit: () => app.exit(0),
+    startDetached: (path) => spawn(path, [], { detached: true, stdio: "ignore" }).unref(),
+    quit: () => app.quit(),
+  });
 }
 
 function createWindow(): BrowserWindow {

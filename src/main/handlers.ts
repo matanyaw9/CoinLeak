@@ -54,6 +54,7 @@ import { diagHandlers, type DiagDeps } from "./report";
 import { syncRanges } from "./sync-range";
 import type { SyncService } from "./sync-service";
 import { createUpdates, type UpdatesService } from "./updates";
+import type { Installer } from "./install";
 
 export interface HandlerDeps {
   version: string;
@@ -76,6 +77,8 @@ export interface HandlerDeps {
   openExternal?: (url: string) => Promise<void>;
   /** Spec 51: the updater; one that is never supported unless main passes the real one. */
   updates?: UpdatesService;
+  /** Spec 58: install and uninstall; one with nothing to offer unless main passes the real one. */
+  installer?: Installer;
   /** Spec 47: the clipboard and the system facts; the real ones unless a test passes fakes. */
   writeClipboard?: (text: string) => void;
   system?: DiagDeps["system"];
@@ -108,6 +111,8 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     },
     // spec 51: in-app updates
     ...updateHandlers(deps.updates ?? unsupportedUpdates()),
+    // spec 58: install and uninstall
+    ...installHandlers(deps.installer ?? NO_INSTALLER),
     "app:info": () => ({ version, dataDir, dev, release: releaseBuild }),
     // Show a saved backup, CSV or report in the file manager.
     "files:showSaved": () => showSaved(deps.revealFile),
@@ -251,3 +256,27 @@ function updateHandlers(updates: UpdatesService): Pick<Handlers, UpdateChannel> 
 function unsupportedUpdates(): UpdatesService {
   return createUpdates({ supported: false, loadUpdater: () => Promise.reject(new Error("unsupported")), settingsPath: "", emit: () => undefined });
 }
+
+type InstallChannel = Extract<Channel, `install:${string}`>;
+
+/** Install and uninstall (spec 58): every channel only asks the installer. */
+function installHandlers(installer: Installer): Pick<Handlers, InstallChannel> {
+  return {
+    "install:state": () => installer.state(),
+    "install:run": () => installer.install(),
+    "install:decline": () => {
+      installer.decline();
+      return null;
+    },
+    "install:uninstall": (args) => {
+      if (typeof args?.deleteData !== "boolean") throw new CodedError("BAD_REQUEST");
+      return installer.uninstall(args.deleteData);
+    },
+  };
+}
+
+/** For callers that pass no installer (tests): nothing to offer, nothing touched. */
+const refuseInstall = (): never => {
+  throw new CodedError("BAD_REQUEST");
+};
+const NO_INSTALLER: Installer = { state: () => ({ kind: "none" }), install: refuseInstall, decline: refuseInstall, uninstall: refuseInstall };

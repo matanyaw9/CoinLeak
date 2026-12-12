@@ -19,7 +19,8 @@ type Level = "log" | "warn" | "error";
 
 /** Every area and event there is, with how loudly it goes to the console. */
 const EVENTS = {
-  app: { start_failed: "error", uncaught: "error" },
+  // spec 58: install and uninstall log here too, never a path.
+  app: { start_failed: "error", uncaught: "error", install: "log", uninstall: "log", install_failed: "error" },
   ipc: { failed: "error" },
   sync: {
     stage: "log",
