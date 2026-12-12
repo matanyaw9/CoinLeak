@@ -850,11 +850,11 @@ export const s = {
     perDay: (left: string, days: number, perDay: string) =>
       `${left} left for ${days === 1 ? "1 day" : `${days} days`}: about ${perDay} a day.`,
     nothing: (days: number) => `Nothing left for the ${days === 1 ? "last day" : `${days} days to go`}.`,
-    over: (amount: string) => `You spent and saved ${amount} more than came in this month.`,
+    over: (amount: string) => `You spent ${amount} more than came in this month.`,
     noIncome: "No income this month yet.",
     soFar: (income: string, spent: string, saved: string | null) =>
       `Came in ${income} · spent ${spent}${saved ? ` · moved to savings ${saved}` : ""}, this month so far.`,
-    hint: "Income minus spending minus money moved to savings, this calendar month, whatever period Home shows. Card bills are counted once. Days left include today.",
+    hint: "Income minus spending, this calendar month, whatever period Home shows. Money moved to savings is shown but not taken off. Card bills are counted once. Days left include today.",
   },
 
   // spec 20

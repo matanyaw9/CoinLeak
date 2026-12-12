@@ -1,5 +1,5 @@
-// "Left this month" (spec 22, F51): income minus spending and savings moves
-// this calendar month and about how much a day that leaves until the month ends. Core
+// "Left this month" (spec 22, F51): income minus spending this calendar month
+// (savings moves shown, not taken off) and about how much a day that leaves until the month ends. Core
 // works out every number (summary:thisMonth); this card only words them.
 // Overspent reads in the same warning style as the hero's line.
 

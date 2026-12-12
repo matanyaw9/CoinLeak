@@ -24,6 +24,9 @@
   manager with the file selected.
 - **Home starts with what matters most:** the summary, then Left this
   month, then Budgets, then the charts.
+- **Left this month no longer takes off money moved to savings,** so it
+  matches the summary above it. Savings moves are still shown on the line
+  under it.
 - **"Paid back for a purchase" is gone.** It could crash the window. To
   count money a friend paid you back as less spending, give it the
   purchase's category: it counts as a refund. Rows you linked before keep
