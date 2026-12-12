@@ -175,7 +175,7 @@ export interface IpcContract {
   /** Adds the chosen starter lists as ordinary list rules, then reapplies. */
   "rules:addStarters": { args: { keys: string[] }; result: StartersAdded };
   // ---- spec 20: the cash wallet and rows typed by hand ----
-  /** The profile's cash wallet, or null before the first row is added. */
+  /** The open file's cash wallet, or null before the first row is added. */
   "cash:wallet": { args: undefined; result: CashWallet | null };
   /** Adds a row to the cash wallet, making the wallet on first use. */
   "transactions:addManual": { args: ManualTransactionInput; result: { id: number } };
