@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { accessSync, constants, copyFileSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { APP_ID, ICON_SIZES, appImageEntry, desktopEntry } from "./desktop-entry";
+import { APP_ID, ICON_SIZES, appImageEntry, desktopEntry, mimePackage } from "./desktop-entry";
 
 /** The file after `--appimage`, made absolute; null if the option is absent; "" if it has no value. */
 function appImageArg(args: string[]): string | null {
@@ -68,8 +68,14 @@ function main(): number {
   const text = appImage !== null ? appImageEntry(appImage) : desktopEntry({ checkout, node: process.execPath, npmCli: npmCli ?? "" });
   writeFileSync(entry, text, { mode: 0o644 });
 
-  // Best effort: refresh the caches so the shell picks the icon up at once.
+  // The .coinleak file type, so a double-click in the file manager opens CoinLeak (spec 56).
+  const mime = join(share, "mime");
+  mkdirSync(join(mime, "packages"), { recursive: true });
+  writeFileSync(join(mime, "packages", `${APP_ID}.xml`), mimePackage(), { mode: 0o644 });
+
+  // Best effort: refresh the caches so the shell picks the icon and the file type up at once.
   for (const [cmd, args] of [
+    ["update-mime-database", [mime]],
     ["update-desktop-database", [apps]],
     ["gtk-update-icon-cache", ["-f", "-t", icons]],
   ] as const) {

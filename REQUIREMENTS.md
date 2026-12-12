@@ -193,7 +193,8 @@ overwritten by a sync.
 - **Finance accounts and sync** (was "Money accounts", F77) (named so to tell them apart from the
   computer login): providers, accounts and card mode, last sync,
   Sync buttons with progress.
-- **Settings**: theme (system, light, dark), data folder location, export a profile and restore one as a new profile (spec 39; from Add profile, spec 46), CSV export (spec 39).
+- **Settings**: theme (system, light, dark), data folder location, Save a copy and CSV export (spec 39, spec 56).
+- **CoinLeak files** (spec 56, replaces profiles): CoinLeak opens and edits a `.coinleak` file like a document, so a folder a sync tool keeps in step shares it between computers. It works on a private copy in the data folder and writes the whole file back after changes (never in place), and never overwrites a file another computer changed: the user chooses, and the other version is kept as a copy. The File menu: Start new, Open, Open recent, Save a copy, Export transactions as CSV, Show in folder. Profiles from before are moved once into `Documents/CoinLeak`.
 
 ## 7. Architecture
 
@@ -235,6 +236,7 @@ migrations are never edited.
 | 18 | `44-whole-review-fixes` | Merged 2026-11-27. Whole-code review fixes: exact card-bill Undo, refunds as money back, quit during sync, shared limits, pattern guard. Owner tests section 16 |
 | 19 | `45-flow-keys-and-queries-split` | Merged 2026-11-27. Money flow from the keyboard; ledger queries split (pure move). Owner tests section 17 |
 | 20 | `46-owner-test-fixes` | Started 2026-11-28. Owner test fixes: restore parts Transactions, Categories, Rules (F99); Export profile (F97); Add profile asks how (F98); rename in place (F96); category parent by keyboard; drag animation (F100) |
+| 25 | `56-coinleak-files` | Merged 2026-12-12. CoinLeak files replace profiles (F116): open, work on a copy, save back whole, changes from another computer, File menu, file association, the one-time move from profiles |
 | later | | Net worth, investments and loans (F67, absorbs F58; a design note first), Splitwise shared bills (F95, plan in `docs/research/splitwise.md`, owner decisions first), Hebrew UI, pockets, AI helper (opt-in) |
 
 ## 9. Open questions

@@ -11,7 +11,7 @@ import type { SyncDownload, SyncOptions } from "./sync";
 import { planSync } from "./sync-range";
 
 export interface SyncServiceDeps {
-  /** The open profile's database at the moment of saving (spec 19). */
+  /** The open file's working database at the moment of saving (spec 56). */
   getDb(): Db;
   runSync(provider: ProviderId, options: SyncOptions): Promise<SyncDownload>;
   ingest(db: Db, accounts: ScrapedAccount[], options: IngestOptions): SyncResult;
@@ -23,7 +23,7 @@ export interface SyncService {
   /** `mode` defaults to quick (spec 32); anything else but full is refused. */
   start(provider: ProviderId, mode?: SyncMode): Promise<SyncResult>;
   cancel(): void;
-  /** True while a sync downloads or saves; switching profiles waits for it. */
+  /** True while a sync downloads or saves; opening another file waits for it. */
   isRunning(): boolean;
 }
 
@@ -70,7 +70,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService & Stoppabl
       // Only providers self-login can sync (spec 08); anything else from the window is refused.
       if (!isEnabledProvider(provider)) throw new CodedError("BAD_REQUEST");
       if (current) throw new CodedError("SYNC_IN_PROGRESS");
-      // How far back to go: the profile's syncFrom (spec 23), quick or full (spec 32).
+      // How far back to go: the open file's syncFrom (spec 23), quick or full (spec 32).
       const { startDate, scope } = planSync(deps.getDb(), provider, mode, now());
       let lastStage: SyncStage | undefined;
       const stage = (s: SyncStage): void => {
