@@ -9,7 +9,6 @@ import { ERROR_MESSAGES, toAppError } from "@shared/errors";
 import { createDocuments, fileFromArgs, type Documents } from "./documents";
 import { createHandlers } from "./handlers";
 import { framesOf, initLog, logEvent } from "./log";
-import { moveProfiles } from "./profiles";
 import { emit, registerIpc } from "./ipc";
 import { runSync } from "./sync";
 import { removeLeftoverProfiles } from "./sync/browser";
@@ -88,18 +87,6 @@ function quietly(task: () => void): void {
   }
 }
 
-/**
- * The first start with files: profiles become files in Documents/CoinLeak
- * (spec 56). Dev and screenshot runs never write into the real folder.
- */
-function moveOldProfiles(docs: Documents): void {
-  const folder = screenshotRun
-    ? join(dataDir, "documents")
-    : join(app.getPath("documents"), dev ? "CoinLeak-dev" : "CoinLeak");
-  const move = moveProfiles(dataDir, folder);
-  if (move) docs.takeMoved(move);
-}
-
 function start(): void {
   hardenSession(session.defaultSession, devServerUrl);
   serveAppFiles(join(here, "../renderer"));
@@ -130,7 +117,6 @@ function start(): void {
   if (screenshotRun) {
     openAtStartup(() => docs.openDemo());
   } else {
-    openAtStartup(() => moveOldProfiles(docs));
     openAtStartup(() => docs.openAtStart(waitingFile ?? fileFromArgs(process.argv, process.cwd())));
   }
   documents = docs;

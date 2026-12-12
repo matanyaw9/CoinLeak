@@ -1,17 +1,18 @@
-// The one-time move from profiles to CoinLeak files (spec 56): reads the old
-// `profiles.json` and writes each profile, except the Demo, to a `.coinleak`
-// file. The old list and databases are left as they are, as a safety net; a
-// later version deletes this module and them.
+// Data from before CoinLeak files (specs 56, 57): reads the old `profiles.json`
+// and, when the user asks, writes one profile to the file they chose. Nothing
+// is written unasked. The old list and databases are left as they are, as a
+// safety net; a later version deletes this module and them.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { openDatabase, writeBackup } from "@core/db";
 import { CodedError, toAppError } from "@shared/errors";
-import { freeName } from "./documents";
+import type { OldProfile } from "@shared/types";
 import { logEvent } from "./log";
 
 const LIST_FILE = "profiles.json";
+/** The profiles already saved as files. The name is from spec 56, which moved them. */
 const MOVED_FILE = "profiles-moved.json";
 // Database files stay inside the data folder: a name, never a path.
 const SAFE_FILE = /^[a-z0-9-]+\.db$/;
@@ -34,51 +35,57 @@ const FIRST_LIST: ProfileList = {
   profiles: [{ id: "me", name: "Me", file: "coinleak.db", demo: false }],
 };
 
-export interface MoveResult {
-  /** The new files' paths, the one that was open first, then by last use. */
-  files: string[];
-  /** Names of the profiles that could not be moved; the next start tries again. */
-  failed: string[];
+/** The profiles not saved as a file yet, the one that was open first, then by last use. */
+export function listOldProfiles(dataDir: string): OldProfile[] {
+  return unsaved(dataDir).map(({ id, name, file }) => ({ id, name, transactions: countTransactions(join(dataDir, file)) }));
 }
 
-/** Moves what has not been moved yet into `folder`. Null when there is nothing to do. */
-export function moveProfiles(dataDir: string, folder: string): MoveResult | null {
-  if (!existsSync(join(dataDir, LIST_FILE)) && !existsSync(join(dataDir, "coinleak.db"))) return null;
-  let list: ProfileList;
+/** Writes one unsaved profile's data to `target`. The old database is only read. */
+export function writeOldProfile(dataDir: string, id: string, target: string): { transactions: number } {
+  const profile = unsaved(dataDir).find((p) => p.id === id);
+  if (!profile) throw new CodedError("BAD_REQUEST");
   try {
-    list = readProfiles(dataDir);
+    return writeDatabase(join(dataDir, profile.file), target);
   } catch (e) {
     logEvent("file", "move_failed", { code: toAppError(e).code });
-    return { files: [], failed: [LIST_FILE] };
+    throw e;
   }
-  const moved = readMoved(dataDir);
-  const lastUse = (p: Profile) => (p.id === list.current ? Infinity : changedAt(join(dataDir, p.file)));
-  const todo = list.profiles.filter((p) => !p.demo && !moved.includes(p.id)).sort((a, b) => lastUse(b) - lastUse(a));
-  if (todo.length === 0) return null;
-
-  const result: MoveResult = { files: [], failed: [] };
-  for (const profile of todo) {
-    try {
-      mkdirSync(folder, { recursive: true });
-      const target = freeName(folder, fileName(profile.name));
-      writeDatabase(join(dataDir, profile.file), target);
-      moved.push(profile.id);
-      writeMoved(dataDir, moved);
-      result.files.push(target);
-    } catch (e) {
-      logEvent("file", "move_failed", { code: toAppError(e).code });
-      result.failed.push(profile.name);
-    }
-  }
-  logEvent("file", "moved", { n: result.files.length });
-  return result;
 }
 
-/** The old database is only read. One added but never opened has no file yet and moves as an empty one. */
-function writeDatabase(path: string, target: string): void {
+/** Takes a profile off the list, once its file is written and opens. */
+export function markOldProfileSaved(dataDir: string, id: string): void {
+  writeMoved(dataDir, [...readMoved(dataDir), id]);
+  logEvent("file", "moved", { n: 1 });
+}
+
+function unsaved(dataDir: string): Profile[] {
+  if (!existsSync(join(dataDir, LIST_FILE)) && !existsSync(join(dataDir, "coinleak.db"))) return [];
+  const list = readProfiles(dataDir);
+  const moved = readMoved(dataDir);
+  const lastUse = (p: Profile) => (p.id === list.current ? Infinity : changedAt(join(dataDir, p.file)));
+  return list.profiles.filter((p) => !p.demo && !moved.includes(p.id)).sort((a, b) => lastUse(b) - lastUse(a));
+}
+
+/** Trash not counted. Null when the database cannot be read. One added but never opened has no file yet. */
+function countTransactions(path: string): number | null {
+  if (!existsSync(path)) return 0;
+  try {
+    const db = new DatabaseSync(path, { readOnly: true });
+    try {
+      return (db.prepare("SELECT COUNT(*) AS n FROM transactions WHERE trashed_at IS NULL").get() as { n: number }).n;
+    } finally {
+      db.close();
+    }
+  } catch {
+    return null;
+  }
+}
+
+/** A profile with no database file yet is saved as an empty one. */
+function writeDatabase(path: string, target: string): { transactions: number } {
   const db = existsSync(path) ? new DatabaseSync(path, { readOnly: true }) : openDatabase(path);
   try {
-    writeBackup(db, target);
+    return writeBackup(db, target);
   } finally {
     db.close();
   }

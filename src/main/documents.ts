@@ -24,9 +24,9 @@ import { fileURLToPath } from "node:url";
 import { BACKUP_MAX_BYTES, checkBackup, openDatabase, trimRestored, writeBackup, type Db } from "@core/db";
 import { createDemoDatabase } from "@core/demo";
 import { CodedError, toAppError } from "@shared/errors";
-import type { FileNotice, FileState, RestoreCounts, RestoreKeep } from "@shared/types";
+import type { FileNotice, FileState, OldProfile, RestoreCounts, RestoreKeep } from "@shared/types";
 import { logEvent } from "./log";
-import type { MoveResult } from "./profiles";
+import { listOldProfiles, markOldProfileSaved, writeOldProfile } from "./profiles";
 
 /** Changes are written back once they have been quiet this long. */
 export const SAVE_AFTER_MS = 2_000;
@@ -86,6 +86,22 @@ export function createDocuments(deps: DocumentsDeps) {
   const workDir = join(dataDir, WORKING);
   let doc: Doc | undefined;
   let notices: FileNotice[] = [];
+  /** The data from before that is not a file yet. Read once: nothing writes those databases any more. */
+  let old: OldProfile[] | undefined;
+
+  function oldProfiles(): OldProfile[] {
+    if (!old) {
+      try {
+        old = listOldProfiles(dataDir);
+      } catch (e) {
+        old = [];
+        const { code } = toAppError(e);
+        logEvent("file", "move_failed", { code });
+        notices = [...notices, { kind: "openFailed", code }];
+      }
+    }
+    return old;
+  }
 
   const state = (): FileState => ({
     open: doc
@@ -97,6 +113,8 @@ export function createDocuments(deps: DocumentsDeps) {
         }
       : null,
     recent: readRecent().map((path) => ({ name: nameOf(path), folder: dirname(path), missing: !existsSync(path) })),
+    // Before `notices`: an old list that cannot be read adds one.
+    oldProfiles: oldProfiles(),
     notices: [...notices],
   });
   const publish = (): void => deps.onState(state());
@@ -394,14 +412,31 @@ export function createDocuments(deps: DocumentsDeps) {
     } finally {
       removeDatabaseFiles(temp);
     }
+    openWritten(target);
+    logEvent("file", "created");
+    if (brought) notice({ kind: "created", brought });
+  }
+
+  /** Opens a file this app has just written. */
+  function openWritten(target: string): void {
     const path = realPath(target);
     // Written over the open file or an earlier one: its old working copy must not come back.
     if (doc?.meta && idOf(doc.meta.path) === idOf(path)) drop();
     removeDatabaseFiles(workingDb(idOf(path)));
     rmSync(join(workDir, `${idOf(path)}.json`), { force: true });
     open(path);
-    logEvent("file", "created");
-    if (brought) notice({ kind: "created", brought });
+  }
+
+  /** Data from before, written where the user chose and opened. It leaves the list only once it opens. */
+  function saveOldProfile(id: string, target: string): { transactions: number } {
+    refuseWhileSyncing();
+    flush();
+    const saved = writeOldProfile(dataDir, id, target);
+    openWritten(target);
+    markOldProfileSaved(dataDir, id);
+    old = undefined;
+    notice({ kind: "savedAs", name: nameOf(target) });
+    return saved;
   }
 
   return {
@@ -417,6 +452,7 @@ export function createDocuments(deps: DocumentsDeps) {
     open,
     openDemo,
     startNew,
+    saveOldProfile,
     flush,
     check,
 
@@ -452,14 +488,6 @@ export function createDocuments(deps: DocumentsDeps) {
       if (files[index] === undefined) throw new CodedError("BAD_REQUEST");
       writeRecent(files.filter((_, i) => i !== index));
       publish();
-    },
-
-    /** After the one-time move from profiles: lists the new files and says so. */
-    takeMoved(move: MoveResult): void {
-      const listed = readRecent();
-      // A first move leads the list; a profile moved on a later try does not take over.
-      writeRecent(listed.length === 0 ? move.files : [...listed, ...move.files]);
-      notice({ kind: "moved", moved: move.files.length, failed: move.failed });
     },
 
     /** Save a copy: the open file stays the one in use. */
@@ -536,6 +564,7 @@ export function createDocuments(deps: DocumentsDeps) {
       flush();
       drop();
       notices = [];
+      old = undefined;
       deleteAllData(dataDir);
     },
   };

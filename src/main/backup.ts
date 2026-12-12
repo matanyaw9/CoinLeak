@@ -18,8 +18,8 @@ export type SaveKind = "file" | "csv" | "report";
 
 /** The native dialogs. The app uses Electron's; tests pass fakes. */
 export interface FileDialogs {
-  /** Where to save, or null when the user cancels. */
-  save(kind: SaveKind, defaultName: string): Promise<string | null>;
+  /** Where to save, or null when the user cancels. The dialog starts in Documents. */
+  save(kind: SaveKind, defaultName: string, title?: string): Promise<string | null>;
   /** The CoinLeak file to read, or null when the user cancels. */
   openFile(): Promise<string | null>;
 }
@@ -29,8 +29,9 @@ const FILTER_NAME: Record<SaveKind, string> = { file: "CoinLeak file", csv: "CSV
 const filter = (kind: SaveKind): FileFilter => ({ name: FILTER_NAME[kind], extensions: [EXTENSION[kind]] });
 
 export const electronDialogs: FileDialogs = {
-  async save(kind, defaultName) {
+  async save(kind, defaultName, title) {
     const options: SaveDialogOptions = {
+      title,
       defaultPath: join(app.getPath("documents"), defaultName),
       filters: [filter(kind)],
       properties: ["showOverwriteConfirmation", "createDirectory"],
@@ -63,7 +64,8 @@ export interface FileHandlerDeps {
   revealFile?: (path: string) => void;
 }
 
-type FileChannel = Extract<keyof Handlers, `file:${string}` | "backup:exportCsv">;
+/** `file:saveOldProfile` (spec 57) is answered in handlers.ts. */
+type FileChannel = Exclude<Extract<keyof Handlers, `file:${string}` | "backup:exportCsv">, "file:saveOldProfile">;
 
 export function fileHandlers(deps: FileHandlerDeps): Pick<Handlers, FileChannel> {
   const { dataDir, dialogs, documents } = deps;

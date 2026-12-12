@@ -21,6 +21,8 @@ export const removeRecent = (index: number) => run("file:removeRecent", { index 
 export const tryDemo = () => run("file:tryDemo", undefined, failed.demo);
 export const showInFolder = () => run("file:showInFolder", undefined, s.backup.showInFolderFailed);
 export const resolveConflict = (use: "theirs" | "mine") => run("file:resolveConflict", { use }, failed.resolve);
+/** Spec 57. The window starts over on the saved file, so main says "Saved as" as a notice. */
+export const saveOldProfile = (id: string) => run("file:saveOldProfile", { id }, failed.saveOld);
 
 export async function saveCopy(): Promise<void> {
   try {
@@ -40,10 +42,12 @@ export async function exportCsv(): Promise<void> {
   }
 }
 
-/** The two actions that open a window of their own, which the file host holds. */
+/** The actions that open a window of their own, which the file host holds. */
 export interface FileWindows {
   startNew(): void;
   showRecent(): void;
+  /** The start screen over the open file, for the data from before (spec 57). */
+  showStart(): void;
 }
 
 export const FileWindowsContext = createContext<FileWindows | null>(null);

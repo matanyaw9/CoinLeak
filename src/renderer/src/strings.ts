@@ -1329,14 +1329,20 @@ export const s = {
       theirs: "Use the other computer's version",
       mine: "Keep this computer's version",
     },
-    moved: {
-      title: "Your profiles are now CoinLeak files",
-      body: "Your profiles are now CoinLeak files in Documents/CoinLeak. To use one on another computer, move it into a folder your sync tool keeps in step.",
-      failedTitle: "Some profiles were not moved",
-      failed: (names: string) => `Not moved: ${names}. Nothing is lost, and CoinLeak tries again next time.`,
-      ok: "OK",
+    // spec 57: profiles from before, saved where the user chooses
+    savedAs: (name: string) => `Saved as ${name}`,
+    old: {
+      title: "Your data from before",
+      body: "Save it as a CoinLeak file and choose the folder. It stays here, untouched, until you do.",
+      menu: "Your data from before...",
+      save: "Save as a file...",
+      saveLabel: (name: string) => `Save as a file...: ${name}`,
+      transactions: (n: number) => plural(n, "transaction", "transactions"),
+      unreadable: "Its transactions cannot be counted",
+      back: (name: string) => `Back to ${name}`,
     },
     failed: {
+      saveOld: "Failed to save your data as a file.",
       open: "Failed to open the file.",
       startNew: "Failed to start the new file.",
       demo: "Failed to open the demo.",

@@ -235,6 +235,11 @@ export interface IpcContract {
   /** The file was changed elsewhere: take that version (ours is kept beside it) or write ours over it. */
   "file:resolveConflict": { args: { use: "theirs" | "mine" }; result: null };
   "file:dismissNotice": { args: { kind: FileNotice["kind"] }; result: null };
+  /**
+   * Spec 57: asks where to save one of `FileState.oldProfiles`, writes the file
+   * there and opens it. Null when the user cancels.
+   */
+  "file:saveOldProfile": { args: { id: string }; result: FileSaved | null };
   /** Deletes everything CoinLeak keeps in its data folder. Files elsewhere are not touched. Refused while a sync runs. */
   "data:wipeAll": { args: undefined; result: null };
   /** Asks where to save, then writes the open file's transactions as a CSV file. Null when the user cancels. */
@@ -335,6 +340,8 @@ export const CHANNELS = [
   "file:showInFolder",
   "file:resolveConflict",
   "file:dismissNotice",
+  // spec 57
+  "file:saveOldProfile",
   "data:wipeAll",
   "backup:exportCsv",
   "diag:report",

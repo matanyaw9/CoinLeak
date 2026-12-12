@@ -503,19 +503,97 @@ describe("recent files", () => {
   });
 });
 
-describe("after the move from profiles", () => {
-  it("lists the new files in the order of last use and says so once", () => {
-    const a = writeFile("Me", "a");
-    const b = writeFile("Work", "b");
+describe("data from before", () => {
+  /** The data from before profiles, as `coinleak.db` in the data folder. */
+  function oldData(...rows: string[]): string {
+    const path = join(dataDir, "coinleak.db");
+    const db = openDatabase(path);
+    for (const row of rows) addRow(db, row);
+    db.close();
+    return path;
+  }
+  const filesUnder = (dir: string) => (readdirSync(dir, { recursive: true }) as string[]).sort();
+
+  it("is only offered at start: nothing is written anywhere", () => {
+    oldData("rent");
+    const before = filesUnder(root);
     const docs = app();
-    docs.takeMoved({ files: [a, b], failed: ["Trip"] });
-    expect(docs.state().recent.map((f) => f.name)).toEqual(["Me", "Work"]);
-    expect(docs.state().notices).toEqual([{ kind: "moved", moved: 2, failed: ["Trip"] }]);
     docs.openAtStart(null);
-    expect(docs.state().open?.name).toBe("Me");
-    // A later try does not take over the list.
-    docs.takeMoved({ files: [writeFile("Trip", "c")], failed: [] });
-    expect(docs.state().recent.map((f) => f.name)).toEqual(["Me", "Work", "Trip"]);
+
+    expect(docs.state().open).toBeNull();
+    expect(docs.state().oldProfiles).toEqual([{ id: "me", name: "Me", transactions: 1 }]);
+    expect(docs.state().recent).toEqual([]);
+    docs.close();
+    expect(filesUnder(root).filter((f) => !/\.db-(wal|shm)$/.test(f))).toEqual(before);
+  });
+
+  it("waits behind the most recent file, which opens as usual", () => {
+    const first = app();
+    first.open(writeFile("Home", "rent"));
+    first.close();
+    oldData("old");
+
+    const docs = app();
+    docs.openAtStart(null);
+    expect(docs.state().open?.name).toBe("Home");
+    expect(docs.state().oldProfiles.map((p) => p.id)).toEqual(["me"]);
+  });
+
+  it("is saved where the user says, opened, listed as recent and said once", () => {
+    const source = oldData("rent");
+    const bytes = readFileSync(source);
+    const docs = app();
+    const target = join(folder, "Household.coinleak");
+
+    expect(docs.saveOldProfile("me", target)).toEqual({ transactions: 1 });
+    expect(rowsIn(target)).toEqual(["rent"]);
+    expect(rowsOf(docs.getDb())).toEqual(["rent"]);
+    expect(docs.path()).toBe(target);
+    expect(docs.state().recent.map((f) => f.name)).toEqual(["Household"]);
+    expect(docs.state().notices).toEqual([{ kind: "savedAs", name: "Household" }]);
+    expect(docs.state().oldProfiles).toEqual([]);
+    expect(readFileSync(source).equals(bytes)).toBe(true);
+    // It stays saved after a restart.
+    docs.close();
+    expect(app().state().oldProfiles).toEqual([]);
+    for (const line of lines) expect(line).not.toContain("Household");
+  });
+
+  it("starts over the open file when saved onto it", () => {
+    const home = writeFile("Home", "theirs");
+    const docs = app();
+    docs.open(home);
+    addRow(docs.getDb(), "unsaved");
+    oldData("old");
+
+    docs.saveOldProfile("me", home);
+    expect(rowsOf(docs.getDb())).toEqual(["old"]);
+    expect(rowsIn(home)).toEqual(["old"]);
+  });
+
+  it("stays on the list when it cannot be written", () => {
+    oldData("rent");
+    const docs = app();
+    expect(code(() => docs.saveOldProfile("me", join(root, "nowhere", "Me.coinleak")))).toBe("FILE_NOT_SAVED");
+    expect(docs.state().oldProfiles.map((p) => p.id)).toEqual(["me"]);
+    expect(docs.state().recent).toEqual([]);
+    expect(docs.state().open).toBeNull();
+  });
+
+  it("is refused while a sync runs", () => {
+    oldData("rent");
+    syncing = true;
+    expect(code(() => app().saveOldProfile("me", join(folder, "Me.coinleak")))).toBe("SYNC_IN_PROGRESS");
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it("says so when the old list cannot be read", () => {
+    mkdirSync(dataDir);
+    writeFileSync(join(dataDir, "profiles.json"), "{ not json");
+    const docs = app();
+    docs.openAtStart(null);
+    expect(docs.state().oldProfiles).toEqual([]);
+    expect(docs.state().notices).toEqual([{ kind: "openFailed", code: "DATABASE" }]);
   });
 });
 
@@ -532,7 +610,7 @@ describe("delete all data", () => {
     docs.deleteAll();
     expect(readdirSync(dataDir)).toEqual(["not-ours.txt"]);
     expect(rowsIn(path)).toEqual(["coffee", "rent"]);
-    expect(docs.state()).toEqual({ open: null, recent: [], notices: [] });
+    expect(docs.state()).toEqual({ open: null, recent: [], oldProfiles: [], notices: [] });
     expect(existsSync(path)).toBe(true);
   });
 

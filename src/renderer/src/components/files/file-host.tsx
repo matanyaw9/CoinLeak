@@ -11,10 +11,11 @@ import { call } from "@/lib/api";
 import { showFailure } from "@/lib/failure";
 import { hashParam } from "@/lib/shot";
 import { useShortcuts } from "@/lib/use-shortcuts";
+import { savedFileToast } from "@/components/common/saved-file-toast";
 import { pressUpdateButton } from "@/components/layout/update-button";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { FileWindowsContext, openFile, openRecent, removeRecent, saveCopy, showInFolder, type FileWindows } from "./file-actions";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { FileWindowsContext, openFile, openRecent, removeRecent, saveCopy, type FileWindows } from "./file-actions";
 import { NewFileDialog } from "./new-file-dialog";
 import { RecentList } from "./recent-list";
 import { StartScreen } from "./start-screen";
@@ -29,6 +30,8 @@ export function FileHost({ children }: { children: ReactNode }) {
   // Screenshot aids: `?shot=new-file` and `?shot=recent` open their windows.
   const [newName, setNewName] = useState<string | null>(hashParam("shot") === "new-file" ? "My money" : null);
   const [recentOpen, setRecentOpen] = useState(hashParam("shot") === "recent");
+  // The start screen over an open file, for the data from before (spec 57).
+  const [atStart, setAtStart] = useState(false);
 
   const windows = useMemo<FileWindows>(
     () => ({
@@ -38,6 +41,7 @@ export function FileHost({ children }: { children: ReactNode }) {
           .catch((e: unknown) => showFailure(e, s.file.failed.startNew));
       },
       showRecent: () => setRecentOpen(true),
+      showStart: () => setAtStart(true),
     }),
     [],
   );
@@ -46,8 +50,8 @@ export function FileHost({ children }: { children: ReactNode }) {
   useShortcuts({
     fileOpen: openFile,
     fileNew: windows.startNew,
-    // With no file open the sidebar is not there to hear U.
-    ...(!open && { update: pressUpdateButton }),
+    // On the start screen the sidebar is not there to hear U.
+    ...((!open || atStart) && { update: pressUpdateButton }),
     ...(open && { fileSaveCopy: () => void saveCopy() }),
   });
 
@@ -56,26 +60,33 @@ export function FileHost({ children }: { children: ReactNode }) {
   }, [open]);
 
   useNotices(state?.notices);
-  const moved = state?.notices.find((notice) => notice.kind === "moved");
+
+  const back = open && atStart ? { name: open.demo ? s.file.demoCopy : open.name, go: () => setAtStart(false) } : undefined;
 
   return (
     <FileWindowsContext.Provider value={windows}>
       {/* A failed state read still shows the app, whose screens say what is wrong. */}
-      {state ? state.open ? children : <StartScreen recent={state.recent} /> : isError ? children : null}
+      {state ? (
+        open && !back ? (
+          children
+        ) : (
+          <StartScreen recent={state.recent} oldProfiles={state.oldProfiles} back={back} />
+        )
+      ) : isError ? (
+        children
+      ) : null}
       {newName !== null && <NewFileDialog name={newName} onClose={() => setNewName(null)} />}
       {recentOpen && state && <RecentDialog recent={state.recent} onClose={() => setRecentOpen(false)} />}
-      {moved && <MovedDialog notice={moved} hasFile={open !== null && !open.demo} />}
     </FileWindowsContext.Provider>
   );
 }
 
-/** Says each notice once in a toast, then tells main it was said. The move message is a window of its own. */
+/** Says each notice once in a toast, then tells main it was said. */
 function useNotices(notices: FileNotice[] | undefined): void {
   useEffect(() => {
-    const toSay = notices?.filter((notice) => notice.kind !== "moved") ?? [];
-    if (toSay.length === 0) return;
+    if (!notices?.length) return;
     const id = setTimeout(() => {
-      for (const notice of toSay) {
+      for (const notice of notices) {
         say(notice);
         dismiss(notice.kind);
       }
@@ -85,6 +96,7 @@ function useNotices(notices: FileNotice[] | undefined): void {
 }
 
 function say(notice: FileNotice): void {
+  if (notice.kind === "savedAs") savedFileToast(s.file.savedAs(notice.name), undefined, 12_000);
   if (notice.kind === "updated") toast.success(s.file.updated);
   if (notice.kind === "keptCopy") toast.success(s.file.keptCopy(notice.name), { duration: 12_000 });
   if (notice.kind === "openFailed") toast.error(ERROR_MESSAGES[notice.code], { duration: 12_000 });
@@ -130,28 +142,3 @@ function RecentDialog({ recent, onClose }: { recent: FileState["recent"]; onClos
   );
 }
 
-/** Said once after profiles became files. OK and Esc dismiss it. */
-function MovedDialog({ notice, hasFile }: { notice: Extract<FileNotice, { kind: "moved" }>; hasFile: boolean }) {
-  const m = s.file.moved;
-  const done = () => dismiss("moved");
-  return (
-    <Dialog open onOpenChange={(open) => !open && done()}>
-      <DialogContent className="max-w-md p-7">
-        <DialogTitle>{notice.moved > 0 ? m.title : m.failedTitle}</DialogTitle>
-        <DialogDescription className="mt-3 leading-relaxed">{notice.moved > 0 && m.body}</DialogDescription>
-        {notice.failed.length > 0 && (
-          <p className="mt-3 text-sm leading-relaxed text-destructive">{m.failed(notice.failed.join(", "))}</p>
-        )}
-        {notice.moved > 0 && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{s.file.safety}</p>}
-        <div className="mt-6 flex justify-end gap-2">
-          {notice.moved > 0 && hasFile && (
-            <Button variant="outline" onClick={showInFolder}>
-              {s.file.showInFolder}
-            </Button>
-          )}
-          <Button onClick={done}>{m.ok}</Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
