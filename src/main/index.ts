@@ -180,7 +180,7 @@ function createWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 600,
     show: false,
-    title: "CoinLeak",
+    title: dev ? "CoinLeak (dev)" : "CoinLeak",
     backgroundColor: "#FCF7ED",
     autoHideMenuBar: true,
     // The logo for the window and the Linux dock (spec 15). build/ sits next to
@@ -198,6 +198,14 @@ function createWindow(): BrowserWindow {
       devTools: dev,
     },
   });
+  if (dev) {
+    // The page sets its own title (open file name); mark it so a dev window is
+    // never mistaken for the installed app running next to it.
+    win.on("page-title-updated", (event, title) => {
+      event.preventDefault();
+      win.setTitle(`${title} (dev)`);
+    });
+  }
   const shotPath = dev ? process.env["COINLEAK_SCREENSHOT"] : undefined;
   if (shotPath) {
     // Dev aid: `COINLEAK_SCREENSHOT=out.png npm run preview` saves the window and quits.
