@@ -1,6 +1,6 @@
 // Connects each channel to the module that answers it. Thin by design:
-// all logic lives in core (ledger), the sync service and the profile list.
-// Every ledger call reads the open profile's database through `getDb()`.
+// all logic lives in core (ledger), the sync service and documents.ts.
+// Every ledger call reads the open file's database through `getDb()`.
 
 import { clipboard } from "electron";
 import { arch, platform, release } from "node:os";
@@ -43,27 +43,14 @@ import {
   updateRule,
 } from "@core/rules";
 import { getSetting, setSetting } from "@core/settings";
-import { createDemoDatabase } from "@core/demo";
 import { CodedError } from "@shared/errors";
 import type { Channel } from "@shared/ipc";
-import { backupHandlers, electronDialogs, type FileDialogs } from "./backup";
+import { electronDialogs, fileHandlers, type FileDialogs } from "./backup";
+import type { Documents } from "./documents";
 import { showSaved } from "./saved-file";
 import { openAppLink } from "./links";
 import type { Handlers } from "./ipc";
 import { diagHandlers, type DiagDeps } from "./report";
-import {
-  addDemoProfile,
-  addProfile,
-  deleteAllData,
-  currentProfile,
-  databasePath,
-  deleteProfile,
-  nextDemoProfile,
-  readProfiles,
-  removeDatabaseFiles,
-  renameProfile,
-  setCurrentProfile,
-} from "./profiles";
 import { syncRanges } from "./sync-range";
 import type { SyncService } from "./sync-service";
 import { createUpdates, type UpdatesService } from "./updates";
@@ -75,11 +62,8 @@ export interface HandlerDeps {
   /** Built by the release workflow (no "dev" mark). */
   releaseBuild?: boolean;
   sync: SyncService;
-  /** The open profile's database. */
-  getDb(): Db;
-  /** Closes the open database and opens the current profile's from profiles.json. */
-  openCurrentDb(): void;
-  closeDb(): void;
+  /** The open CoinLeak file and the recent ones (spec 56). */
+  documents: Documents;
   reloadWindow(): void;
   /** Clears what the window stored in Electron's own storage (local storage, caches). */
   clearWindowStorage(): Promise<void>;
@@ -98,21 +82,32 @@ export interface HandlerDeps {
 }
 
 export function createHandlers(deps: HandlerDeps): Handlers {
-  const { version, dataDir, dev, sync, getDb, releaseBuild = false } = deps;
+  const { version, dataDir, dev, sync, documents, releaseBuild = false } = deps;
+  const getDb = (): Db => documents.getDb();
   const now = deps.now ?? (() => new Date());
   return {
-    ...profileHandlers(deps),
-    // spec 51: in-app updates
-    ...updateHandlers(deps.updates ?? unsupportedUpdates()),
-    // spec 39: backup, restore and CSV export
-    ...backupHandlers({
+    // spec 56: CoinLeak files, and CSV export
+    ...fileHandlers({
       dataDir,
       dialogs: deps.dialogs ?? electronDialogs,
+      documents,
       isSyncing: () => sync.isRunning(),
-      getDb,
-      openCurrentDb: deps.openCurrentDb,
       now,
+      revealFile: deps.revealFile,
     }),
+    // spec 23: everything in the data folder; the files elsewhere stay.
+    "data:wipeAll": async () => {
+      documents.deleteAll();
+      try {
+        await deps.clearWindowStorage();
+      } catch {
+        throw new CodedError("DATABASE");
+      }
+      deps.reloadWindow();
+      return null;
+    },
+    // spec 51: in-app updates
+    ...updateHandlers(deps.updates ?? unsupportedUpdates()),
     "app:info": () => ({ version, dataDir, dev, release: releaseBuild }),
     // Show a saved backup, CSV or report in the file manager.
     "files:showSaved": () => showSaved(deps.revealFile),
@@ -121,6 +116,10 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       version,
       dataDir,
       getDb,
+      files: () => ({
+        open: documents.path() ? "file" : documents.isDemo() ? "demo" : "none",
+        recent: documents.state().recent.length,
+      }),
       dialogs: deps.dialogs ?? electronDialogs,
       now,
       writeClipboard: deps.writeClipboard ?? ((text) => clipboard.writeText(text)),
@@ -151,10 +150,20 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     "summary:periodCurveSum": (args) => periodCurveSum(getDb(), args),
     "summary:thisMonth": () => thisMonth(getDb()),
     "summary:monthlyNet": (range) => monthlyNet(getDb(), range, { now: now() }),
-    "sync:start": ({ provider, mode }) => {
-      // The Demo profile holds made-up data and never talks to a bank.
-      if (currentProfile(readProfiles(dataDir)).demo) throw new CodedError("BAD_REQUEST");
-      return sync.start(provider, mode);
+    "sync:start": async ({ provider, mode }) => {
+      // The demo holds made-up data and never talks to a bank.
+      if (documents.isDemo()) throw new CodedError("BAD_REQUEST");
+      // No sync on a file that waits for a choice (spec 56), found out here if not before.
+      const reloaded = documents.check();
+      if (documents.hasConflict()) throw new CodedError("FILE_CONFLICT");
+      // The window is reloading with the other computer's version: the user presses Sync again on that.
+      if (reloaded) throw new CodedError("FILE_UPDATED");
+      try {
+        return await sync.start(provider, mode);
+      } finally {
+        // A sync is saved back once, when it ends.
+        documents.flush();
+      }
     },
     "sync:cancel": () => {
       sync.cancel();
@@ -203,108 +212,6 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     "accounts:balanceChecks": () => balanceChecks(getDb()),
     // spec 23
     "sync:ranges": () => syncRanges(getDb(), now()),
-  };
-}
-
-type ProfileChannel = Extract<Channel, `profiles:${string}`>;
-
-/** Profiles (spec 19): the list file, plus opening, closing and filling databases. */
-function profileHandlers(deps: HandlerDeps): Pick<Handlers, ProfileChannel> {
-  const { dataDir, sync, openCurrentDb, closeDb, reloadWindow } = deps;
-  const now = deps.now ?? (() => new Date());
-  return {
-    "profiles:list": () => readProfiles(dataDir),
-    "profiles:add": ({ name }) => addProfile(dataDir, name),
-    "profiles:rename": ({ id, name }) => {
-      renameProfile(dataDir, id, name);
-      return null;
-    },
-    // spec 28: any profile. The open one closes first and the new current one opens after.
-    "profiles:delete": ({ id }) => {
-      const wasOpen = readProfiles(dataDir).current === id;
-      if (!wasOpen) {
-        deleteProfile(dataDir, id);
-        return null;
-      }
-      if (sync.isRunning()) throw new CodedError("SYNC_IN_PROGRESS");
-      closeDb();
-      try {
-        deleteProfile(dataDir, id);
-      } finally {
-        openCurrentDb();
-      }
-      reloadWindow();
-      return null;
-    },
-    "profiles:switch": ({ id }) => {
-      if (sync.isRunning()) throw new CodedError("SYNC_IN_PROGRESS");
-      const before = readProfiles(dataDir).current;
-      setCurrentProfile(dataDir, id);
-      try {
-        openCurrentDb();
-      } catch {
-        // The other file would not open: stay where we were.
-        setCurrentProfile(dataDir, before);
-        openCurrentDb();
-        throw new CodedError("DATABASE");
-      }
-      reloadWindow();
-      return null;
-    },
-    "profiles:addDemo": () => {
-      const path = databasePath(dataDir, nextDemoProfile(readProfiles(dataDir)));
-      removeDatabaseFiles(path);
-      createDemoDatabase(path, now());
-      return addDemoProfile(dataDir);
-    },
-    "profiles:resetDemo": (args) => {
-      const list = readProfiles(dataDir);
-      const demo = list.profiles.find((p) => p.demo && p.id === args?.id);
-      if (!demo) throw new CodedError("BAD_REQUEST");
-      const isOpen = list.current === demo.id;
-      if (isOpen) closeDb();
-      const path = databasePath(dataDir, demo);
-      removeDatabaseFiles(path);
-      createDemoDatabase(path, now());
-      if (isOpen) {
-        openCurrentDb();
-        reloadWindow();
-      }
-      return null;
-    },
-    // spec 23: delete for good. The database closes first, so no file is held open.
-    "profiles:wipeCurrent": () => {
-      if (sync.isRunning()) throw new CodedError("SYNC_IN_PROGRESS");
-      const profile = currentProfile(readProfiles(dataDir));
-      const path = databasePath(dataDir, profile);
-      closeDb();
-      try {
-        removeDatabaseFiles(path);
-        // The Demo profile starts again with fresh made-up data, like Reset demo data.
-        if (profile.demo) createDemoDatabase(path, now());
-      } catch {
-        throw new CodedError("DATABASE");
-      } finally {
-        openCurrentDb();
-      }
-      reloadWindow();
-      return null;
-    },
-    "profiles:wipeAll": async () => {
-      if (sync.isRunning()) throw new CodedError("SYNC_IN_PROGRESS");
-      closeDb();
-      try {
-        deleteAllData(dataDir);
-        await deps.clearWindowStorage();
-      } catch {
-        throw new CodedError("DATABASE");
-      } finally {
-        // A fresh install: readProfiles makes the "Me" list, and its database opens empty.
-        openCurrentDb();
-      }
-      reloadWindow();
-      return null;
-    },
   };
 }
 

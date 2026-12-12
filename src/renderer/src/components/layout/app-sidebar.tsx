@@ -1,4 +1,4 @@
-// Left sidebar: brand, the screens, and the open profile with its switcher.
+// Left sidebar: brand, the screens, and the open file with its File menu.
 // Look adapted from Spent (github.com/Shaya16/Spent), src/components/layout/app-sidebar.tsx.
 // Spec 31: each screen shows its key, and the foot opens the shortcuts list.
 
@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { PAGE_KEYS, keyFor } from "@/lib/shortcuts";
 import { KeyHint } from "@/components/common/key-hint";
 import { Logo } from "./logo";
-import { ProfileSwitcher } from "./profile-switcher";
+import { FileMenu } from "@/components/files/file-menu";
 import { UpdateButton } from "./update-button";
 import { useAppInfo } from "@/lib/hooks";
 
@@ -102,7 +102,7 @@ export function AppSidebar({ onShowKeys }: { onShowKeys: () => void }) {
           <span className="flex-1 text-start">{s.keys.link}</span>
           <KeyHint keys={keyFor("help", false)} className="border-sidebar-border text-muted-foreground/80" />
         </button>
-        <ProfileSwitcher />
+        <FileMenu />
         {/* The version, on every screen (owner, 2026-12-05). */}
         {version && (
           <p className="mt-2 px-2 text-[11px] text-muted-foreground/70 tabular-nums">

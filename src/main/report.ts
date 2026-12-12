@@ -14,7 +14,6 @@ import { refuseDataFolder, writeWholeFile } from "./backup";
 import type { Handlers } from "./ipc";
 import { logEvent, readLogTail } from "./log";
 import { rememberSaved } from "./saved-file";
-import { readProfiles } from "./profiles";
 
 const LOG_LINES = 300;
 const DAY_MS = 86_400_000;
@@ -29,11 +28,11 @@ export interface ReportInput {
   osRelease: string;
   arch: string;
   now: Date;
-  /** The open profile's database, or none when it would not open. */
+  /** The open file's database, or none when nothing is open. */
   db: Db | undefined;
-  profileCount: number;
-  hasDemo: boolean;
-  openIsDemo: boolean;
+  /** What is open: a file, the demo or nothing. Never its name. */
+  open: "file" | "demo" | "none";
+  recentCount: number;
   logLines: string[];
 }
 
@@ -49,11 +48,11 @@ export function buildReport(input: ReportInput): string {
     `Chrome: ${input.chrome}`,
     `System: ${input.osName} ${input.osRelease} ${input.arch}`,
     `Schema version: ${db ? schemaVersion(db) : "database not open"}`,
-    `Profiles: ${input.profileCount} (demo profile: ${input.hasDemo ? "yes" : "no"}; open profile is demo: ${input.openIsDemo ? "yes" : "no"})`,
+    `Open: ${input.open}; recent files: ${input.recentCount}`,
   ];
   if (db) {
     const c = counts(db);
-    lines.push(`Open profile: ${c.transactions} transactions, ${c.categories} categories, ${c.rules} rules, ${c.accounts} accounts`);
+    lines.push(`Open file: ${c.transactions} transactions, ${c.categories} categories, ${c.rules} rules, ${c.accounts} accounts`);
     lines.push("Banks:");
     const banks = bankLines(db, input.now);
     lines.push(...(banks.length > 0 ? banks : ["  none added"]));
@@ -99,6 +98,8 @@ export interface DiagDeps {
   version: string;
   dataDir: string;
   getDb(): Db;
+  /** Whether a file or the demo is open, and how many files are listed. */
+  files(): { open: ReportInput["open"]; recent: number };
   dialogs: FileDialogs;
   now(): Date;
   /** Electron's clipboard unless a test passes a fake. */
@@ -133,15 +134,14 @@ export function diagHandlers(deps: DiagDeps): Pick<Handlers, DiagChannel> {
       } catch {
         db = undefined;
       }
-      const list = readProfiles(deps.dataDir);
+      const { open, recent } = deps.files();
       kept = buildReport({
         version: deps.version,
         ...deps.system(),
         now: deps.now(),
         db,
-        profileCount: list.profiles.length,
-        hasDemo: list.profiles.some((p) => p.demo),
-        openIsDemo: list.profiles.some((p) => p.demo && p.id === list.current),
+        open,
+        recentCount: recent,
         logLines: readLogTail(LOG_LINES),
       });
       return { text: kept };

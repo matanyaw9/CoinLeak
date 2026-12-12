@@ -16,16 +16,17 @@ export const ERROR_MESSAGES = {
   SYNC_IN_PROGRESS: "A sync is already running.",
   DATABASE: "Could not read or write your data file.",
   UNKNOWN: "Something went wrong.",
-  // spec 39: backup, restore and CSV export
-  BACKUP_NOT_COINLEAK: "This is not a CoinLeak backup.",
-  BACKUP_TOO_NEW: "This backup is from a newer CoinLeak. Update the app first.",
-  BACKUP_DAMAGED: "The backup file is damaged.",
+  // spec 39, 56: CoinLeak files and CSV export
+  BACKUP_NOT_COINLEAK: "This is not a CoinLeak file.",
+  BACKUP_TOO_NEW: "This file is from a newer CoinLeak. Update the app first.",
+  BACKUP_DAMAGED: "The file is damaged.",
   FILE_NOT_SAVED: "Could not save the file there. Try another folder.",
   FILE_NOT_READ: "Could not read that file.",
   // spec 51: in-app updates
   UPDATE_FAILED: "Could not get the update. Try again later, or download it from the Releases page.",
-  // spec 46 B: two profiles never share a name
-  PROFILE_NAME_TAKEN: "Another profile already has this name.",
+  // spec 56: no sync while the file waits for a choice
+  FILE_CONFLICT: "This file was changed on another computer. Choose which version to keep first.",
+  FILE_UPDATED: "This file was updated from another computer. Start the sync again.",
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;

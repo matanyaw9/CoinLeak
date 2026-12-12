@@ -1,4 +1,4 @@
-// Acceptance test of spec 47: after a sync failure, a restore failure, an IPC
+// Acceptance test of spec 47: after a sync failure, a refused file, an IPC
 // handler that throws and a window failure, all with private markers in the
 // data and in the error messages, no marker is in the log file or the report.
 
@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { openDatabase, type Db } from "@core/db";
+import { openDatabase, writeBackup } from "@core/db";
 import { createCategory, ingest, updateTransactions } from "@core/ledger";
 import { saveRule } from "@core/rules";
 import { bank, idOf, txn } from "@core/testing/ledger";
@@ -15,7 +15,7 @@ import type { Result } from "@shared/errors";
 import { createHandlers } from "./handlers";
 import { registerIpc } from "./ipc";
 import { initLog } from "./log";
-import { currentProfile, databasePath, readProfiles, renameProfile } from "./profiles";
+import { createDocuments, type Documents } from "./documents";
 import { createSyncService } from "./sync-service";
 
 const registered = vi.hoisted(() => new Map<string, unknown>());
@@ -38,7 +38,7 @@ const MARKERS = [
   "CATEGORY-MARKER",
   "RULE-NAME-MARKER",
   "PATTERN-MARKER",
-  "PROFILE-MARKER",
+  "FILENAME-MARKER",
   "ACCOUNT-MARKER-4580",
   "USERNAME-MARKER",
   "BANKTEXT-MARKER",
@@ -48,16 +48,7 @@ const MARKERS = [
 
 let root: string;
 let dataDir: string;
-let db: Db | undefined;
-
-function getDb(): Db {
-  if (!db) throw new Error("no database open");
-  return db;
-}
-function openCurrentDb(): void {
-  db?.close();
-  db = openDatabase(databasePath(dataDir, currentProfile(readProfiles(dataDir))));
-}
+let documents: Documents;
 
 const ask = <C extends Channel>(channel: C, args: Args<C>) =>
   (registered.get(channel) as Listener)({ senderFrame: { url: TRUSTED } }, args) as Promise<Result<Res<C>>>;
@@ -69,11 +60,14 @@ beforeAll(async () => {
   mkdirSync(dataDir);
   initLog(dataDir, "0.1.0");
 
-  // A profile named with a marker, and an account, rows, a note, a category and a rule full of markers.
-  readProfiles(dataDir);
-  renameProfile(dataDir, "me", "PROFILE-MARKER");
-  openCurrentDb();
-  const database = getDb();
+  // A file named with a marker, holding an account, rows, a note, a category and a rule full of markers.
+  documents = createDocuments({ dataDir, isSyncing: () => false, onReplaced: () => undefined, onState: () => undefined });
+  const fresh = openDatabase(join(root, "fresh.db"));
+  const file = join(root, "FILENAME-MARKER.coinleak");
+  writeBackup(fresh, file);
+  fresh.close();
+  documents.open(file);
+  const database = documents.getDb();
   ingest(
     database,
     [
@@ -101,7 +95,7 @@ beforeAll(async () => {
 
   // The real sync service, with a download that fails with a message full of markers.
   const sync = createSyncService({
-    getDb,
+    getDb: () => documents.getDb(),
     runSync: async (_provider, options) => {
       options.onProgress?.("waiting_for_login");
       throw new Error("DESC-MARKER 12345.67 ACCOUNT-MARKER-4580 /home/USERNAME-MARKER/x BANKTEXT-MARKER");
@@ -114,15 +108,13 @@ beforeAll(async () => {
     dataDir,
     dev: true,
     sync,
-    getDb,
-    openCurrentDb,
-    closeDb: () => {
-      db?.close();
-      db = undefined;
-    },
+    documents,
     reloadWindow: () => undefined,
     clearWindowStorage: () => Promise.resolve(),
-    dialogs: { save: () => Promise.resolve(null), openBackup: () => Promise.resolve(join(root, "USERNAME-MARKER-home", "bad.coinleak")) },
+    dialogs: {
+      save: () => Promise.resolve(null),
+      openFile: () => Promise.resolve(join(root, "USERNAME-MARKER-home", "bad.coinleak")),
+    },
   });
   const handlers = {
     ...real,
@@ -137,11 +129,11 @@ beforeAll(async () => {
   // 1. A sync failure.
   const sunk = await ask("sync:start", { provider: "discount" } as never);
   expect(sunk.ok).toBe(false);
-  // 2. A restore failure: the chosen file is not a backup, in a folder with a marker name.
+  // 2. A refused file: not a CoinLeak file, in a folder with a marker name.
   mkdirSync(join(root, "USERNAME-MARKER-home"));
   writeFileSync(join(root, "USERNAME-MARKER-home", "bad.coinleak"), "DESC-MARKER not a database");
-  const restored = await ask("backup:restore", { transactions: true, categories: true, rules: true });
-  expect(restored.ok).toBe(false);
+  const refused = await ask("file:open", undefined);
+  expect(refused.ok).toBe(false);
   // 3. An IPC handler that throws.
   expect((await ask("transactions:list", {})).ok).toBe(false);
   // 4. A window failure with a marker as the route, and a good one.
@@ -150,7 +142,7 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
-  db?.close();
+  documents.close();
   vi.restoreAllMocks();
   rmSync(root, { recursive: true, force: true });
 });
@@ -159,7 +151,7 @@ describe("the log and the report hold nothing private", () => {
   it("logged the four failures by code, stage, channel and route", () => {
     const log = readFileSync(join(dataDir, "coinleak.log"), "utf8");
     expect(log).toMatch(/ sync failed provider=discount stage=waiting_for_login code=DATABASE\n/);
-    expect(log).toMatch(/ backup restore_failed code=\w+\n/);
+    expect(log).toMatch(/ ipc failed channel=file:open code=BACKUP_NOT_COINLEAK\n/);
     expect(log).toMatch(/ ipc failed channel=transactions:list code=UNKNOWN\n/);
     expect(log).toMatch(/ window failed failure=render route=settings\n/);
   });
@@ -173,7 +165,7 @@ describe("the log and the report hold nothing private", () => {
     const result = await ask("diag:report", undefined);
     if (!result.ok) throw new Error("the report failed");
     const text = result.value.text;
-    expect(text).toContain("Open profile: 1 transactions");
+    expect(text).toContain("Open file: 1 transactions");
     expect(text).toContain("discount: last good sync");
     expect(text).toContain("sync failed provider=discount");
     for (const marker of MARKERS) expect(text, marker).not.toContain(marker);

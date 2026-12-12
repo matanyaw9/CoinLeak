@@ -14,7 +14,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ProviderBadge, lastDigits } from "@/components/common/chips";
 import { ProviderTag } from "@/components/accounts/provider-tag";
 import { syncedText } from "@/components/accounts/sync-time";
-import { useCurrentProfile } from "@/components/layout/use-profiles";
+import { useFileState } from "@/components/files/use-file";
 import { formatRangeDay, scopeText, useQuickStart, useSyncStart } from "./sync-range";
 
 const STEPS: SyncStage[] = ["opening_browser", "waiting_for_login", "downloading", "saving"];
@@ -143,8 +143,8 @@ export function ProviderSyncRow({
   const sync = useSync();
   const mine = sync.provider === provider;
   const busy = sync.provider != null;
-  // The Demo profile never syncs; main refuses too (spec 19).
-  const demo = useCurrentProfile()?.demo ?? false;
+  // The demo never syncs; main refuses too (spec 19).
+  const demo = useFileState().data?.open?.demo ?? false;
   const when = lastSync(accounts, provider);
   const stage = mine ? sync.stage : null;
   const head = (
@@ -170,7 +170,7 @@ export function ProviderSyncRow({
             size="xs"
             className="-ms-0.5 h-auto px-0.5 py-0.5 text-xs font-normal"
             disabled={busy || demo}
-            title={demo ? s.profiles.syncOff : s.quickSync.everythingTitle(formatRangeDay(start))}
+            title={demo ? s.file.syncOff : s.quickSync.everythingTitle(formatRangeDay(start))}
             onClick={() => sync.start(provider, "full")}
           >
             {s.quickSync.everything}
@@ -189,7 +189,7 @@ export function ProviderSyncRow({
           variant="outline"
           size="sm"
           disabled={busy || demo}
-          title={demo ? s.profiles.syncOff : undefined}
+          title={demo ? s.file.syncOff : undefined}
           onClick={() => sync.start(provider)}
         >
           <RefreshCw className="size-3.5" />

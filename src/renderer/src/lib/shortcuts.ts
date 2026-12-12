@@ -13,6 +13,10 @@ export type ShortcutId =
   | "trash"
   | "settings"
   | "help"
+  | "fileOpen"
+  | "fileNew"
+  | "fileSaveCopy"
+  | "recentRemove"
   | "update"
   | "find"
   | "listMove"
@@ -59,6 +63,10 @@ export interface Shortcut {
   key?: string;
   /** Held with Ctrl (Cmd on a Mac). */
   mod?: boolean;
+  /** With `mod`: Shift held too. */
+  shift?: boolean;
+  /** Works while typing in a box too. */
+  typing?: boolean;
   /** A mouse click with Shift, or with Ctrl (Cmd on a Mac). Listed only. */
   click?: "shift" | "mod";
   /** The page a letter opens. */
@@ -84,9 +92,15 @@ export const SHORTCUTS: readonly Shortcut[] = [
   // spec 51: presses the sidebar Update button, when it is there.
   { id: "update", group: "anywhere", key: "u" },
   { id: "find", group: "anywhere", key: "f", mod: true },
+  // spec 56: the File menu.
+  { id: "fileOpen", group: "anywhere", key: "o", mod: true, typing: true },
+  { id: "fileNew", group: "anywhere", key: "n", mod: true, shift: true, typing: true },
+  { id: "fileSaveCopy", group: "anywhere", key: "s", mod: true, shift: true, typing: true },
   { id: "listMove", group: "lists", listed: true, label: "↑ ↓ ← →" },
   { id: "listJump", group: "lists", listed: true, label: "Home / End" },
   { id: "listTab", group: "lists", listed: true, label: "Tab" },
+  // spec 56: the recent files on the start screen and in Open recent.
+  { id: "recentRemove", group: "lists", listed: true, label: "Delete" },
   { id: "selectAll", group: "rows", key: "a", mod: true },
   { id: "clearSelection", group: "rows", key: "Escape" },
   { id: "rangeClick", group: "rows", click: "shift" },
@@ -179,7 +193,7 @@ export function letterOf(e: KeyPress): string | null {
 
 function matches(k: Shortcut, e: KeyPress, mac: boolean): boolean {
   if (e.altKey) return false;
-  if (k.mod) return isMod(e, mac) && !e.shiftKey && letterOf(e) === k.key;
+  if (k.mod) return isMod(e, mac) && e.shiftKey === Boolean(k.shift) && letterOf(e) === k.key;
   if (e.ctrlKey || e.metaKey) return false;
   if (k.key === "?") return e.key === "?" || (e.code === "Slash" && e.shiftKey);
   if (k.key === "Escape") return e.key === "Escape" && !e.shiftKey;
@@ -193,14 +207,15 @@ const LISTENED = SHORTCUTS.filter((k) => k.group !== "dialogs" && !k.listed && k
 
 /**
  * What a key press on the window means, or null. Ctrl+F works as before
- * (spec 17), even in a text box. Every other key waits while the user types
+ * (spec 17), even in a text box; so do the File keys (spec 56) while no
+ * window is open. Every other key waits while the user types
  * or a dialog, menu or popover is open, and a held key does not repeat it.
  */
 export function shortcutFor(e: KeyPress, ctx: KeyContext): ShortcutId | null {
   if (isFindKey(e, ctx.mac)) return "find";
-  if (ctx.typing || ctx.overlay || e.repeat || e.isComposing) return null;
+  if (ctx.overlay || e.repeat || e.isComposing) return null;
   const k = LISTENED.find((k) => matches(k, e, ctx.mac));
-  return k?.id ?? null;
+  return k && (!ctx.typing || k.typing) ? k.id : null;
 }
 
 /** Where focus is when Enter is pressed in a dialog. */
@@ -244,7 +259,8 @@ export function keyLabel(k: Shortcut, mac: boolean): string {
   if (k.label) return k.label;
   if (k.click) return `${k.click === "shift" ? "Shift" : mod}+click`;
   const key = k.key === "Escape" ? "Esc" : k.key && k.key.length === 1 ? k.key.toUpperCase() : (k.key ?? "");
-  return k.mod ? `${mod}+${key}` : key;
+  if (!k.mod) return key;
+  return k.shift ? `${mod}+Shift+${key}` : `${mod}+${key}`;
 }
 
 /** The label of one shortcut, for a tooltip or badge. */

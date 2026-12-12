@@ -1,6 +1,7 @@
 // Domain types shared by core, main and the window. This file is a contract
 // between modules: change it only when a spec says so.
 
+import type { ErrorCode } from "./errors";
 import type { ProviderId } from "./providers";
 
 /** Every provider of the registry in `providers.ts` (spec 08). */
@@ -783,24 +784,6 @@ export interface SummedCurve {
   average?: AverageCurve | null;
 }
 
-// ---- Profiles (spec 19) ----
-
-/** Separate data for one person or purpose: a name and its own database file. */
-export interface Profile {
-  id: string;
-  name: string;
-  /** The database file's name inside the data folder. */
-  file: string;
-  /** The Demo profile: made-up data, never syncs. */
-  demo: boolean;
-}
-
-export interface ProfileList {
-  /** Id of the profile that is open now. */
-  current: string;
-  profiles: Profile[];
-}
-
 // ---- Cash wallet and rows by hand (spec 20) ----
 
 /** Where a row came from: a bank download, or typed in by the user. */
@@ -996,7 +979,7 @@ export type BudgetProblem =
 
 export type BudgetChange = { ok: true } | { ok: false; problem: BudgetProblem };
 
-// ---- spec 39: backup, restore and CSV export (F56) ----
+// ---- spec 39: saved files (F56) ----
 
 /** A file main saved where the user chose: its name only, never the folder. */
 export interface FileSaved {
@@ -1005,13 +988,13 @@ export interface FileSaved {
   transactions: number;
 }
 
-// ---- spec 41 B, 46 A: restore, choose what to keep (F93, F99) ----
+// ---- spec 41 B, 46 A: a new file from another, choose what to keep (F93, F99) ----
 
-/** The parts of a backup the user brings over. Rules need categories. */
+/** The parts of another file a new one takes over. Rules need categories. */
 export interface RestoreKeep {
   /** With their accounts, notes and balances. */
   transactions: boolean;
-  /** With the budgets. Left out, the new profile gets the default categories. */
+  /** With the budgets. Left out, the new file gets the default categories. */
   categories: boolean;
   /** With their exceptions. */
   rules: boolean;
@@ -1026,9 +1009,47 @@ export interface RestoreCounts {
   uncategorized: number | null;
 }
 
-/** The new profile a restore made, and what it brought over. */
-export interface RestoredProfile extends Profile {
-  brought: RestoreCounts;
+// ---- spec 56: CoinLeak files ----
+
+/** Whether the open file holds every change: `unsaved` is about to be written, `failed` could not be. */
+export type SaveState = "saved" | "unsaved" | "failed";
+
+export interface OpenFile {
+  /** The file's name without `.coinleak`; empty for the demo. */
+  name: string;
+  /** The demo: made-up data with no file, and no sync. */
+  demo: boolean;
+  save: SaveState;
+  /** The file was changed on another computer while this one had unsaved changes. */
+  conflict: boolean;
+}
+
+export interface RecentFile {
+  name: string;
+  /** Its folder, to tell files with one name apart. Shown, never sent back. */
+  folder: string;
+  /** Not there now: moved, deleted or not synced down yet. */
+  missing: boolean;
+}
+
+/** Said once, until the window dismisses it. */
+export type FileNotice =
+  /** Profiles became files in Documents/CoinLeak. `failed` names the ones left for the next start. */
+  | { kind: "moved"; moved: number; failed: string[] }
+  /** Another computer's version was loaded. */
+  | { kind: "updated" }
+  /** This computer's version was saved next to the file under this name. */
+  | { kind: "keptCopy"; name: string }
+  /** A new file made from another one, and what came over. */
+  | { kind: "created"; brought: RestoreCounts }
+  | { kind: "openFailed"; code: ErrorCode };
+
+export interface FileState {
+  /** Null on the start screen. */
+  open: OpenFile | null;
+  /** Most recent first. */
+  recent: RecentFile[];
+  notices: FileNotice[];
 }
 
 // ---- spec 47: troubleshooting log and report (F101) ----

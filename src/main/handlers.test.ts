@@ -1,21 +1,23 @@
-// The profile channels with real database files in a temp folder: each
-// profile sees only its own rows, switching waits for a sync, and the Demo
-// profile never syncs.
+// The channels with real CoinLeak files in a temp folder (spec 56): sync waits
+// for a choice and is saved back once, the demo never syncs, and delete all
+// data leaves the files elsewhere.
 
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { openDatabase, type Db } from "@core/db";
+import { openDatabase, writeBackup } from "@core/db";
 import { ingest } from "@core/ledger";
 import { bank, NOW, txn } from "@core/testing/ledger";
 import type { Args, Channel, Res } from "@shared/ipc";
+import { createDocuments, type Documents } from "./documents";
 import { createHandlers } from "./handlers";
-import { currentProfile, databasePath, readProfiles } from "./profiles";
 import type { SyncService } from "./sync-service";
 
+let root: string;
 let dir: string;
-let db: Db | undefined;
+let folder: string;
+let documents: Documents;
 let syncing = false;
 const reloadWindow = vi.fn();
 const clearWindowStorage = vi.fn(() => Promise.resolve());
@@ -25,32 +27,32 @@ const sync: SyncService = {
   isRunning: () => syncing,
 };
 
-function getDb(): Db {
-  if (!db) throw new Error("no database open");
-  return db;
+/** A CoinLeak file with one row. */
+function makeFile(name: string, description = "חנות"): string {
+  const db = openDatabase(join(mkdtempSync(join(root, "other-")), "coinleak.db"));
+  ingest(db, [bank([txn({ date: "2026-03-02", amount: -5000, description })])], { now: NOW });
+  const path = join(folder, `${name}.coinleak`);
+  writeBackup(db, path);
+  db.close();
+  return path;
 }
 
-function closeDb(): void {
-  db?.close();
-  db = undefined;
-}
-
-function openCurrentDb(): void {
-  closeDb();
-  db = openDatabase(databasePath(dir, currentProfile(readProfiles(dir))));
-}
-
-/** Opens the current profile and returns a way to call any channel, as the window would. */
-function setup() {
-  openCurrentDb();
+/** Opens a file (or nothing) and returns a way to call any channel, as the window would. */
+function setup(file: string | null = makeFile("Home")) {
+  documents = createDocuments({
+    dataDir: dir,
+    now: () => NOW,
+    isSyncing: () => syncing,
+    onReplaced: () => undefined,
+    onState: () => undefined,
+  });
+  if (file) documents.open(file);
   const handlers = createHandlers({
     version: "1",
     dataDir: dir,
     dev: true,
     sync,
-    getDb,
-    openCurrentDb,
-    closeDb,
+    documents,
     reloadWindow,
     clearWindowStorage,
     now: () => NOW,
@@ -68,189 +70,90 @@ const code = async (p: Promise<unknown>): Promise<string | undefined> => {
 };
 
 beforeEach(() => {
-  dir = mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "coinleak-handlers-"));
+  root = mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "coinleak-handlers-"));
+  dir = join(root, "data");
+  folder = join(root, "Sync");
+  mkdirSync(folder);
   syncing = false;
   vi.clearAllMocks();
+  for (const level of ["log", "warn", "error"] as const) vi.spyOn(console, level).mockImplementation(() => undefined);
 });
-afterEach(closeDb);
+afterEach(() => {
+  documents.close();
+  vi.restoreAllMocks();
+  rmSync(root, { recursive: true, force: true });
+});
 
-describe("profile channels", () => {
-  it("two profiles never see each other's transactions", async () => {
-    const ask = setup();
-    ingest(getDb(), [bank([txn({ date: "2026-03-02", amount: -5000, description: "חנות" })])], { now: NOW });
-    expect((await ask("transactions:list", {})).rows).toHaveLength(1);
-
-    const work = await ask("profiles:add", { name: "Work" });
-    await ask("profiles:switch", { id: work.id });
-    expect(reloadWindow).toHaveBeenCalledTimes(1);
-    expect((await ask("transactions:list", {})).rows).toHaveLength(0);
-    expect(await ask("accounts:list", undefined)).toHaveLength(0);
-
-    await ask("profiles:switch", { id: "me" });
-    expect((await ask("transactions:list", {})).rows).toHaveLength(1);
-  });
-
-  it("refuses to switch while a sync runs, and stays put", async () => {
-    const ask = setup();
-    const work = await ask("profiles:add", { name: "Work" });
-    syncing = true;
-    expect(await code(ask("profiles:switch", { id: work.id }))).toBe("SYNC_IN_PROGRESS");
-    expect((await ask("profiles:list", undefined)).current).toBe("me");
-    expect(reloadWindow).not.toHaveBeenCalled();
-  });
-
-  it("the Demo profile comes filled and main refuses to sync it", async () => {
-    const ask = setup();
-    const demo = await ask("profiles:addDemo", undefined);
-    await ask("profiles:switch", { id: demo.id });
+describe("the open file", () => {
+  it("answers the ledger channels, and nothing is open on the start screen", async () => {
+    const ask = setup(null);
+    expect(await code(ask("transactions:list", {}))).toBe("DATABASE");
+    await ask("file:tryDemo", undefined);
     expect((await ask("transactions:list", {})).rows.length).toBeGreaterThan(100);
+  });
 
+  it("the demo comes filled and main refuses to sync it", async () => {
+    const ask = setup(null);
+    await ask("file:tryDemo", undefined);
     expect(await code(ask("sync:start", { provider: "discount" }))).toBe("BAD_REQUEST");
     expect(sync.start).not.toHaveBeenCalled();
   });
 
-  it("reset puts the Demo data back as it was", async () => {
-    const ask = setup();
-    const demo = await ask("profiles:addDemo", undefined);
-    await ask("profiles:switch", { id: demo.id });
-    const before = (await ask("transactions:list", {})).rows;
-    const rules = await ask("rules:list", undefined);
-    await ask("transactions:emptyTrash", undefined);
-    await ask("rules:delete", { id: rules[0]?.id ?? 0 });
+  it("refuses to sync a file that waits for a choice", async () => {
+    const path = makeFile("Home");
+    const ask = setup(path);
+    await ask("settings:set", { key: "syncFrom", value: "2026-01-01" });
+    makeFile("Home", "from the laptop");
+    utimesSync(path, new Date(2030, 0, 1), new Date(2030, 0, 1));
 
-    await ask("profiles:resetDemo", { id: demo.id });
-    expect((await ask("transactions:list", {})).rows).toHaveLength(before.length);
-    expect(await ask("rules:list", undefined)).toHaveLength(rules.length);
-    expect((await ask("transactions:list", { flows: ["trashed"] })).rows.length).toBeGreaterThan(0);
-    expect(reloadWindow).toHaveBeenCalledTimes(2);
+    expect(await code(ask("sync:start", { provider: "discount" }))).toBe("FILE_CONFLICT");
+    expect(sync.start).not.toHaveBeenCalled();
+    expect((await ask("file:state", undefined)).open?.conflict).toBe(true);
+    await ask("file:resolveConflict", { use: "mine" });
+    expect((await ask("file:state", undefined)).open?.conflict).toBe(false);
+    expect(await code(ask("file:resolveConflict", { use: "both" as never }))).toBe("BAD_REQUEST");
   });
 
-  // spec 28
-  it("deleting the open profile opens the next one and removes its file", async () => {
-    const ask = setup();
-    ingest(getDb(), [bank([txn({ date: "2026-03-02", amount: -5000, description: "חנות" })])], { now: NOW });
-    const work = await ask("profiles:add", { name: "Work" });
-
-    await ask("profiles:delete", { id: "me" });
-    expect((await ask("profiles:list", undefined)).current).toBe(work.id);
-    expect((await ask("transactions:list", {})).rows).toHaveLength(0);
-    expect(existsSync(join(dir, "coinleak.db"))).toBe(false);
-    expect(reloadWindow).toHaveBeenCalledTimes(1);
+  it("does not sync into a file it just took from another computer", async () => {
+    const path = makeFile("Home");
+    const ask = setup(path);
+    makeFile("Home", "from the laptop");
+    utimesSync(path, new Date(2030, 0, 1), new Date(2030, 0, 1));
+    expect(await code(ask("sync:start", { provider: "discount" }))).toBe("FILE_UPDATED");
+    expect(sync.start).not.toHaveBeenCalled();
+    expect((await ask("transactions:list", {})).rows.map((r) => r.description)).toEqual(["from the laptop"]);
   });
 
-  it("deleting the last real profile opens a fresh, empty Me", async () => {
-    const ask = setup();
-    ingest(getDb(), [bank([txn({ date: "2026-03-02", amount: -5000, description: "חנות" })])], { now: NOW });
-    await ask("profiles:delete", { id: "me" });
-    const list = await ask("profiles:list", undefined);
-    expect(list.profiles.map((p) => p.name)).toEqual(["Me"]);
-    expect(list.current).not.toBe("me");
-    expect((await ask("transactions:list", {})).rows).toHaveLength(0);
-  });
-
-  it("refuses to delete the open profile while a sync runs", async () => {
-    const ask = setup();
-    syncing = true;
-    expect(await code(ask("profiles:delete", { id: "me" }))).toBe("SYNC_IN_PROGRESS");
-    expect((await ask("profiles:list", undefined)).profiles).toHaveLength(1);
-  });
-
-  it("deleting another profile leaves the open one alone", async () => {
-    const ask = setup();
-    const work = await ask("profiles:add", { name: "Work" });
-    await ask("profiles:delete", { id: work.id });
-    expect((await ask("profiles:list", undefined)).current).toBe("me");
-    expect(reloadWindow).not.toHaveBeenCalled();
+  it("saves back once when a sync ends, also one that failed", async () => {
+    const path = makeFile("Home");
+    const ask = setup(path);
+    const before = statSync(path).mtimeMs;
+    vi.mocked(sync.start).mockImplementationOnce(async () => {
+      ingest(documents.getDb(), [bank([txn({ date: "2026-03-05", amount: -700, description: "קפה" })])], { now: NOW });
+      throw new Error("the bank closed the page");
+    });
+    await code(ask("sync:start", { provider: "discount" }));
+    expect(statSync(path).mtimeMs).not.toBe(before);
+    expect((await ask("file:state", undefined)).open?.save).toBe("saved");
   });
 });
 
-describe("delete data (spec 23)", () => {
-  const files = () => readdirSync(dir).filter((f) => !f.endsWith("-wal") && !f.endsWith("-shm")).sort();
-
-  it("deletes this profile's data, even the only profile, and opens it fresh and empty", async () => {
+describe("delete all data (spec 23, 56)", () => {
+  it("empties the data folder, the logs too, leaves the files elsewhere and reloads", async () => {
     const ask = setup();
-    ingest(getDb(), [bank([txn({ date: "2026-03-02", amount: -5000, description: "חנות" })])], { now: NOW });
-    await ask("settings:set", { key: "syncFrom", value: "2026-01-01" });
-
-    await ask("profiles:wipeCurrent", undefined);
-    expect((await ask("transactions:list", {})).rows).toHaveLength(0);
-    expect(await ask("accounts:list", undefined)).toHaveLength(0);
-    expect(await ask("settings:get", { key: "syncFrom" })).toBe("max");
-    expect((await ask("profiles:list", undefined)).profiles).toEqual([{ id: "me", name: "Me", file: "coinleak.db", demo: false }]);
-    expect(files()).toEqual(["coinleak.db", "profiles.json"]);
-    expect(reloadWindow).toHaveBeenCalledTimes(1);
-  });
-
-  it("leaves the other profiles untouched", async () => {
-    const ask = setup();
-    const work = await ask("profiles:add", { name: "Work" });
-    await ask("profiles:switch", { id: work.id });
-    ingest(getDb(), [bank([txn({ date: "2026-03-02", amount: -5000, description: "חנות" })])], { now: NOW });
-    await ask("profiles:switch", { id: "me" });
-    ingest(getDb(), [bank([txn({ date: "2026-03-03", amount: -700, description: "קפה" })])], { now: NOW });
-
-    await ask("profiles:wipeCurrent", undefined);
-    expect((await ask("transactions:list", {})).rows).toHaveLength(0);
-    await ask("profiles:switch", { id: work.id });
-    expect((await ask("transactions:list", {})).rows).toHaveLength(1);
-  });
-
-  it("on the Demo profile, resets the made-up data instead", async () => {
-    const ask = setup();
-    const demo = await ask("profiles:addDemo", undefined);
-    await ask("profiles:switch", { id: demo.id });
-    const before = (await ask("transactions:list", {})).rows;
-    await ask("transactions:trash", { ids: before.map((t) => t.id) });
-    await ask("transactions:emptyTrash", undefined);
-    expect((await ask("transactions:list", {})).rows).toHaveLength(0);
-
-    await ask("profiles:wipeCurrent", undefined);
-    expect((await ask("transactions:list", {})).rows).toHaveLength(before.length);
-  });
-
-  it("deletes everything: no profile database and no profile list left; it starts with one empty Me", async () => {
-    const ask = setup();
-    ingest(getDb(), [bank([txn({ date: "2026-03-02", amount: -5000, description: "חנות" })])], { now: NOW });
-    const work = await ask("profiles:add", { name: "Work" });
-    await ask("profiles:switch", { id: work.id });
-    await ask("profiles:addDemo", undefined);
-    writeFileSync(join(dir, "not-ours.txt"), "x");
-    expect(files()).toEqual(["coinleak.db", "demo.db", "not-ours.txt", "profile-p2.db", "profiles.json"]);
-
-    await ask("profiles:wipeAll", undefined);
+    for (const name of ["coinleak.log", "coinleak.1.log", "not-ours.txt"]) writeFileSync(join(dir, name), "x");
+    await ask("data:wipeAll", undefined);
+    expect(readdirSync(dir)).toEqual(["not-ours.txt"]);
+    expect(readdirSync(folder)).toEqual(["Home.coinleak"]);
     expect(clearWindowStorage).toHaveBeenCalledTimes(1);
-    expect(files()).toEqual(["coinleak.db", "not-ours.txt", "profiles.json"]);
-    expect(await ask("profiles:list", undefined)).toEqual({
-      current: "me",
-      profiles: [{ id: "me", name: "Me", file: "coinleak.db", demo: false }],
-    });
-    expect((await ask("transactions:list", {})).rows).toHaveLength(0);
-    expect(reloadWindow).toHaveBeenCalledTimes(2);
+    expect(reloadWindow).toHaveBeenCalledTimes(1);
+    expect(await ask("file:state", undefined)).toEqual({ open: null, recent: [], notices: [] });
   });
 
-  it("deletes everything even when profiles.json is broken", async () => {
+  it("is refused while a sync runs and keeps the data", async () => {
     const ask = setup();
-    await ask("profiles:add", { name: "Work" });
-    writeFileSync(join(dir, "profile-p2.db"), "old");
-    writeFileSync(join(dir, "profiles.json"), "{broken");
-    await ask("profiles:wipeAll", undefined);
-    expect(files()).toEqual(["coinleak.db", "profiles.json"]);
-  });
-
-  it("also deletes the two log files (spec 47)", async () => {
-    const ask = setup();
-    writeFileSync(join(dir, "coinleak.log"), "line");
-    writeFileSync(join(dir, "coinleak.1.log"), "older line");
-    await ask("profiles:wipeAll", undefined);
-    expect(files()).toEqual(["coinleak.db", "profiles.json"]);
-  });
-
-  it("refuses both while a sync runs and keeps the data", async () => {
-    const ask = setup();
-    ingest(getDb(), [bank([txn({ date: "2026-03-02", amount: -5000, description: "חנות" })])], { now: NOW });
     syncing = true;
-    expect(await code(ask("profiles:wipeCurrent", undefined))).toBe("SYNC_IN_PROGRESS");
-    expect(await code(ask("profiles:wipeAll", undefined))).toBe("SYNC_IN_PROGRESS");
+    expect(await code(ask("data:wipeAll", undefined))).toBe("SYNC_IN_PROGRESS");
     expect((await ask("transactions:list", {})).rows).toHaveLength(1);
     expect(clearWindowStorage).not.toHaveBeenCalled();
   });
@@ -258,7 +161,8 @@ describe("delete data (spec 23)", () => {
 
 describe("sync range (spec 23)", () => {
   it("lists each provider's first day, following the saved syncFrom", async () => {
-    const ask = setup();
+    const ask = setup(null);
+    documents.startNew(join(folder, "Empty.coinleak"), { from: "empty" });
     const discount = async () => (await ask("sync:ranges", undefined)).find((r) => r.provider === "discount");
     expect(await discount()).toMatchObject({ limitMonths: 12, from: "2025-04-02" });
     await ask("settings:set", { key: "syncFrom", value: "2025-09-01" });
@@ -271,8 +175,9 @@ describe("sync range (spec 23)", () => {
 
 describe("saved or overspent (spec 30)", () => {
   it("answers per month and rejects bad ranges like the other summary channels", async () => {
-    const ask = setup();
-    ingest(getDb(), [bank([txn({ date: "2026-03-02", amount: -5000, description: "חנות" })])], { now: NOW });
+    const ask = setup(null);
+    documents.startNew(join(folder, "Empty.coinleak"), { from: "empty" });
+    ingest(documents.getDb(), [bank([txn({ date: "2026-03-02", amount: -5000, description: "חנות" })])], { now: NOW });
     expect(await ask("summary:monthlyNet", { from: "2026-03-01", to: "2026-03-31" })).toEqual([
       { month: "2026-03", income: 0, spending: 5000, transfers: 0, net: -5000, partial: true },
     ]);

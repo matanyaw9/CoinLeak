@@ -13,7 +13,6 @@ import { bank, card, NOW, newDb, txn } from "@core/testing/ledger";
 import type { FileDialogs } from "./backup";
 import { initLog } from "./log";
 import { buildReport, diagHandlers, type DiagDeps, type ReportInput } from "./report";
-import { databasePath, readProfiles, currentProfile, addDemoProfile } from "./profiles";
 
 vi.mock("electron", () => ({
   app: { getPath: () => "/home/someone/Documents" },
@@ -29,16 +28,15 @@ function input(over: Partial<ReportInput> = {}): ReportInput {
     ...SYSTEM,
     now: new Date("2026-12-03T10:00:00Z"),
     db: undefined,
-    profileCount: 2,
-    hasDemo: true,
-    openIsDemo: false,
+    open: "file",
+    recentCount: 2,
     logLines: [],
     ...over,
   };
 }
 
 describe("buildReport", () => {
-  it("holds the versions, the system, the schema version and the profile counts", () => {
+  it("holds the versions, the system, the schema version and what is open", () => {
     const text = buildReport(input({ db: newDb() }));
     expect(text.split("\n")[0]).toBe("CoinLeak troubleshooting report");
     expect(text).toContain("App version: 0.1.0");
@@ -46,16 +44,16 @@ describe("buildReport", () => {
     expect(text).toContain("Chrome: 150.0.1");
     expect(text).toContain("System: linux 7.0.0-test x64");
     expect(text).toMatch(/Schema version: \d+\n/);
-    expect(text).toContain("Profiles: 2 (demo profile: yes; open profile is demo: no)");
+    expect(text).toContain("Open: file; recent files: 2");
   });
 
-  it("counts the open profile's rows outside the trash, categories, rules and accounts", () => {
+  it("counts the open file's rows outside the trash, categories, rules and accounts", () => {
     const db = newDb();
     ingest(db, [bank([txn({ date: "2026-03-02", amount: -5000, description: "a" }), txn({ date: "2026-03-03", amount: -900, description: "b" })])], { now: NOW });
     const trashed = (db.prepare("SELECT id FROM transactions ORDER BY id LIMIT 1").get() as { id: number }).id;
     trashTransactions(db, [trashed]);
     const categories = (db.prepare("SELECT COUNT(*) AS n FROM categories").get() as { n: number }).n;
-    expect(buildReport(input({ db }))).toContain(`Open profile: 1 transactions, ${categories} categories, 0 rules, 1 accounts`);
+    expect(buildReport(input({ db }))).toContain(`Open file: 1 transactions, ${categories} categories, 0 rules, 1 accounts`);
   });
 
   it("names each added bank by provider id with the days since its last good sync, or never", () => {
@@ -81,7 +79,7 @@ describe("buildReport", () => {
   it("still reports when the database would not open", () => {
     const text = buildReport(input({ db: undefined }));
     expect(text).toContain("Schema version: database not open");
-    expect(text).not.toContain("Open profile:");
+    expect(text).not.toContain("Open file:");
   });
 
   it("ends with the last 300 log lines", () => {
@@ -104,7 +102,7 @@ let chosen: string | null;
 let day: Date;
 const dialogs = {
   save: vi.fn<FileDialogs["save"]>(() => Promise.resolve(chosen)),
-  openBackup: vi.fn(() => Promise.resolve(null)),
+  openFile: vi.fn(() => Promise.resolve(null)),
 } satisfies FileDialogs;
 
 function handlers(over: Partial<DiagDeps> = {}) {
@@ -115,6 +113,7 @@ function handlers(over: Partial<DiagDeps> = {}) {
       if (!db) throw new Error("no database open");
       return db;
     },
+    files: () => ({ open: "file", recent: 2 }),
     dialogs,
     now: () => day,
     writeClipboard: (text) => clip.push(text),
@@ -141,7 +140,7 @@ beforeEach(() => {
   mkdirSync(join(root, "outside"));
   for (const level of ["log", "warn", "error"] as const) vi.spyOn(console, level).mockImplementation(() => undefined);
   initLog(dataDir, "0.1.0");
-  db = openDatabase(databasePath(dataDir, currentProfile(readProfiles(dataDir))));
+  db = openDatabase(join(dataDir, "working.db"));
   clip = [];
   chosen = null;
   day = new Date("2026-12-03T10:00:00Z");
@@ -155,12 +154,11 @@ afterEach(() => {
 });
 
 describe("diag:report, diag:copy and diag:save", () => {
-  it("builds the report with the log tail and the real profile list", async () => {
-    addDemoProfile(dataDir);
+  it("builds the report with the log tail and what is open", async () => {
     const ask = handlers();
     const { text } = await ask["diag:report"](undefined);
-    expect(text).toContain("Profiles: 2 (demo profile: yes; open profile is demo: no)");
-    expect(text).toContain("Open profile: 0 transactions");
+    expect(text).toContain("Open: file; recent files: 2");
+    expect(text).toContain("Open file: 0 transactions");
   });
 
   it("builds a report even when the database is not open", async () => {
