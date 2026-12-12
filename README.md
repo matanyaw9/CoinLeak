@@ -93,8 +93,9 @@ keep and never silently overwrites one. The file is not encrypted: anyone
 who can open it can read your transactions, and a synced folder puts it on
 that service's servers too.
 
-(Coming from profiles? The first start moves each one into a file in
-`Documents/CoinLeak`.)
+CoinLeak saves files only where you pick: it never makes a folder of its
+own. (Coming from profiles? The start screen lists them under **Your data
+from before**. Save each one as a file in the folder you choose.)
 
 **Check the download (optional):** each release has a `SHA256SUMS.txt`.
 In PowerShell, `Get-FileHash .\CoinLeak-Setup.exe` must show the same
