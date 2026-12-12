@@ -4,6 +4,7 @@
 
 import { clipboard } from "electron";
 import { arch, platform, release } from "node:os";
+import { basename } from "node:path";
 import type { Db } from "@core/db";
 import {
   createCategory,
@@ -45,11 +46,12 @@ import {
 import { getSetting, setSetting } from "@core/settings";
 import { CodedError } from "@shared/errors";
 import type { Channel } from "@shared/ipc";
-import { electronDialogs, fileHandlers, type FileDialogs } from "./backup";
+import { electronDialogs, fileHandlers, refuseDataFolder, type FileDialogs } from "./backup";
 import type { Documents } from "./documents";
-import { showSaved } from "./saved-file";
+import { rememberSaved, showSaved } from "./saved-file";
 import { openAppLink } from "./links";
 import type { Handlers } from "./ipc";
+import { fileName } from "./profiles";
 import { diagHandlers, type DiagDeps } from "./report";
 import { syncRanges } from "./sync-range";
 import type { SyncService } from "./sync-service";
@@ -85,16 +87,30 @@ export function createHandlers(deps: HandlerDeps): Handlers {
   const { version, dataDir, dev, sync, documents, releaseBuild = false } = deps;
   const getDb = (): Db => documents.getDb();
   const now = deps.now ?? (() => new Date());
+  const dialogs = deps.dialogs ?? electronDialogs;
   return {
     // spec 56: CoinLeak files, and CSV export
     ...fileHandlers({
       dataDir,
-      dialogs: deps.dialogs ?? electronDialogs,
+      dialogs,
       documents,
       isSyncing: () => sync.isRunning(),
       now,
       revealFile: deps.revealFile,
     }),
+    // spec 57: data from before, saved where the user chooses.
+    "file:saveOldProfile": async (args) => {
+      const profile = documents.state().oldProfiles.find((p) => p.id === args?.id);
+      if (!profile) throw new CodedError("BAD_REQUEST");
+      // Before the dialog: not ask for a place and then refuse.
+      if (sync.isRunning()) throw new CodedError("SYNC_IN_PROGRESS");
+      const path = await dialogs.save("file", `${fileName(profile.name)}.coinleak`, "Save your data as a CoinLeak file");
+      if (!path) return null;
+      refuseDataFolder(dataDir, path);
+      const { transactions } = documents.saveOldProfile(profile.id, path);
+      rememberSaved(path);
+      return { fileName: basename(path), transactions };
+    },
     // spec 23: everything in the data folder; the files elsewhere stay.
     "data:wipeAll": async () => {
       documents.deleteAll();

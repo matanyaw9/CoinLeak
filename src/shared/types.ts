@@ -1032,10 +1032,18 @@ export interface RecentFile {
   missing: boolean;
 }
 
+/** Spec 57: a profile from before CoinLeak files, not saved as a file yet. */
+export interface OldProfile {
+  id: string;
+  name: string;
+  /** Trash not counted; null when its database cannot be read. */
+  transactions: number | null;
+}
+
 /** Said once, until the window dismisses it. */
 export type FileNotice =
-  /** Profiles became files in Documents/CoinLeak. `failed` names the ones left for the next start. */
-  | { kind: "moved"; moved: number; failed: string[] }
+  /** Data from before was saved as this file, and it is open. */
+  | { kind: "savedAs"; name: string }
   /** Another computer's version was loaded. */
   | { kind: "updated" }
   /** This computer's version was saved next to the file under this name. */
@@ -1049,6 +1057,8 @@ export interface FileState {
   open: OpenFile | null;
   /** Most recent first. */
   recent: RecentFile[];
+  /** Spec 57: offered on the start screen until each is saved. */
+  oldProfiles: OldProfile[];
   notices: FileNotice[];
 }
 

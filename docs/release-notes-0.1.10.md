@@ -8,9 +8,10 @@
   file opens on every computer. CoinLeak saves on its own a moment after
   each change, and never overwrites a file another computer changed: you
   choose which version to keep, and the other is kept as a copy.
-  - **On the first start** your profiles become files in
-    `Documents/CoinLeak`. Move one into a synced folder to use it on
-    another computer.
+  - **You choose where your files live.** Your profiles are listed on the
+    start screen as **Your data from before**: click **Save as a file...**
+    and pick the folder, for example a synced one. CoinLeak creates no
+    folders of its own, and the old data stays as it is.
   - **The File menu** (bottom left): Start new, Open, Open recent, Save a
     copy, Export transactions as CSV, Show in folder. A double-click on a
     `.coinleak` file opens it.

@@ -147,7 +147,7 @@ describe("delete all data (spec 23, 56)", () => {
     expect(readdirSync(folder)).toEqual(["Home.coinleak"]);
     expect(clearWindowStorage).toHaveBeenCalledTimes(1);
     expect(reloadWindow).toHaveBeenCalledTimes(1);
-    expect(await ask("file:state", undefined)).toEqual({ open: null, recent: [], notices: [] });
+    expect(await ask("file:state", undefined)).toEqual({ open: null, recent: [], oldProfiles: [], notices: [] });
   });
 
   it("is refused while a sync runs and keeps the data", async () => {
@@ -190,5 +190,55 @@ describe("saved or overspent (spec 30)", () => {
       expect(await code(ask("summary:monthlyNet", range))).toBe("BAD_REQUEST");
       expect(await code(ask("summary:periodTrend", range))).toBe("BAD_REQUEST");
     }
+  });
+});
+
+describe("saving the data from before (spec 57)", () => {
+  /** The start screen over an old `coinleak.db`, with a Save dialog that answers `answer`. */
+  function start(answer: string | null) {
+    mkdirSync(dir);
+    openDatabase(join(dir, "coinleak.db")).close();
+    setup(null);
+    const save = vi.fn(() => Promise.resolve(answer));
+    const handlers = createHandlers({
+      version: "1",
+      dataDir: dir,
+      dev: true,
+      sync,
+      documents,
+      reloadWindow,
+      clearWindowStorage,
+      now: () => NOW,
+      dialogs: { save, openFile: () => Promise.resolve(null) },
+    });
+    return { save, run: async (id: string) => await handlers["file:saveOldProfile"]({ id }) };
+  }
+
+  it("asks where with the profile's name, writes there and opens it", async () => {
+    const target = join(folder, "Household.coinleak");
+    const { save, run } = start(target);
+    expect(await run("me")).toEqual({ fileName: "Household.coinleak", transactions: 0 });
+    expect(save).toHaveBeenCalledWith("file", "Me.coinleak", "Save your data as a CoinLeak file");
+    expect(documents.path()).toBe(target);
+    expect(documents.state().oldProfiles).toEqual([]);
+  });
+
+  it("changes nothing on Cancel", async () => {
+    const { run } = start(null);
+    expect(await run("me")).toBeNull();
+    expect(readdirSync(folder)).toEqual([]);
+    expect(documents.state().oldProfiles.map((p) => p.id)).toEqual(["me"]);
+    expect(documents.state().open).toBeNull();
+  });
+
+  it("refuses an unknown profile without asking, a running sync, and the data folder", async () => {
+    const { save, run } = start(join(dir, "Me.coinleak"));
+    expect(await code(run("nobody"))).toBe("BAD_REQUEST");
+    syncing = true;
+    expect(await code(run("me"))).toBe("SYNC_IN_PROGRESS");
+    expect(save).not.toHaveBeenCalled();
+    syncing = false;
+    expect(await code(run("me"))).toBe("FILE_NOT_SAVED");
+    expect(documents.state().oldProfiles.map((p) => p.id)).toEqual(["me"]);
   });
 });
