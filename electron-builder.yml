@@ -55,6 +55,13 @@ linux:
   artifactName: CoinLeak.${ext}
   category: Finance
   icon: build/icons
+  # Spec 58: the icons the app copies into the user's icon folder when it installs itself.
+  extraResources:
+    - from: build/icons
+      to: desktop/icons
+      filter: ["*.png"]
+    - from: build/icon.svg
+      to: desktop/icon.svg
 
 # Per-user install (no admin prompt), Start menu and desktop shortcuts.
 nsis:

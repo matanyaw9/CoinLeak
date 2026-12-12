@@ -1097,3 +1097,35 @@ export type UpdateState =
   | { kind: "downloading"; percent: number }
   | { kind: "ready"; version: string }
   | { kind: "failed" };
+
+// ---- spec 58: install and uninstall ----
+
+/** Why install did nothing: a file CoinLeak did not write is in its place, or the launcher folder is outside home. */
+export type InstallProblem = "target_taken" | "outside_home";
+
+export interface InstallResult {
+  problem: InstallProblem | null;
+  /** The app is about to start again from its new place. */
+  restarting: boolean;
+}
+
+/** `unsaved`: deleting the working copies would lose changes that never reached their file. */
+export interface UninstallResult {
+  problem: "unsaved" | null;
+}
+
+/** What this run can offer. `none`: nothing to install or uninstall here. */
+export type InstallState =
+  | { kind: "none" | "dev" | "windows" }
+  | {
+      kind: "appImage";
+      installed: boolean;
+      /** The first run of this file: the window asks once. */
+      ask: boolean;
+      /** Exactly what uninstall removes, with `~` for the home folder. */
+      remove: { app: string[]; entry: string[]; icons: string[]; fileType: string[] };
+      /** What "also delete settings and working copies" removes. */
+      dataFolders: string[];
+      /** Where the recent CoinLeak files are. They stay. */
+      fileFolders: string[];
+    };

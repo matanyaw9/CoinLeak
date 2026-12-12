@@ -62,6 +62,10 @@ import type {
   ThisMonth,
   PeriodTrend,
   MonthNet,
+  // spec 58
+  InstallResult,
+  InstallState,
+  UninstallResult,
 } from "./types";
 import type { Result } from "./errors";
 
@@ -256,6 +260,15 @@ export interface IpcContract {
   /** Turns the automatic check (10 s after start, then every 4 hours) on or off. */
   "updates:setAutoCheck": { args: { on: boolean }; result: null };
   "updates:autoCheck": { args: undefined; result: boolean };
+  // ---- spec 58: install and uninstall ----
+  /** What this run can install or uninstall. */
+  "install:state": { args: undefined; result: InstallState };
+  /** Moves the AppImage to ~/Applications, adds it to the launcher and restarts from there. */
+  "install:run": { args: undefined; result: InstallResult };
+  /** "Not now": the first-run question is not asked again for this file. */
+  "install:decline": { args: undefined; result: null };
+  /** Uninstalls and quits. On Windows, opens Windows' uninstaller (`deleteData` is not used there). */
+  "install:uninstall": { args: { deleteData: boolean }; result: UninstallResult };
 }
 
 export interface IpcEvents {
@@ -356,6 +369,11 @@ export const CHANNELS = [
   "updates:install",
   "updates:setAutoCheck",
   "updates:autoCheck",
+  // spec 58
+  "install:state",
+  "install:run",
+  "install:decline",
+  "install:uninstall",
 ] as const satisfies readonly Channel[];
 
 // Main and preload register only CHANNELS, so a channel missing here would

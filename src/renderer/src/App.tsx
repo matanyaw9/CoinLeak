@@ -9,6 +9,7 @@ import { SyncProvider } from "@/lib/sync";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { FileHost } from "@/components/files/file-host";
+import { InstallPrompt } from "@/components/settings/install-dialog";
 import { AppShell } from "@/components/layout/app-shell";
 import { RuleEditorProvider } from "@/components/rules/rule-editor-provider";
 import { HomePage } from "@/pages/home-page";
@@ -58,6 +59,8 @@ export function App() {
             </SyncProvider>
           </MonthProvider>
         </FileHost>
+        {/* "Install CoinLeak?" on the first run of an AppImage (spec 58). */}
+        <InstallPrompt />
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

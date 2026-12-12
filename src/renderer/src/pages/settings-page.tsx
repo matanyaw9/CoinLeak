@@ -1,5 +1,6 @@
 // Settings: theme (kept in localStorage), how far back to sync, where
-// the data lives, backup and export, the danger zone (delete data), and About.
+// the data lives, backup and export, install and uninstall, the danger zone
+// (delete data), and About.
 
 import { Check, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { s } from "@/strings";
@@ -10,6 +11,7 @@ import { Page } from "@/components/layout/page";
 import { AboutSection } from "@/components/settings/about-section";
 import { BackupSection } from "@/components/settings/backup-section";
 import { DangerZone } from "@/components/settings/danger-zone";
+import { InstallSection } from "@/components/settings/install-section";
 import { SyncRangeSection } from "@/components/settings/sync-range-section";
 import { Card, Label } from "@/components/common/card";
 import { Skeleton } from "@/components/ui/misc";
@@ -60,6 +62,8 @@ export function SettingsPage() {
         </Card>
 
         <BackupSection />
+
+        <InstallSection />
 
         <DangerZone />
 
