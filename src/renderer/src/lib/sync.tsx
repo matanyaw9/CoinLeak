@@ -77,16 +77,15 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  useEffect(
-    () =>
-      listen("sync:progress", (p) => {
-        if (!active.current) return;
-        setStage(p.stage);
-        if (p.scope) setScope(p.scope);
-        tick({ type: "stage", stage: p.stage, at: Date.now() });
-      }),
-    [tick],
-  );
+  useEffect(() => {
+    // The cleanup stops listening.
+    return listen("sync:progress", (p) => {
+      if (!active.current) return;
+      setStage(p.stage);
+      if (p.scope) setScope(p.scope);
+      tick({ type: "stage", stage: p.stage, at: Date.now() });
+    });
+  }, [tick]);
 
   const start = useCallback(
     (id: ProviderId, mode: SyncMode = "quick") => {

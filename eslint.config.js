@@ -11,7 +11,19 @@ export default tseslint.config(
     files: ["src/renderer/**/*.{ts,tsx}"],
     languageOptions: { globals: globals.browser },
     plugins: { "react-hooks": reactHooks },
-    rules: reactHooks.configs.recommended.rules,
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      // An effect returns nothing or a cleanup. A one-line call can return a value
+      // (scrollIntoView returns a promise in Chromium), which React then calls and crashes.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.name=/^use(Layout)?Effect$/] > ArrowFunctionExpression[body.type=/^(CallExpression|ChainExpression|AwaitExpression|AssignmentExpression)$/]",
+          message: "Put the effect's body in braces: it must return nothing or a cleanup function.",
+        },
+      ],
+    },
   },
   {
     files: ["src/main/**/*.ts", "src/core/**/*.ts", "scripts/**/*", "*.config.*"],

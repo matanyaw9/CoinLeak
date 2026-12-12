@@ -49,7 +49,10 @@ function Picker({ row, onDone }: { row: TransactionRow; onDone: () => void }) {
   const active = Math.max(0, Math.min(highlight, rows.length - 1));
 
   // The highlighted purchase stays in view while the arrows move it.
-  useEffect(() => document.getElementById(optionId(active))?.scrollIntoView({ block: "nearest" }), [active]);
+  // In braces: Chromium's scrollIntoView now returns a promise, and an effect must return nothing or a cleanup.
+  useEffect(() => {
+    document.getElementById(optionId(active))?.scrollIntoView({ block: "nearest" });
+  }, [active]);
 
   const pick = async (purchase: TransactionRow | undefined) => {
     if (!purchase || mark.isPending) return;
