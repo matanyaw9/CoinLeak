@@ -32,6 +32,14 @@ electronFuses:
   onlyLoadAppFromAsar: true
   grantFileProtocolExtraPrivileges: false
 
+# Spec 56: double-click a .coinleak file to open it.
+fileAssociations:
+  - ext: coinleak
+    name: CoinLeak file
+    description: CoinLeak file
+    mimeType: application/x-coinleak
+    role: Editor
+
 win:
   target:
     - target: nsis
