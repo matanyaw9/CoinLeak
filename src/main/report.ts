@@ -13,6 +13,7 @@ import type { FileDialogs } from "./backup";
 import { refuseDataFolder, writeWholeFile } from "./backup";
 import type { Handlers } from "./ipc";
 import { logEvent, readLogTail } from "./log";
+import { rememberSaved } from "./saved-file";
 import { readProfiles } from "./profiles";
 
 const LOG_LINES = 300;
@@ -155,6 +156,7 @@ export function diagHandlers(deps: DiagDeps): Pick<Handlers, DiagChannel> {
       if (!path) return null;
       refuseDataFolder(deps.dataDir, path);
       writeWholeFile(path, text);
+      rememberSaved(path);
       return { fileName: basename(path) };
     },
     "diag:windowError": (args) => {

@@ -13,6 +13,7 @@ import { CodedError } from "@shared/errors";
 import type { ProfileList, RestoreCounts, RestoreKeep, RestoredProfile } from "@shared/types";
 import type { Handlers } from "./ipc";
 import { logEvent } from "./log";
+import { rememberSaved } from "./saved-file";
 import {
   addRestoredProfile,
   currentProfile,
@@ -87,6 +88,7 @@ export function backupHandlers(deps: BackupDeps): Pick<Handlers, BackupChannel> 
       if (!path) return null;
       refuseDataFolder(dataDir, path);
       const { transactions } = writeBackup(getDb(), path);
+      rememberSaved(path);
       logEvent("backup", "saved", { transactions });
       return { fileName: basename(path), transactions };
     },
@@ -96,6 +98,7 @@ export function backupHandlers(deps: BackupDeps): Pick<Handlers, BackupChannel> 
       refuseDataFolder(dataDir, path);
       const { text, rows } = exportTransactionsCsv(getDb());
       writeWholeFile(path, text);
+      rememberSaved(path);
       logEvent("backup", "exported", { rows });
       return { fileName: basename(path), transactions: rows };
     },

@@ -12,6 +12,7 @@ import { ingest } from "@core/ledger";
 import { bank, NOW, txn } from "@core/testing/ledger";
 import { backupHandlers, defaultName, electronDialogs, type BackupDeps, type FileDialogs } from "./backup";
 import { currentProfile, databasePath, readProfiles } from "./profiles";
+import { forgetSaved, showSaved } from "./saved-file";
 
 const electron = vi.hoisted(() => ({
   showSaveDialog: vi.fn(),
@@ -289,6 +290,26 @@ describe("Export transactions (CSV)", () => {
     const bytes = readFileSync(join(outside, "t.csv"));
     expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     expect(bytes.toString("utf8")).toContain("חנות");
+  });
+});
+
+
+describe("Show in folder", () => {
+  it("shows the file saved last, and nothing before a save or after a cancel or refusal", async () => {
+    const ask = setup();
+    forgetSaved();
+    const reveal = vi.fn();
+    expect(() => showSaved(reveal)).toThrow();
+    chosen = join(outside, "b.coinleak");
+    await ask["backup:create"](undefined);
+    chosen = join(outside, "t.csv");
+    await ask["backup:exportCsv"](undefined);
+    chosen = null;
+    await ask["backup:exportCsv"](undefined);
+    chosen = join(dataDir, "coinleak.db");
+    await code(ask["backup:create"](undefined));
+    expect(showSaved(reveal)).toBeNull();
+    expect(reveal).toHaveBeenCalledExactlyOnceWith(join(outside, "t.csv"));
   });
 });
 

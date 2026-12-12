@@ -9,6 +9,7 @@ import { call } from "@/lib/api";
 import { showFailure } from "@/lib/failure";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { savedFileToast } from "@/components/common/saved-file-toast";
 
 const r = s.report;
 
@@ -37,7 +38,7 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
 
   const save = () => {
     call("diag:save", undefined)
-      .then((saved) => saved && toast.success(r.saved(saved.fileName)))
+      .then((saved) => saved && savedFileToast(r.saved(saved.fileName)))
       .catch((e: unknown) => showFailure(e, r.saveFailed));
   };
 

@@ -48,6 +48,7 @@ import { createDemoDatabase } from "@core/demo";
 import { CodedError } from "@shared/errors";
 import type { Channel } from "@shared/ipc";
 import { backupHandlers, electronDialogs, type FileDialogs } from "./backup";
+import { showSaved } from "./saved-file";
 import { openAppLink } from "./links";
 import type { Handlers } from "./ipc";
 import { diagHandlers, type DiagDeps } from "./report";
@@ -84,6 +85,8 @@ export interface HandlerDeps {
   now?: () => Date;
   /** Spec 39: the native save and open dialogs; Electron's unless a test passes fakes. */
   dialogs?: FileDialogs;
+  /** Shows a saved file in the file manager; Electron's unless a test passes a fake. */
+  revealFile?: (path: string) => void;
   /** F27, F28: opens a page in the browser; Electron's unless a test passes a fake. */
   openExternal?: (url: string) => Promise<void>;
   /** Spec 51: the updater; one that is never supported unless main passes the real one. */
@@ -110,6 +113,8 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       now,
     }),
     "app:info": () => ({ version, dataDir, dev }),
+    // Show a saved backup, CSV or report in the file manager.
+    "files:showSaved": () => showSaved(deps.revealFile),
     // spec 47: the troubleshooting report and window failures
     ...diagHandlers({
       version,

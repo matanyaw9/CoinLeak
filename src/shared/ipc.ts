@@ -241,6 +241,8 @@ export interface IpcContract {
   "diag:copy": { args: undefined; result: null };
   /** Asks where to save, then writes the last built report. Null when the user cancels. */
   "diag:save": { args: undefined; result: ReportSaved | null };
+  /** Opens the file manager at the file saved last (backup, CSV or report), selected. BAD_REQUEST when none was saved. */
+  "files:showSaved": { args: undefined; result: null };
   /** A window failure: a fixed kind and the page it happened on. Main checks both and logs one line. */
   "diag:windowError": { args: { failure: WindowFailure; route: RouteName }; result: null };
   // ---- spec 39: backup, restore and CSV export (F56). The window never sends a path. ----
@@ -357,6 +359,7 @@ export const CHANNELS = [
   "diag:report",
   "diag:copy",
   "diag:save",
+  "files:showSaved",
   "diag:windowError",
   // spec 51
   "updates:get",

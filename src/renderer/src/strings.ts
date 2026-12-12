@@ -1347,6 +1347,8 @@ export const s = {
       "Anyone who opens it can read your transactions. Keep it on your own drive or a USB stick, and share it only with people and devices you trust.",
     saved: (n: number) => `Exported the profile with ${plural(n, "transaction", "transactions")}`,
     exported: (n: number) => `Exported ${plural(n, "transaction", "transactions")}`,
+    showInFolder: "Show in folder",
+    showInFolderFailed: "Could not open the folder.",
     restoredBody: "Sync once to log in to your banks on this computer.",
     welcomeAsk: "Moving from another computer?",
     welcomeLink: "Restore a backup",

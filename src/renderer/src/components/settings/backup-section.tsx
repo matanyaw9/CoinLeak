@@ -19,6 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Checkbox } from "@/components/ui/misc";
 import { useCurrentProfile } from "@/components/layout/use-profiles";
 import { cn } from "@/lib/utils";
+import { savedFileToast } from "@/components/common/saved-file-toast";
 
 const b = s.backup;
 const c = s.restoreChoice;
@@ -191,7 +192,7 @@ export function RestoreDialog(props: { onClose: () => void; onContinue: (keep: R
 
 /** "Exported 4,213 transactions" with the file's name, never its folder. */
 function savedToast(title: (n: number) => string, saved: FileSaved, duration?: number): void {
-  toast.success(title(saved.transactions), { description: saved.fileName, duration });
+  savedFileToast(title(saved.transactions), saved.fileName, duration);
 }
 
 function showRestored(brought: RestoreCounts, duration = 12_000): void {
