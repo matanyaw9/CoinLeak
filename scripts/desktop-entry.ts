@@ -4,6 +4,8 @@
 
 export const APP_ID = "coinleak";
 export const ICON_SIZES = [16, 24, 32, 48, 64, 128, 256, 512] as const;
+/** Spec 56: the type of a `.coinleak` file, so a double-click opens it. */
+export const MIME_TYPE = "application/x-coinleak";
 
 export interface EntryPaths {
   /** This checkout, where `npm run dev` runs. */
@@ -25,7 +27,9 @@ function entryLines(name: string, exec: string, path: string | null): string {
     "Type=Application",
     `Name=${name}`,
     "Comment=Local-only personal finance for Israeli banks and cards",
-    `Exec=${exec}`,
+    // %f: the file double-clicked, when there is one.
+    `Exec=${exec} %f`,
+    `MimeType=${MIME_TYPE};`,
     ...(path === null ? [] : [`Path=${path}`]),
     `Icon=${APP_ID}`,
     `StartupWMClass=${APP_ID}`,
@@ -36,10 +40,25 @@ function entryLines(name: string, exec: string, path: string | null): string {
 }
 
 export function desktopEntry({ checkout, node, npmCli }: EntryPaths): string {
-  return entryLines("CoinLeak (dev)", [node, npmCli, "run", "dev"].map(quoteArg).join(" "), checkout);
+  // The two "--" hand what follows to the app, not to npm or electron-vite.
+  return entryLines("CoinLeak (dev)", [node, npmCli, "run", "dev", "--", "--"].map(quoteArg).join(" "), checkout);
 }
 
 /** The entry for an AppImage file (spec 53): runs that file, no working folder. */
 export function appImageEntry(appImagePath: string): string {
   return entryLines("CoinLeak", quoteArg(appImagePath), null);
+}
+
+/** The shared-mime-info package that names `*.coinleak` files; goes in mime/packages. */
+export function mimePackage(): string {
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">',
+    `  <mime-type type="${MIME_TYPE}">`,
+    "    <comment>CoinLeak file</comment>",
+    '    <glob pattern="*.coinleak"/>',
+    "  </mime-type>",
+    "</mime-info>",
+    "",
+  ].join("\n");
 }

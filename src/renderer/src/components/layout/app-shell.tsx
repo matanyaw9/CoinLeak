@@ -8,6 +8,7 @@ import { TRANSACTIONS_PATH, requestFind } from "@/components/transactions/find";
 import { PAGE_KEYS } from "@/lib/shortcuts";
 import { useShortcuts, type ShortcutHandlers } from "@/lib/use-shortcuts";
 import { KeyboardHelp } from "@/components/common/keyboard-help";
+import { ConflictBanner } from "@/components/files/conflict-banner";
 import { findTarget } from "./find-box";
 import { AppSidebar } from "./app-sidebar";
 import { pressUpdateButton } from "./update-button";
@@ -47,9 +48,12 @@ export function AppShell() {
   return (
     <div className="flex h-full">
       <AppSidebar onShowKeys={() => setKeysOpen(true)} />
-      <main ref={scroller} className="min-w-0 flex-1 overflow-y-auto">
-        <Outlet />
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <ConflictBanner />
+        <main ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+          <Outlet />
+        </main>
+      </div>
       <KeyboardHelp open={keysOpen} onOpenChange={setKeysOpen} />
     </div>
   );

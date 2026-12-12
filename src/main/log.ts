@@ -31,11 +31,24 @@ const EVENTS = {
     old_profile_not_deleted: "warn",
     profile_not_deleted: "warn",
   },
-  backup: { saved: "log", exported: "log", restored: "log", restore_failed: "error" },
+  backup: { saved: "log", exported: "log" },
   security: { blocked: "warn" },
   window: { failed: "error", dropped: "warn" },
   update: { checked: "log", available: "log", downloaded: "log", failed: "warn", blocked: "warn", installing: "log" },
   db: { open_failed: "error" },
+  // spec 56: CoinLeak files. Never a path or a file name.
+  file: {
+    opened: "log",
+    open_failed: "error",
+    save_failed: "error",
+    conflict: "warn",
+    updated: "log",
+    resolved: "log",
+    created: "log",
+    moved: "log",
+    move_failed: "error",
+    check_failed: "error",
+  },
 } as const satisfies Record<string, Record<string, Level>>;
 
 export type LogArea = keyof typeof EVENTS;

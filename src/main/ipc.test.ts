@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CodedError, type Result } from "@shared/errors";
 import { CHANNELS } from "@shared/ipc";
+import type { Documents } from "./documents";
 
 type Listener = (event: { senderFrame?: { url: string } | null }, args: unknown) => Promise<Result<unknown>>;
 
@@ -42,11 +43,7 @@ describe("registerIpc", () => {
       dataDir: "unused",
       dev: true,
       sync: { start: () => Promise.reject(new Error("no")), cancel: () => undefined, isRunning: () => false },
-      getDb: () => {
-        throw new Error("no database in this test");
-      },
-      openCurrentDb: () => undefined,
-      closeDb: () => undefined,
+      documents: {} as Documents,
       reloadWindow: () => undefined,
       clearWindowStorage: () => Promise.resolve(),
     });

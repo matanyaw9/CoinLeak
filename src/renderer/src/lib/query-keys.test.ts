@@ -35,7 +35,7 @@ describe("query keys", () => {
       ["rules:preview", { name: "x" }],
       queryKey("transactions:list", {}),
       queryKey("rules:knownPlaces"),
-      queryKey("profiles:list"),
+      queryKey("file:state"),
     ]);
     expect(stale).toEqual([
       "summary:periodFlow",

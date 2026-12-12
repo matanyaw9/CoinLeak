@@ -10,7 +10,7 @@ import { SyncButton } from "@/components/sync/sync-button";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { MonthPicker } from "./month-picker";
-import { useCurrentProfile } from "./use-profiles";
+import { useFileState } from "@/components/files/use-file";
 
 export function Page({
   title,
@@ -23,7 +23,7 @@ export function Page({
   children: ReactNode;
 }) {
   const { choice, range, today } = usePeriod();
-  const demo = useCurrentProfile()?.demo ?? false;
+  const demo = useFileState().data?.open?.demo ?? false;
   return (
     <>
       <header className="sticky top-0 z-20 border-b border-border/60 bg-background/85 backdrop-blur-md">
@@ -48,7 +48,7 @@ export function Page({
   );
 }
 
-/** The Demo profile never syncs (spec 19); main refuses too. */
+/** The demo never syncs (spec 19); main refuses too. */
 function DemoSyncButton() {
   return (
     <Tooltip>
@@ -58,7 +58,7 @@ function DemoSyncButton() {
           {s.sync.button}
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{s.profiles.syncOff}</TooltipContent>
+      <TooltipContent>{s.file.syncOff}</TooltipContent>
     </Tooltip>
   );
 }

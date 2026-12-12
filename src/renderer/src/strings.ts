@@ -10,7 +10,6 @@ export const s = {
   app: {
     name: "CoinLeak",
     tagline: "Your money, kept local",
-    localOnlyHint: "Your data never leaves this computer.",
   },
 
   nav: {
@@ -102,6 +101,8 @@ export const s = {
     promiseBody:
       "CoinLeak opens your bank's real website in a private window. You type your password there. CoinLeak never sees it and never stores it.",
     local: "Everything stays in one file on this computer.",
+    fileAsk: "Already have a CoinLeak file?",
+    fileLink: "Open it",
   },
 
   home: {
@@ -279,7 +280,7 @@ export const s = {
     appearanceHint: "Pick how CoinLeak looks. System follows your computer.",
     theme: { system: "System", light: "Light", dark: "Dark" },
     data: "Your data",
-    dataHint: "Everything CoinLeak knows lives in this folder on this computer, one file per profile.",
+    dataHint: "CoinLeak keeps its working copy and its logs in this folder. Your money data itself is in your CoinLeak file.",
     dataFolder: "Data folder",
     version: "Version",
     devBuild: "Development build",
@@ -304,8 +305,6 @@ export const s = {
       editCash: "Failed to save the transaction.",
       note: "Failed to save the note.",
       update: "Failed to change the transactions.",
-      profiles: "Failed to change the profile.",
-      switchProfile: "Failed to switch profiles.",
       syncing: "Failed to change which accounts sync.",
       sync: "The sync failed.",
       banksList: "Failed to save your list of banks.",
@@ -845,46 +844,6 @@ export const s = {
     button: (provider: string, stage: string) => `${provider}: ${stage}`,
   },
 
-  // spec 19
-  profiles: {
-    title: "Profiles",
-    hint: "Each profile keeps its own transactions, rules and categories in its own file. Use one per person, or to keep money apart.",
-    current: "Open now",
-    open: "Switch",
-    add: "Add a profile",
-    addTitle: "New profile",
-    name: "Name",
-    namePlaceholder: "For example: Dana, or Business",
-    create: "Add",
-    rename: "Rename",
-    // spec 46 B: the name is a box in place
-    renameHint: "Double-click to rename",
-    emptyName: "Type a name.",
-    cancel: "Cancel",
-    delete: "Delete",
-    deleteTitle: (name: string) => `Delete ${name}?`,
-    deleteBody: "This deletes the profile and all its data from this computer. It cannot be undone.",
-    deleteType: (name: string) => `Type ${name} to confirm`,
-    // spec 28: what happens after deleting the open or the last real profile
-    deleteSwitch: (name: string) => `It is open now, so CoinLeak switches to ${name} first.`,
-    deleteFresh: "It is your last profile, so CoinLeak starts a new, empty profile called Me.",
-    demoName: "Demo: made-up numbers",
-    demoHint: "Sync is off in this profile.",
-    // spec 46 B: the three ways in the Add dialog
-    ways: {
-      empty: { label: "Start empty", hint: "A new profile with nothing in it. You give it a name." },
-      restore: {
-        label: "Restore from a .coinleak file",
-        hint: "Opens a backup as a new profile, so nothing you have now changes. This is how you move to a new computer.",
-      },
-      demo: { label: "Try the Demo", hint: "A profile full of made-up money, to try things without touching yours." },
-    },
-    resetDemo: "Reset demo data",
-    resetDone: "The demo data is fresh again.",
-    syncOff: "Demo: made-up numbers. Sync is off in this profile.",
-    switchTo: "Switch profile",
-    manage: "Manage profiles",
-  },
   // spec 22
   left: {
     title: "Left this month",
@@ -1018,22 +977,14 @@ export const s = {
   },
   danger: {
     title: "Danger zone",
-    hint: "Delete your data from this computer for good.",
-    profileTitle: "Delete this profile's data",
-    profileBody: (name: string) => `Everything in ${name}. The profile stays, empty, as if new.`,
-    profileButton: "Delete data",
-    demoTitle: "Reset demo data",
-    demoBody: "Throws away your changes to the Demo profile and brings back fresh made-up data.",
-    demoButton: "Reset",
-    allTitle: "Delete everything",
-    allBody: "Every profile and all its data. CoinLeak starts again like a fresh install.",
-    allButton: "Delete everything",
-    confirmProfileTitle: (name: string) => `Delete all data in ${name}?`,
-    confirmAllTitle: "Delete everything?",
-    goesProfile: "All transactions, categories, rules, notes and finance accounts in this profile.",
-    goesAll: "Every profile, with all its transactions, categories, rules, notes and finance accounts, and the list of profiles.",
-    noUndo:
-      "This cannot be undone. CoinLeak never sent your data off this computer, so the only copies are backup files you saved yourself.",
+    hint: "Delete what CoinLeak keeps on this computer.",
+    allTitle: "Delete all CoinLeak data on this computer",
+    allBody: "Working copies, the list of recent files and logs. Your .coinleak files elsewhere are not touched.",
+    allButton: "Delete data",
+    confirmAllTitle: "Delete all CoinLeak data?",
+    goesAll:
+      "Everything in CoinLeak's data folder: working copies, the list of recent files, logs and any old profiles. Your .coinleak files elsewhere are not touched.",
+    noUndo: "This cannot be undone.",
     disk:
       "SSDs and some file systems can keep old copies of deleted files where no app can reach them. Disk encryption (offered when installing Fedora, or BitLocker on Windows) is what protects against that.",
     typeWord: "DELETE",
@@ -1122,6 +1073,10 @@ export const s = {
     okLine: (key: string) => `OK, when it is not greyed out; ${key} for delete`,
     does: {
       help: "Show this list",
+      // spec 56
+      fileOpen: "Open a CoinLeak file",
+      fileNew: "Start a new file",
+      fileSaveCopy: "Save a copy of the file",
       // spec 54
       addCash: "Add cash (on the day of the focused row)",
       update: "Update CoinLeak (when an update is available)",
@@ -1206,6 +1161,7 @@ export const s = {
       listMove: "Move within a list or a grid",
       listJump: "First or last in the list",
       listTab: "On to the next list or box",
+      recentRemove: "Remove a file from the recent list",
       rowToggle: "Select or clear this row",
       rowExtend: "Also select the row above or below",
       deleteRows: "Move to Trash (the selection, or this row)",
@@ -1305,28 +1261,88 @@ export const s = {
   // spec 39, spec 46 A
   backup: {
     title: "Backup and export",
-    hint: "Move your data to another computer, or open your transactions in Excel.",
-    backupTitle: "Export this profile",
-    backupBody: (name: string) =>
-      `One file with everything in ${name}: transactions, categories, rules, notes, budgets, accounts and settings. To bring it back, use Add profile.`,
-    backupButton: "Export profile",
+    hint: "The same actions as the File menu at the bottom of the sidebar.",
+    copyTitle: "Save a copy",
+    copyBody: (name: string) =>
+      `One file with everything in ${name}: transactions, categories, rules, notes, budgets, accounts and settings. CoinLeak keeps working on the open file.`,
     csvTitle: "Export transactions (CSV)",
     csvBody: "For Excel or another spreadsheet. A CSV is not a backup: it cannot bring rules, notes or budgets back.",
     csvButton: "Export CSV",
-    plainTitle: "The backup file is not encrypted",
-    plainBody:
-      "Anyone who opens it can read your transactions. Keep it on your own drive or a USB stick, and share it only with people and devices you trust.",
-    saved: (n: number) => `Exported the profile with ${plural(n, "transaction", "transactions")}`,
+    plainTitle: "CoinLeak files are not encrypted",
     exported: (n: number) => `Exported ${plural(n, "transaction", "transactions")}`,
     showInFolder: "Show in folder",
     showInFolderFailed: "Could not open the folder.",
-    restoredBody: "Sync once to log in to your banks on this computer.",
-    welcomeAsk: "Moving from another computer?",
-    welcomeLink: "Restore a backup",
+    failedCsv: "Failed to export the transactions.",
+  },
+
+  // spec 56: CoinLeak files
+  file: {
+    startNew: "Start new...",
+    open: "Open...",
+    openRecent: "Open recent...",
+    saveCopy: "Save a copy...",
+    exportCsv: "Export transactions as CSV...",
+    showInFolder: "Show in folder",
+    menuLabel: (name: string) => `File menu: ${name}`,
+    demoName: "Demo: made-up numbers",
+    demoHint: "Sync is off. Save a copy to keep it.",
+    demoCopy: "the demo",
+    syncOff: "Demo: made-up numbers. Sync is off in the demo.",
+    saved: "Saved",
+    saving: "Saving…",
+    notSaved: "Not saved yet. CoinLeak keeps trying.",
+    changed: "Changed on another computer",
+    safety:
+      "Anyone who can open this file can read your transactions. A synced folder puts it on that service's servers too.",
+    copySaved: (n: number) => `Saved a copy with ${plural(n, "transaction", "transactions")}`,
+    updated: "Updated from another computer",
+    keptCopy: (name: string) => `This computer's version was saved as ${name}`,
+    cancel: "Cancel",
+    close: "Close",
+    start: {
+      title: "CoinLeak",
+      body: "Open your CoinLeak file, or start a new one.",
+      startNew: "Start new...",
+      open: "Open...",
+      demo: "Try the demo",
+      recent: "Recent",
+      tip: "To use a file on several computers, keep it in a folder your sync tool keeps in step.",
+    },
+    recent: {
+      title: "Open recent",
+      empty: "No files opened yet.",
+      notFound: "Not found",
+      remove: (name: string) => `Remove ${name} from the list`,
+      hint: "Delete removes a file from this list. The file itself stays.",
+    },
+    newFile: {
+      title: (name: string) => `Start "${name}"`,
+      ways: {
+        empty: { label: "Empty", hint: "Nothing in it yet." },
+        file: { label: "From another file", hint: "Take over its transactions, categories or rules." },
+        demo: { label: "Demo data", hint: "Made-up money, to try things on." },
+      },
+    },
+    conflict: {
+      title: "This file was changed on another computer.",
+      body: "Nothing was overwritten, and sync waits until you choose. Using the other version first saves this computer's as a copy next to the file.",
+      theirs: "Use the other computer's version",
+      mine: "Keep this computer's version",
+    },
+    moved: {
+      title: "Your profiles are now CoinLeak files",
+      body: "Your profiles are now CoinLeak files in Documents/CoinLeak. To use one on another computer, move it into a folder your sync tool keeps in step.",
+      failedTitle: "Some profiles were not moved",
+      failed: (names: string) => `Not moved: ${names}. Nothing is lost, and CoinLeak tries again next time.`,
+      ok: "OK",
+    },
     failed: {
-      backup: "Failed to export the profile.",
-      restore: "Failed to restore the backup.",
-      csv: "Failed to export the transactions.",
+      open: "Failed to open the file.",
+      startNew: "Failed to start the new file.",
+      demo: "Failed to open the demo.",
+      saveCopy: "Failed to save a copy.",
+      resolve: "Failed to do that.",
+      recent: "Failed to change the list.",
     },
   },
 
@@ -1337,7 +1353,7 @@ export const s = {
     totalOver: (amount: string) => `Your category budgets are now ${amount} over the total`,
   },
 
-  // spec 41 B, spec 46 A
+  // spec 41 B, spec 46 A, spec 56: a new file from another one
   restoreChoice: {
     title: "What to bring over",
     parts: {
@@ -1356,9 +1372,10 @@ export const s = {
         brought.categories ? "categories and budgets" : null,
         brought.rules === null ? null : plural(brought.rules, "rule", "rules"),
       ];
-      return `Restored: ${parts.filter((p) => p !== null).join(", ")}`;
+      return `Brought over: ${parts.filter((p) => p !== null).join(", ")}`;
     },
     uncategorized: (n: number) => `${plural(n, "transaction arrives", "transactions arrive")} uncategorized.`,
+    syncOnce: "Sync once to log in to your banks on this computer.",
   },
 
   // spec 41 A

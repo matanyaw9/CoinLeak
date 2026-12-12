@@ -17,7 +17,7 @@ newest version.
 
 ![CoinLeak's Home page: money left this month, and budgets](docs/screenshots/home.png)
 
-<sub>All screenshots show the built-in Demo profile: the numbers are made up.</sub>
+<sub>All screenshots show the built-in demo: the numbers are made up.</sub>
 
 ## What you get
 
@@ -50,9 +50,9 @@ Every automatic choice is shown and can be undone.
 
 ![Categories: a tree of categories, each with a budget](docs/screenshots/categories.png)
 
-**Also:** a backup to one file, a CSV for Excel, several profiles (for
-example "Me" and "Home"), a Demo profile to try things on, light and dark
-themes, and everything works from the keyboard (press `?`).
+**Also:** your data is a file you can keep where you like, a CSV for Excel,
+a demo to try things on, light and dark themes, and everything works from
+the keyboard (press `?`).
 
 ## Install on Windows
 
@@ -61,10 +61,10 @@ themes, and everything works from the keyboard (press `?`).
    because CoinLeak is a small free project without a paid signing
    certificate. Click **More info**, then **Run anyway**.
 3. CoinLeak installs for your Windows user (no admin password needed) and
-   opens. It starts on the Demo profile, so you can look around first.
-4. When you are ready, add your own profile and press **Sync**. A browser
-   window opens on your bank's login page; log in there, and CoinLeak
-   downloads your transactions and closes it.
+   opens. Choose **Start new** and say where to keep your file, or **Try
+   the demo** to look around first.
+4. Press **Sync**. A browser window opens on your bank's login page; log in
+   there, and CoinLeak downloads your transactions and closes it.
 
 Sync uses a browser you already have: Chrome, Microsoft Edge (part of
 Windows, unless someone removed it), Brave, Vivaldi or Chromium, in that
@@ -78,11 +78,23 @@ button: download the new installer once and run it over the old one.)
 
 **Uninstall:** Windows Settings, Apps, Installed apps, CoinLeak,
 Uninstall. Your data stays on the computer in case you come back; to
-remove it too, first use Settings, **Delete everything** in CoinLeak.
+remove it too, first use Settings, **Delete all CoinLeak data** in
+CoinLeak, and delete your `.coinleak` files.
 
-**Move to another computer:** Settings, Backup and export, **Export
-profile** saves one file. On the other computer, Settings, Profiles, **Add
-a profile**, **Restore from a .coinleak file**.
+**Your CoinLeak file:** all your money data is one `.coinleak` file, like a
+document. CoinLeak opens the last one you used, saves every change by
+itself, and the File menu at the bottom of the sidebar has **Open**,
+**Start new** and **Save a copy**. Double-clicking a file opens it.
+
+**Several computers:** keep the file in a folder a sync tool already keeps
+in step (Syncthing, Dropbox, OneDrive, Google Drive) and open it on each
+one. If two computers changed it at once, CoinLeak asks which version to
+keep and never silently overwrites one. The file is not encrypted: anyone
+who can open it can read your transactions, and a synced folder puts it on
+that service's servers too.
+
+(Coming from profiles? The first start moves each one into a file in
+`Documents/CoinLeak`.)
 
 **Check the download (optional):** each release has a `SHA256SUMS.txt`.
 In PowerShell, `Get-FileHash .\CoinLeak-Setup.exe` must show the same
@@ -136,13 +148,16 @@ helps us fix it.
   fresh browser profile that cannot see your normal browsing, and it is
   deleted as soon as the download ends. It is set to never offer to save
   your password.
-- **Where your data lives.** On Windows, in `%APPDATA%\CoinLeak\data`: one
-  database file per profile. Nobody else has a copy, including us.
-- **How to delete it.** In CoinLeak, open Settings, then "Danger zone", then
-  "Delete everything". That deletes every profile and all its data. To
-  remove every trace, also uninstall CoinLeak (Windows Settings, Apps) and
-  then delete the folder `%APPDATA%\CoinLeak`, which also holds small window
-  settings such as the theme. Uninstalling alone keeps your data.
+- **Where your data lives.** In your `.coinleak` file, where you chose to
+  keep it, plus a working copy in `%APPDATA%\CoinLeak\data` on Windows.
+  CoinLeak sends it nowhere; a sync tool you point at the folder does.
+- **How to delete it.** In CoinLeak, open Settings, then "Danger zone",
+  then "Delete all CoinLeak data on this computer". That deletes the
+  working copies and logs, not your files: delete those in your file
+  manager. To remove every trace, also uninstall CoinLeak (Windows
+  Settings, Apps) and then delete the folder `%APPDATA%\CoinLeak`, which
+  also holds small window settings such as the theme. Uninstalling alone
+  keeps your data.
 - On a laptop, turn on disk encryption (BitLocker on Windows). It protects
   your data if the computer is lost or stolen, which CoinLeak cannot do by
   itself.

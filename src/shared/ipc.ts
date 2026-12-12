@@ -24,6 +24,8 @@ import type {
   ExclusionState,
   PaidWithState,
   FileSaved,
+  FileNotice,
+  FileState,
   ReportSaved,
   RouteName,
   TroubleshootingReport,
@@ -48,10 +50,7 @@ import type {
   RulesApplied,
   StarterPreview,
   StartersAdded,
-  Profile,
-  ProfileList,
   RestoreKeep,
-  RestoredProfile,
   SyncProgress,
   UpdateState,
   SyncRange,
@@ -175,20 +174,8 @@ export interface IpcContract {
   "rules:starters": { args: undefined; result: StarterPreview };
   /** Adds the chosen starter lists as ordinary list rules, then reapplies. */
   "rules:addStarters": { args: { keys: string[] }; result: StartersAdded };
-  // ---- spec 19: profiles, each with its own database file ----
-  "profiles:list": { args: undefined; result: ProfileList };
-  "profiles:add": { args: { name: string }; result: Profile };
-  "profiles:rename": { args: { id: string; name: string }; result: null };
-  /** Deletes the profile's database file too. Refused for the open profile and the last real one. */
-  "profiles:delete": { args: { id: string }; result: null };
-  /** Opens the other profile's database and reloads the window. Refused while a sync runs. */
-  "profiles:switch": { args: { id: string }; result: null };
-  /** Adds a Demo profile, filled with made-up data ("Demo", "Demo 2", ...). */
-  "profiles:addDemo": { args: undefined; result: Profile };
-  /** Throws this Demo profile's data away and makes it fresh. */
-  "profiles:resetDemo": { args: { id: string }; result: null };
   // ---- spec 20: the cash wallet and rows typed by hand ----
-  /** The profile's cash wallet, or null before the first row is added. */
+  /** The open file's cash wallet, or null before the first row is added. */
   "cash:wallet": { args: undefined; result: CashWallet | null };
   /** Adds a row to the cash wallet, making the wallet on first use. */
   "transactions:addManual": { args: ManualTransactionInput; result: { id: number } };
@@ -200,17 +187,6 @@ export interface IpcContract {
   // ---- spec 23: delete data, how far back a sync goes ----
   /** Every provider that can sync: its limit and the first day the next sync asks for. */
   "sync:ranges": { args: undefined; result: SyncRange[] };
-  /**
-   * Deletes the open profile's database files and opens a fresh empty one
-   * under the same name, then reloads the window. The Demo profile resets
-   * to fresh made-up data instead. Refused while a sync runs.
-   */
-  "profiles:wipeCurrent": { args: undefined; result: null };
-  /**
-   * Deletes every profile's database files, profiles.json and the window's
-   * stored data, then starts like a fresh install. Refused while a sync runs.
-   */
-  "profiles:wipeAll": { args: undefined; result: null };
   // ---- spec 27: budgets ----
   /** Every budgeted category's month and week (Sunday to Saturday) spending. Today is Israel time. */
   "budgets:status": { args: { month: IsoMonth }; result: BudgetStatus };
@@ -236,17 +212,32 @@ export interface IpcContract {
   "files:showSaved": { args: undefined; result: null };
   /** A window failure: a fixed kind and the page it happened on. Main checks both and logs one line. */
   "diag:windowError": { args: { failure: WindowFailure; route: RouteName }; result: null };
-  // ---- spec 39: backup, restore and CSV export (F56). The window never sends a path. ----
-  /** Asks where to save, then writes the open profile to one backup file. Null when the user cancels. */
-  "backup:create": { args: undefined; result: FileSaved | null };
+  // ---- spec 56: CoinLeak files. The window never sends a path: main asks the user and keeps it. ----
+  "file:state": { args: undefined; result: FileState };
+  /** Asks for a `.coinleak` file, checks it and opens it. Nothing on Cancel. */
+  "file:open": { args: undefined; result: null };
+  /** `index` into `FileState.recent`. */
+  "file:openRecent": { args: { index: number }; result: null };
+  "file:removeRecent": { args: { index: number }; result: null };
+  /** Start new, step one: asks where to save. Null when the user cancels. */
+  "file:chooseNew": { args: undefined; result: { name: string } | null };
   /**
-   * Asks for a backup file, checks it, and opens it as a new profile (never over
-   * the open one), without the parts not chosen (spec 41 B; at least one must be).
-   * The window reloads itself after. Null when the user cancels.
-   * Refused while a sync runs.
+   * Start new, step two: writes the chosen file and opens it. From another file,
+   * asks for that file first; false when the user cancels.
    */
-  "backup:restore": { args: RestoreKeep; result: RestoredProfile | null };
-  /** Asks where to save, then writes the profile's transactions as a CSV file. Null when the user cancels. */
+  "file:startNew": { args: { from: "empty" | "demo" } | { from: "file"; keep: RestoreKeep }; result: boolean };
+  /** Opens fresh demo data with no file. */
+  "file:tryDemo": { args: undefined; result: null };
+  /** Asks where to save, then writes a copy; the open file stays in use. Null when the user cancels. */
+  "file:saveCopy": { args: undefined; result: FileSaved | null };
+  /** Opens the file manager at the open file. */
+  "file:showInFolder": { args: undefined; result: null };
+  /** The file was changed elsewhere: take that version (ours is kept beside it) or write ours over it. */
+  "file:resolveConflict": { args: { use: "theirs" | "mine" }; result: null };
+  "file:dismissNotice": { args: { kind: FileNotice["kind"] }; result: null };
+  /** Deletes everything CoinLeak keeps in its data folder. Files elsewhere are not touched. Refused while a sync runs. */
+  "data:wipeAll": { args: undefined; result: null };
+  /** Asks where to save, then writes the open file's transactions as a CSV file. Null when the user cancels. */
   "backup:exportCsv": { args: undefined; result: FileSaved | null };
   // ---- spec 51: in-app updates (F108). Nothing downloads or installs without a click. ----
   /** The current update state. */
@@ -266,6 +257,8 @@ export interface IpcEvents {
   "sync:progress": SyncProgress;
   /** spec 51: every change of the update state. */
   "updates:state": UpdateState;
+  /** spec 56: the open file, its saved state, the recent list or a notice changed. */
+  "file:state": FileState;
 }
 
 export type Channel = keyof IpcContract;
@@ -318,30 +311,31 @@ export const CHANNELS = [
   "rules:addKnownPlace",
   "rules:starters",
   "rules:addStarters",
-  "profiles:list",
-  "profiles:add",
-  "profiles:rename",
-  "profiles:delete",
-  "profiles:switch",
-  "profiles:addDemo",
-  "profiles:resetDemo",
   "cash:wallet",
   "transactions:addManual",
   "transactions:editManual",
   "accounts:balanceChecks",
   // spec 23
   "sync:ranges",
-  "profiles:wipeCurrent",
-  "profiles:wipeAll",
   // spec 27
   "budgets:status",
   "budgets:set",
   // spec 37
   "budgets:plan",
   "budgets:setTotal",
-  // spec 39
-  "backup:create",
-  "backup:restore",
+  // spec 56
+  "file:state",
+  "file:open",
+  "file:openRecent",
+  "file:removeRecent",
+  "file:chooseNew",
+  "file:startNew",
+  "file:tryDemo",
+  "file:saveCopy",
+  "file:showInFolder",
+  "file:resolveConflict",
+  "file:dismissNotice",
+  "data:wipeAll",
   "backup:exportCsv",
   "diag:report",
   "diag:copy",
@@ -363,7 +357,7 @@ export const CHANNELS = [
 type Unlisted = Exclude<Channel, (typeof CHANNELS)[number]>;
 export const EVERY_CHANNEL_LISTED: [Unlisted] extends [never] ? true : Unlisted = true;
 
-export const EVENTS = ["sync:progress", "updates:state"] as const satisfies readonly EventName[];
+export const EVENTS = ["sync:progress", "updates:state", "file:state"] as const satisfies readonly EventName[];
 
 /** What the preload script exposes as `window.coinleak`. */
 export interface CoinLeakBridge {

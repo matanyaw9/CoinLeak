@@ -156,7 +156,7 @@ describe("keys on rows", () => {
 
   it("lists every row key, with the same Delete for Trash", () => {
     const listed = SHORTCUTS.filter((k) => k.listed).map((k) => k.id);
-    expect(listed).toEqual(["listMove", "listJump", "listTab", "rowToggle", "rowExtend", "pickerNew", "rowMenu", "deleteForGood", "chartMonth", "chooserTick", "chooserApply", "chooserRemove", "flowNames", "chartJump", "chartBack", "budgetMove", "budgetSave", "budgetRevert", "budgetRaise", "budgetCancel", "reportRead", "reportClose"]);
+    expect(listed).toEqual(["listMove", "listJump", "listTab", "recentRemove", "rowToggle", "rowExtend", "pickerNew", "rowMenu", "deleteForGood", "chartMonth", "chooserTick", "chooserApply", "chooserRemove", "flowNames", "chartJump", "chartBack", "budgetMove", "budgetSave", "budgetRevert", "budgetRaise", "budgetCancel", "reportRead", "reportClose"]);
     expect(keyFor("deleteRows", false)).toBe("Delete");
     expect(keyFor("deleteForGood", true)).toBe("Delete");
     expect(keyFor("ignoreRows", false)).toBe("I");
@@ -273,5 +273,29 @@ describe("Paid with (spec 55)", () => {
   it("is P on Transactions, listed with its label", () => {
     expect(shortcutFor(press("p"), { mac: false, typing: false, overlay: false })).toBe("paidWith");
     expect(keyFor("paidWith", false)).toBe("P");
+  });
+});
+
+describe("the File keys (spec 56)", () => {
+  const pc: KeyContext = { mac: false, typing: false, overlay: false };
+  const key = (k: string, shiftKey: boolean) => ({ key: k, ctrlKey: true, metaKey: false, altKey: false, shiftKey });
+
+  it("open, start new and save a copy, also from a text box", () => {
+    for (const ctx of [pc, { ...pc, typing: true }]) {
+      expect(shortcutFor(key("o", false), ctx)).toBe("fileOpen");
+      expect(shortcutFor(key("N", true), ctx)).toBe("fileNew");
+      expect(shortcutFor(key("S", true), ctx)).toBe("fileSaveCopy");
+    }
+    expect(shortcutFor(key("n", false), pc)).toBeNull();
+    expect(shortcutFor(key("s", false), pc)).toBeNull();
+  });
+
+  it("wait while a window or menu is open", () => {
+    expect(shortcutFor(key("o", false), { ...pc, overlay: true })).toBeNull();
+  });
+
+  it("are listed with Shift", () => {
+    expect(keyFor("fileNew", false)).toBe("Ctrl+Shift+N");
+    expect(keyFor("fileSaveCopy", true)).toBe("Cmd+Shift+S");
   });
 });

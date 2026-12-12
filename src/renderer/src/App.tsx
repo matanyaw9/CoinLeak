@@ -1,4 +1,4 @@
-// The window's root: query cache, hash router, shared month and sync state,
+// The window's root: query cache, the open file, hash router, month and sync state,
 // the rule editor, tooltips and toasts.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -8,6 +8,7 @@ import { MonthProvider } from "@/lib/month-context";
 import { SyncProvider } from "@/lib/sync";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
+import { FileHost } from "@/components/files/file-host";
 import { AppShell } from "@/components/layout/app-shell";
 import { RuleEditorProvider } from "@/components/rules/rule-editor-provider";
 import { HomePage } from "@/pages/home-page";
@@ -46,16 +47,19 @@ const router = createHashRouter([
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <MonthProvider>
-        <SyncProvider>
-          <TooltipProvider>
-            <RuleEditorProvider>
-              <RouterProvider router={router} />
-            </RuleEditorProvider>
-            <Toaster />
-          </TooltipProvider>
-        </SyncProvider>
-      </MonthProvider>
+      <TooltipProvider>
+        {/* The start screen instead of everything below while no file is open (spec 56). */}
+        <FileHost>
+          <MonthProvider>
+            <SyncProvider>
+              <RuleEditorProvider>
+                <RouterProvider router={router} />
+              </RuleEditorProvider>
+            </SyncProvider>
+          </MonthProvider>
+        </FileHost>
+        <Toaster />
+      </TooltipProvider>
     </QueryClientProvider>
   );
 }

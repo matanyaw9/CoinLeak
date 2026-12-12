@@ -1,16 +1,15 @@
-// App entry: hardening, data folder, database, IPC, and the one window.
+// App entry: hardening, data folder, the open CoinLeak file, IPC, and the one window.
 
 import { app, BrowserWindow, dialog, nativeTheme, session } from "electron";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { openDatabase, type Db } from "@core/db";
-import { createDemoDatabase } from "@core/demo";
 import { ingest } from "@core/ledger";
-import { CodedError, ERROR_MESSAGES, toAppError } from "@shared/errors";
+import { ERROR_MESSAGES, toAppError } from "@shared/errors";
+import { createDocuments, fileFromArgs, type Documents } from "./documents";
 import { createHandlers } from "./handlers";
 import { framesOf, initLog, logEvent } from "./log";
-import { currentProfile, databasePath, DEMO_PROFILE, readProfiles, writeProfiles } from "./profiles";
+import { moveProfiles } from "./profiles";
 import { emit, registerIpc } from "./ipc";
 import { runSync } from "./sync";
 import { removeLeftoverProfiles } from "./sync/browser";
@@ -30,7 +29,7 @@ const here = import.meta.dirname;
 // Dev runs keep their own data so experiments never touch real data.
 if (dev) app.setPath("userData", join(app.getPath("appData"), "CoinLeak-dev"));
 const screenshotRun = dev && Boolean(process.env["COINLEAK_SCREENSHOT"]);
-// Screenshot runs use a fresh temp folder with only a seeded Demo profile, and
+// Screenshot runs use a fresh temp folder with only the demo open, and
 // never open (and migrate) the dev database: a branch build once stamped a
 // migration number main did not have.
 const dataDir =
@@ -49,15 +48,22 @@ app.enableSandbox();
 registerAppScheme();
 hardenAllWebContents(devServerUrl);
 
-let db: Db | undefined;
+let documents: Documents | undefined;
 let mainWindow: BrowserWindow | undefined;
+/** A file a second instance asked for before this one was ready. */
+let waitingFile: string | null = null;
 
 // Dev screenshot runs skip the single-instance lock: it needs a local socket,
 // which sandboxed tooling cannot open. Packaged builds always take the lock.
 if (!screenshotRun && !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event, argv, workingDirectory) => {
+    const file = fileFromArgs(argv, workingDirectory);
+    if (file) {
+      if (documents) documents.openFromOutside(file);
+      else waitingFile = file;
+    }
     // The window can be gone while a quit still waits for the sync to stop.
     if (!mainWindow || mainWindow.isDestroyed()) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
@@ -73,37 +79,45 @@ function failedToStart(e: unknown): void {
   app.quit();
 }
 
-// One database is open at a time: the current profile's (spec 19).
-function getDb(): Db {
-  if (!db) throw new CodedError("DATABASE");
-  return db;
+/** Runs a background file task: a failure is logged by its code, never thrown at Electron. */
+function quietly(task: () => void): void {
+  try {
+    task();
+  } catch (e) {
+    logEvent("file", "check_failed", { code: toAppError(e).code });
+  }
 }
 
-function closeDb(): void {
-  db?.close();
-  db = undefined;
-}
-
-function openCurrentDb(): void {
-  closeDb();
-  db = openDatabase(databasePath(dataDir, currentProfile(readProfiles(dataDir))));
+/**
+ * The first start with files: profiles become files in Documents/CoinLeak
+ * (spec 56). Dev and screenshot runs never write into the real folder.
+ */
+function moveOldProfiles(docs: Documents): void {
+  const folder = screenshotRun
+    ? join(dataDir, "documents")
+    : join(app.getPath("documents"), dev ? "CoinLeak-dev" : "CoinLeak");
+  const move = moveProfiles(dataDir, folder);
+  if (move) docs.takeMoved(move);
 }
 
 function start(): void {
   hardenSession(session.defaultSession, devServerUrl);
   serveAppFiles(join(here, "../renderer"));
-  // Screenshot runs show the real app on made-up data: only a Demo profile.
-  if (screenshotRun) {
-    createDemoDatabase(databasePath(dataDir, DEMO_PROFILE), new Date());
-    writeProfiles(dataDir, { current: DEMO_PROFILE.id, profiles: [DEMO_PROFILE] });
-  }
   // A quit mid-sync can leave a browser profile with bank cookies. Before any
   // sync can run, remove them all. Not on screenshot runs: they hold no lock,
   // so a sync of another running copy could own one.
   if (!screenshotRun) removeLeftoverProfiles();
-  openAtStartup(openCurrentDb);
+
+  const docs = createDocuments({
+    dataDir,
+    isSyncing: () => sync.isRunning(),
+    onReplaced: () => mainWindow?.webContents.reload(),
+    onState: (state) => {
+      if (mainWindow && !mainWindow.isDestroyed()) emit(mainWindow.webContents, "file:state", state);
+    },
+  });
   const sync = createSyncService({
-    getDb,
+    getDb: () => docs.getDb(),
     runSync,
     ingest,
     emit: (progress) => {
@@ -112,6 +126,17 @@ function start(): void {
       if (mainWindow && !mainWindow.isDestroyed()) emit(mainWindow.webContents, "sync:progress", progress);
     },
   });
+  // Screenshot runs show the real app on made-up data: only the demo.
+  if (screenshotRun) {
+    openAtStartup(() => docs.openDemo());
+  } else {
+    openAtStartup(() => moveOldProfiles(docs));
+    openAtStartup(() => docs.openAtStart(waitingFile ?? fileFromArgs(process.argv, process.cwd())));
+  }
+  documents = docs;
+  const timer = setInterval(() => quietly(() => docs.tick()), 500);
+  app.on("browser-window-focus", () => quietly(() => docs.check()));
+
   app.on("before-quit", quitAfterSync(sync, () => app.quit()));
   // spec 51: in-app updates, only in the installed Windows app and the Linux AppImage (never in dev or screenshot runs).
   const updates = createUpdates({
@@ -122,7 +147,12 @@ function start(): void {
       if (mainWindow && !mainWindow.isDestroyed()) emit(mainWindow.webContents, "updates:state", state);
     },
   });
-  app.on("will-quit", () => updates.stop());
+  app.on("will-quit", () => {
+    updates.stop();
+    clearInterval(timer);
+    // Not on window-all-closed: a running sync may still be saving what it downloaded.
+    quietly(() => docs.close());
+  });
   const handlers = createHandlers({
     version: app.getVersion(),
     dataDir,
@@ -130,9 +160,7 @@ function start(): void {
     releaseBuild: __COINLEAK_RELEASE__,
     sync,
     updates,
-    getDb,
-    openCurrentDb,
-    closeDb,
+    documents: docs,
     reloadWindow: () => mainWindow?.webContents.reload(),
     // "Delete everything" (spec 23): what the window kept in Electron's own storage.
     clearWindowStorage: async () => {
@@ -193,5 +221,3 @@ function createWindow(): BrowserWindow {
 }
 
 app.on("window-all-closed", () => app.quit());
-// Not on window-all-closed: a running sync may still be saving what it downloaded.
-app.on("will-quit", closeDb);
