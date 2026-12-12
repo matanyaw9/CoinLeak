@@ -21,6 +21,7 @@
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "sync:try": "tsx --tsconfig tsconfig.node.json scripts/sync-try.ts",
     "desktop:install": "tsx --tsconfig tsconfig.node.json scripts/desktop-install.ts",
+    "desktop:uninstall": "tsx --tsconfig tsconfig.node.json scripts/desktop-uninstall.ts",
     "dist:win": "bash scripts/dist-win.sh",
     "shot": "electron . --no-sandbox --ozone-platform=headless --ozone-override-screen-size=1440,900"
   },

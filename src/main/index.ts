@@ -28,6 +28,8 @@ const here = import.meta.dirname;
 
 // Dev runs keep their own data so experiments never touch real data.
 if (dev) app.setPath("userData", join(app.getPath("appData"), "CoinLeak-dev"));
+// Spec 58: a dev run is "coinleak-dev" to the desktop, so it never groups with the installed app.
+if (dev && process.platform === "linux") app.setDesktopName("coinleak-dev.desktop");
 const screenshotRun = dev && Boolean(process.env["COINLEAK_SCREENSHOT"]);
 // Screenshot runs use a fresh temp folder with only the demo open, and
 // never open (and migrate) the dev database: a branch build once stamped a
