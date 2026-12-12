@@ -1480,6 +1480,40 @@ export const s = {
       reportClose: "Close the report",
     } as Record<string, string>,
   },
+
+  // spec 58: install and uninstall
+  install: {
+    title: "Install CoinLeak?",
+    bodyStart: "CoinLeak moves to your Applications folder (",
+    folder: "~/Applications",
+    bodyEnd: ") and appears in your app launcher. Double-clicking a .coinleak file opens it. Nothing outside your home folder changes.",
+    install: "Install",
+    notNow: "Not now",
+    done: "CoinLeak is installed",
+    failed: "Failed to install CoinLeak.",
+    problems: {
+      target_taken: "There is already a CoinLeak.AppImage in ~/Applications that CoinLeak did not put there. Rename or delete it, then try again.",
+      outside_home: "Your launcher folder (XDG_DATA_HOME) is outside your home folder, so nothing was changed.",
+    },
+    section: "Install and uninstall",
+    installed: "Installed in ~/Applications, in your app launcher.",
+    notInstalled: "Not installed: CoinLeak is not in your app launcher.",
+    uninstallButton: "Uninstall CoinLeak...",
+    devStart: "This is the dev checkout. ",
+    devCommand: "npm run desktop:uninstall",
+    devEnd: " removes its launcher entry.",
+    windowsHint: "Uses Windows' own uninstaller. Your .coinleak files stay.",
+    windowsBody: "Windows' uninstaller opens and CoinLeak closes. Your .coinleak files stay where you saved them.",
+    confirmTitle: "Uninstall CoinLeak?",
+    removes: "This removes:",
+    groups: { app: "The app", entry: "The launcher entry", icons: "The icons", fileType: "The .coinleak file type" },
+    filesStay: "Your CoinLeak files stay where you saved them.",
+    deleteData: "Also delete CoinLeak's settings and working copies",
+    unsaved: "Some changes have not reached their file yet. Open that file so it can save, or leave the box unticked.",
+    confirm: "Uninstall",
+    cancel: "Cancel",
+    uninstallFailed: "Failed to uninstall CoinLeak.",
+  },
 };
 
 export type Strings = typeof s;
