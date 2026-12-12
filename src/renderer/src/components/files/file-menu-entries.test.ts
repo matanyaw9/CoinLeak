@@ -17,6 +17,13 @@ describe("the File menu", () => {
     expect(fileMenuEntries(false, false).some((e) => e.disabled)).toBe(false);
   });
 
+  it("offers the data from before only while some is left", () => {
+    expect(fileMenuEntries(false, false).map((e) => e.action)).not.toContain("oldData");
+    const entries = fileMenuEntries(false, false, true);
+    expect(entries.map((e) => e.action).indexOf("oldData")).toBe(3);
+    expect(entries[3]?.label).toBe(s.file.old.menu);
+  });
+
   it("uses Cmd on a Mac, and the demo has no folder to show", () => {
     const entries = fileMenuEntries(true, true);
     expect(entries.find((e) => e.action === "open")?.keys).toBe("Cmd+O");

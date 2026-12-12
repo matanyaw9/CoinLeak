@@ -13,6 +13,7 @@ import {
   FlaskConical,
   Folder,
   FolderOpen,
+  HardDriveDownload,
   type LucideIcon,
 } from "lucide-react";
 import type { OpenFile } from "@shared/types";
@@ -29,22 +30,25 @@ const ICONS: Record<FileAction, LucideIcon> = {
   startNew: FilePlus2,
   open: FolderOpen,
   recent: Clock,
+  oldData: HardDriveDownload,
   saveCopy: FileDown,
   exportCsv: FileSpreadsheet,
   showInFolder: Folder,
 };
 
 export function FileMenu() {
-  const file = useFileState().data?.open;
-  const { startNew, showRecent } = useFileWindows();
-  // Screenshot aid: `?shot=file-menu` shows the menu open.
-  const [open, setOpen] = useState(hashParam("shot") === "file-menu");
+  const state = useFileState().data;
+  const file = state?.open;
+  const { startNew, showRecent, showStart } = useFileWindows();
+  // Screenshot aid: `?shot=file-menu` and `?shot=old-menu` show the menu open.
+  const [open, setOpen] = useState(["file-menu", "old-menu"].includes(hashParam("shot") ?? ""));
   if (!file) return <div className="h-[66px]" />;
 
   const run: Record<FileAction, () => void> = {
     startNew,
     open: openFile,
     recent: showRecent,
+    oldData: showStart,
     saveCopy: () => void saveCopy(),
     exportCsv: () => void exportCsv(),
     showInFolder,
@@ -82,7 +86,7 @@ export function FileMenu() {
       <Menu.Portal>
         <Menu.Positioner className="isolate z-50" side="top" align="start" sideOffset={6}>
           <Menu.Popup className="z-50 min-w-72 origin-(--transform-origin) rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg shadow-black/10 outline-none transition-[opacity,scale] duration-150 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 dark:shadow-black/40">
-            {fileMenuEntries(file.demo, isMac()).map((entry) => {
+            {fileMenuEntries(file.demo, isMac(), (state?.oldProfiles.length ?? 0) > 0).map((entry) => {
               const Icon = ICONS[entry.action];
               return (
                 <Fragment key={entry.action}>
