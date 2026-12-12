@@ -1,0 +1,7 @@
+{
+  "name": "electron-builder-squirrel-windows",
+  "version": "26.18.0-none",
+  "description": "Empty stand-in: CoinLeak builds an NSIS installer, never Squirrel.Windows. The real package pulls in deprecated libraries (rimraf 2, glob 7, inflight).",
+  "license": "MIT",
+  "main": "index.js"
+}

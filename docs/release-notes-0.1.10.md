@@ -31,7 +31,7 @@
   count money a friend paid you back as less spending, give it the
   purchase's category: it counts as a refund. Rows you linked before keep
   their category.
-- **Updated libraries** with security fixes (React Router and others).
+- **Updated libraries** with security fixes (React Router, the build tools and others). A fresh install no longer warns about deprecated packages.
 
 ### Update
 
