@@ -61,8 +61,7 @@ import { useRuleEditor } from "@/components/rules/rule-editor-provider";
 import { checkState, keyTargets } from "@/components/transactions/selection";
 import { focusedRowId, useSelection } from "@/components/transactions/use-selection";
 import { DayHeader, SelectBox } from "@/components/transactions/day-header";
-import { canPayBack, rowMenu, sharedPaidWith, type RowMenuActions } from "@/components/transactions/row-menu-entries";
-import { NotPaidBackDialog, PaidBackDialog } from "@/components/transactions/paid-back-dialog";
+import { rowMenu, sharedPaidWith, type RowMenuActions } from "@/components/transactions/row-menu-entries";
 import { offerRule } from "@/components/transactions/rule-offer";
 import { useDemoShot } from "@/components/transactions/demo-shot";
 import { ManualDialog, announceCash } from "@/components/transactions/manual-dialog";
@@ -190,9 +189,6 @@ export function TransactionsPage() {
     return () => clearTimeout(id);
   }, [shotName, listed]);
 
-  // spec 36: the row whose Paid back (or Not paid back) dialog is open.
-  const [paidBack, setPaidBack] = useState<Row | null>(null);
-  const paidBackHint = usePaidBackShot(rows, setPaidBack);
   useRowKeysShot(rows, selection.set);
   usePaidWithShot(rows, selection.set, setPaidWithOpen);
   useCashShots(rows, () => addCashOn(null), showCash);
@@ -229,7 +225,6 @@ export function TransactionsPage() {
     addKnownPlace,
     openNote: setNoteRow,
     editCash: (row) => setCashForm({ open: true, row, date: null }),
-    openPaidBack: setPaidBack,
     setPaidWith: paidWith.set,
     setIgnored: rowActions.setIgnored,
     trash: rowActions.trash,
@@ -408,7 +403,7 @@ export function TransactionsPage() {
                       onCategory={onRowCategory}
                       menu={() => menuFor(row)}
                       menuOpen={shot.menuRow === row.id}
-                      hintOpen={shot.hintRow === row.id || paidBackHint === row.id}
+                      hintOpen={shot.hintRow === row.id}
                       showDate={!byDay}
                       onFilterCategory={(id) => setView(onlyCategory(view, id))}
                       noteOpen={noteRow === row.id}
@@ -460,42 +455,8 @@ export function TransactionsPage() {
         onShow={showCash}
         index={index}
       />
-      {paidBack &&
-        (paidBack.paidBackFor ? (
-          <NotPaidBackDialog key={paidBack.id} row={paidBack} onClose={() => setPaidBack(null)} />
-        ) : (
-          <PaidBackDialog key={paidBack.id} row={paidBack} onClose={() => setPaidBack(null)} />
-        ))}
     </Page>
   );
-}
-
-/**
- * Screenshot aid (dev start route only, see lib/shot.ts): `?shot=paid-back`
- * opens the Paid back dialog on the first row that can pay back a purchase,
- * and `?shot=paid-back-hint` shows the first linked row's hover card.
- * Returns that row's id, for its `hintOpen`.
- */
-function usePaidBackShot(rows: Row[], open: (row: Row) => void): number | null {
-  const shot = useShot();
-  const [hintRow, setHintRow] = useState<number | null>(null);
-  const ready = rows.length > 0;
-  useEffect(() => {
-    if (!ready || (shot !== "paid-back" && shot !== "paid-back-hint")) return;
-    const id = setTimeout(() => {
-      const moneyIn = rows.find(canPayBack);
-      if (shot === "paid-back" && moneyIn) open(moneyIn);
-      const linked = rows.find((r) => r.paidBackFor);
-      if (shot === "paid-back-hint" && linked) {
-        document.querySelector(`[data-row-id="${linked.id}"]`)?.scrollIntoView({ block: "center" });
-        setHintRow(linked.id);
-      }
-    }, 400);
-    return () => clearTimeout(id);
-    // Once per load: refreshed rows must not repeat it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shot, ready]);
-  return hintRow;
 }
 
 /**

@@ -63,8 +63,6 @@ import type {
   ThisMonth,
   PeriodTrend,
   MonthNet,
-  PaidBackResult,
-  TransactionRow,
 } from "./types";
 import type { Result } from "./errors";
 
@@ -227,13 +225,6 @@ export interface IpcContract {
   "budgets:plan": { args: { month: IsoMonth }; result: BudgetPlan };
   /** Sets the month's total budget in agorot, or clears it with null. Refused below the top budgets' sum. */
   "budgets:setTotal": { args: { total: Agorot | null }; result: BudgetChange };
-  // ---- spec 33: paid back for a purchase (F65) ----
-  /** Purchases counting as spending from 60 days before to 7 days after the row, newest first, at most 50. */
-  "transactions:paidBackCandidates": { args: { rowId: number; text?: string }; result: TransactionRow[] };
-  /** The money-in row takes the purchase's category (as set by hand) and remembers it. Refusals are fixed codes. */
-  "transactions:markPaidBack": { args: { rowId: number; purchaseId: number }; result: PaidBackResult };
-  /** Removes the link and the category: the row is back in Needs review. */
-  "transactions:clearPaidBack": { args: { rowId: number }; result: { updated: number } };
   // ---- spec 47: troubleshooting log and report (F101). Main keeps the text; the window never sends it back. ----
   /** Builds the report from the log and fixed facts, and keeps it as the one Copy and Save use. */
   "diag:report": { args: undefined; result: TroubleshootingReport };
@@ -348,10 +339,6 @@ export const CHANNELS = [
   // spec 37
   "budgets:plan",
   "budgets:setTotal",
-  // spec 33
-  "transactions:paidBackCandidates",
-  "transactions:markPaidBack",
-  "transactions:clearPaidBack",
   // spec 39
   "backup:create",
   "backup:restore",

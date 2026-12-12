@@ -121,8 +121,6 @@ export interface TransactionRow {
   source?: TxnSource;
   /** spec 20: a bank cash withdrawal counted as money moved into the cash wallet. Set by core. */
   movedToCash?: boolean;
-  /** spec 33: the purchase this money in pays back part of, or null. Set by core. */
-  paidBackFor?: PaidBackLink | null;
   /** A card bill: the card account it pays (matched), or the one card a "card bill?" line can be for, or null. Set by core. */
   paysCardAccountId?: number | null;
   /** spec 55: how it was paid, or null for not set. A label only: no total changes. Set by core. */
@@ -921,25 +919,6 @@ export interface SyncScope {
   /** The first day asked for. Null when a full sync takes all the bank allows. */
   from: IsoDate | null;
 }
-
-// ---- spec 33: paid back for a purchase (F65) ----
-
-/** The purchase a money-in row pays back part of. */
-export interface PaidBackLink {
-  id: number;
-  description: string;
-  date: IsoDate;
-  /** The purchase's amount: negative, money out. */
-  amount: Agorot;
-}
-
-/**
- * Why core refused to link a pay-back. Fixed codes; the window words them.
- * `purchase_uncategorized`: the user categorizes the purchase first.
- */
-export type PaidBackProblem = "not_money_in" | "not_a_purchase" | "purchase_uncategorized";
-
-export type PaidBackResult = { ok: true } | { ok: false; problem: PaidBackProblem };
 
 // ---- spec 37: budgets page (F73) ----
 

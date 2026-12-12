@@ -255,9 +255,8 @@ function handOver(db: Db, ruleId: number, rule: RuleInput, ids: number[]): void 
          AND id NOT IN (SELECT transaction_id FROM rule_exceptions WHERE rule_id = ?)`,
     )
     .all(JSON.stringify(ids), ruleId) as unknown as MatchRow[];
-  // The rule changes the category, so a pay-back link (spec 33) ends too.
   const release = db.prepare(
-    "UPDATE transactions SET category_id = NULL, category_source = 'rule', paid_back_for = NULL WHERE id = ?",
+    "UPDATE transactions SET category_id = NULL, category_source = 'rule' WHERE id = ?",
   );
   const inside = categoryAndBelow(db, rule.setCategoryId);
   for (const r of rows) {

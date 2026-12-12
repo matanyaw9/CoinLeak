@@ -15,7 +15,6 @@ function actions(): RowMenuActions {
     addKnownPlace: vi.fn(),
     openNote: vi.fn(),
     editCash: vi.fn(),
-    openPaidBack: vi.fn(),
     setPaidWith: vi.fn(),
     setIgnored: vi.fn(),
     trash: vi.fn(),
@@ -67,40 +66,6 @@ describe("row menu entries", () => {
     expect(entry(menu, "ignore")?.label).toBe(s.rowMenu.countAgain);
     entry(menu, "ignore")?.onSelect();
     expect(act.setIgnored).toHaveBeenCalledWith([ignored], false, undefined);
-  });
-});
-
-// Spec 33: money in can be marked as paid back for a purchase, and unmarked.
-describe("paid back entries", () => {
-  // Spec 36: the page opens the dialog, as it does the note box.
-  it("money in offers it, and the page opens its dialog for that row", () => {
-    const moneyIn = row(1, { amount: 5000, flow: "income", status: "completed" });
-    const act = actions();
-    const menu = rowMenu(moneyIn, [moneyIn], index, act);
-    expect(keys(menu)).toEqual(["rule", "note", "paidBack", "paidWith", "ignore", "trash"]);
-    const paidBack = entry(menu, "paidBack");
-    expect(paidBack?.label).toBe(s.paidBack.menu);
-    paidBack?.onSelect();
-    expect(act.openPaidBack).toHaveBeenCalledWith(moneyIn);
-  });
-
-  it("a linked row offers Not paid back instead, through the same page action", () => {
-    const link = { id: 9, description: "Pizza", date: "2026-03-01", amount: -10000 };
-    const linked = row(1, { amount: 5000, flow: "refund", categoryId: 2, paidBackFor: link });
-    const act = actions();
-    const menu = rowMenu(linked, [linked], index, act);
-    expect(keys(menu)).toEqual(["rule", "known", "note", "notPaidBack", "paidWith", "ignore", "trash"]);
-    expect(entry(menu, "notPaidBack")?.label).toBe(s.paidBack.clear);
-    entry(menu, "notPaidBack")?.onSelect();
-    expect(act.openPaidBack).toHaveBeenCalledWith(linked);
-  });
-
-  it("not for money out, card bills, gone rows or a selection", () => {
-    const has = (r: TransactionRow, targets = [r]) => keys(rowMenu(r, targets, index, actions())).includes("paidBack");
-    expect(has(row(1, { amount: -5000, flow: "spending" }))).toBe(false);
-    expect(has(row(1, { amount: 5000, flow: "internal" }))).toBe(false);
-    expect(has(row(1, { amount: 5000, flow: "gone", status: "gone" }))).toBe(false);
-    expect(has(row(1, { amount: 5000, flow: "income" }), [row(1, { amount: 5000 }), row(2, { amount: 10 })])).toBe(false);
   });
 });
 

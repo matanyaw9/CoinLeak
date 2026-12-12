@@ -27,7 +27,6 @@ import { groupFlow, monthlyNet, periodCurves, periodCurveSum, periodFlow, period
 import { addManualTransaction, editManualTransaction, getCashWallet } from "@core/ledger";
 import { balanceChecks, restoreInternal } from "@core/ledger";
 import { budgetPlan, budgetStatus, israelToday, setBudget, setBudgetTotal } from "@core/ledger";
-import { clearPaidBack, markPaidBack, paidBackCandidates } from "@core/ledger";
 import {
   addKnownPlace,
   addStarters,
@@ -180,9 +179,6 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     "budgets:plan": ({ month }) => budgetPlan(getDb(), { month, today: israelToday(now()) }),
     "budgets:setTotal": ({ total }) => setBudgetTotal(getDb(), total),
     // spec 33: paid back for a purchase
-    "transactions:paidBackCandidates": (args) => paidBackCandidates(getDb(), args),
-    "transactions:markPaidBack": (args) => markPaidBack(getDb(), args),
-    "transactions:clearPaidBack": (args) => clearPaidBack(getDb(), args),
     "accounts:setSyncing": ({ ids, enabled }) => setAccountsSyncing(getDb(), ids, enabled),
     "settings:get": ({ key }) => getSetting(getDb(), key),
     "settings:set": (entry) => {

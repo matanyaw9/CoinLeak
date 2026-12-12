@@ -20,7 +20,6 @@ const HEADER = [
   "Status",
   "Ignored",
   "Card bill",
-  "Paid back",
 ];
 
 interface Row {
@@ -34,7 +33,6 @@ interface Row {
   status: string;
   excluded: number;
   internal: number;
-  paid_back_for: number | null;
 }
 
 export function exportTransactionsCsv(db: Db): { text: string; rows: number } {
@@ -44,7 +42,7 @@ export function exportTransactionsCsv(db: Db): { text: string; rows: number } {
     .prepare(
       `WITH ledger AS (${LEDGER_SQL})
        SELECT date, processed_date, account_id, description, amount, category_id, note, status,
-         excluded, internal, paid_back_for
+         excluded, internal
        FROM ledger WHERE flow NOT IN ('trashed', 'gone')
        ORDER BY date DESC, id DESC`,
     )
@@ -60,7 +58,6 @@ export function exportTransactionsCsv(db: Db): { text: string; rows: number } {
     safeText(r.status),
     r.excluded === 1 ? "yes" : "",
     r.internal === 1 ? "yes" : "",
-    r.paid_back_for !== null ? "yes" : "",
   ]);
   const text = [HEADER, ...lines].map((fields) => fields.map(quote).join(",")).join(CRLF);
   return { text: `${BOM}${text}${CRLF}`, rows: rows.length };

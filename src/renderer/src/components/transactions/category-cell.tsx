@@ -3,18 +3,16 @@
 // pencil next to it opens the picker. No category: the picker button.
 // Spec 33: a row paid back for a purchase names the purchase on hover.
 
-import { ChevronDown, HandCoins, Pencil, WandSparkles } from "lucide-react";
+import { ChevronDown, Pencil, WandSparkles } from "lucide-react";
 import type { Category, TransactionRow as Row } from "@shared/types";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
-import { formatDayShort, ils } from "@/lib/format";
 import { colorOf, type CategoryIndex } from "@/lib/categories";
 import { useRules } from "@/lib/hooks";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useRuleEditor } from "@/components/rules/rule-editor-provider";
 import { CategoryPicker } from "./category-picker";
 import { categoryOrigin, originText } from "./origin";
-import { isolated } from "./paid-back-dialog";
 
 export function CategoryCell({
   row,
@@ -59,7 +57,6 @@ export function CategoryCell({
 
   const origin = categoryOrigin(row, rules.data);
   const rule = origin.kind === "rule" ? origin.rule : null;
-  const paidBack = row.paidBackFor;
   const showHint = hintOpen ?? false;
   return (
     <div className="flex min-w-0 items-center">
@@ -75,23 +72,13 @@ export function CategoryCell({
         >
           <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: colorOf(category) }} />
           <span className="truncate">{category.name}</span>
-          {paidBack && <HandCoins className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.75} />}
         </TooltipTrigger>
         {/* Hidden screenshot runs never advance animations; demo shots skip them. */}
         <TooltipContent side="top" className={cn(showHint && "!animate-none")}>
-          {paidBack ? (
-            <span className="flex items-center gap-1.5 font-medium">
-              <HandCoins className="size-3 shrink-0" strokeWidth={2.25} />
-              <span>
-                {s.paidBack.tooltip(isolated(paidBack.description), formatDayShort(paidBack.date), ils(-paidBack.amount))}
-              </span>
-            </span>
-          ) : (
-            <span className="flex items-center gap-1.5 font-medium">
+          <span className="flex items-center gap-1.5 font-medium">
               {origin.kind === "rule" && <WandSparkles className="size-3 shrink-0" strokeWidth={2.25} />}
               <span dir="auto">{originText(origin)}</span>
             </span>
-          )}
           {rule && (
             <button
               type="button"

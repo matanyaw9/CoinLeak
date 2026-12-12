@@ -15,7 +15,6 @@ import {
   listAccounts,
   listCategories,
   listTransactions,
-  markPaidBack,
   setAccountsSyncing,
   setBudget,
   setBudgetTotal,
@@ -127,10 +126,10 @@ export function seedDemo(db: Db, today: Date): void {
     addManualTransaction(db, { date, amount: c.amount, description: c.description, categoryId: category, note: c.note ?? null }, now);
   }
 
-  // spec 33: the friend's Bit payment is marked as paid back for that pizza.
+  // A friend's Bit payment for half the pizza takes its category, so it counts as a refund.
   const pizza = listTransactions(db, { search: PIZZA_MEMO })[0];
   const payBack = listTransactions(db, { search: "העברה מ-BIT" })[0];
-  if (pizza && payBack) markPaidBack(db, { rowId: payBack.id, purchaseId: pizza.id }, now);
+  if (pizza?.categoryId && payBack) updateTransactions(db, [payBack.id], { categoryId: pizza.categoryId }, now);
 
   addBudgets(db, todayIso);
 }

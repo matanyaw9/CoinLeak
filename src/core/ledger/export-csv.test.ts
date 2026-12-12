@@ -11,7 +11,7 @@ import { ingest } from "./ingest";
 import { updateTransactions } from "./edits";
 import { trashTransactions } from "./trash";
 
-const HEADER = "Date,Charged on,Account,Description,Amount,Category,Note,Status,Ignored,Card bill,Paid back";
+const HEADER = "Date,Charged on,Account,Description,Amount,Category,Note,Status,Ignored,Card bill";
 
 /** A small RFC 4180 reader, to check that what we write reads back the same. */
 function parse(text: string): string[][] {
@@ -72,7 +72,7 @@ function ledger(): Db {
         txn({ date: "2026-03-07", amount: -2000, description: "Pending coffee", status: "pending" }),
         txn({ date: "2026-03-06", amount: -3000, description: "Ignored gym" }),
         txn({ date: "2026-03-05", amount: -500000, description: "Card bill" }),
-        txn({ date: "2026-03-04", amount: 2500, description: "Paid back by a friend" }),
+        txn({ date: "2026-03-04", amount: 2500, description: "Money from a friend" }),
         txn({ date: "2026-03-03", amount: -700, description: "Trashed snack" }),
         txn({ date: "2026-03-02", amount: -800, description: "Gone pending", status: "pending" }),
       ]),
@@ -81,10 +81,6 @@ function ledger(): Db {
   );
   updateTransactions(db, [idOf(db, "Ignored gym")], { excluded: true });
   setInternalByUser(db, [idOf(db, "Card bill")], true);
-  db.prepare("UPDATE transactions SET paid_back_for = ? WHERE id = ?").run(
-    idOf(db, "סופר, שופרסל"),
-    idOf(db, "Paid back by a friend"),
-  );
   trashTransactions(db, [idOf(db, "Trashed snack")]);
   db.prepare("UPDATE transactions SET gone_at = ? WHERE id = ?").run(NOW.toISOString(), idOf(db, "Gone pending"));
   return db;
@@ -117,11 +113,9 @@ describe("exportTransactionsCsv", () => {
       Status: "completed",
       Ignored: "",
       "Card bill": "",
-      "Paid back": "",
     });
     expect(byDescription(db, "Pending coffee")["Status"]).toBe("pending");
     expect(byDescription(db, "Card bill")["Card bill"]).toBe("yes");
-    expect(byDescription(db, "Paid back by a friend")["Paid back"]).toBe("yes");
   });
 
   it("quotes commas, quotes and line breaks (RFC 4180)", () => {
