@@ -27,6 +27,11 @@
 - **Left this month no longer takes off money moved to savings,** so it
   matches the summary above it. Savings moves are still shown on the line
   under it.
+- **Linux: CoinLeak installs itself, and uninstalls cleanly.** Running the
+  AppImage offers to move it to `~/Applications` and add it to your app
+  launcher. Settings, **Install and uninstall** removes exactly what was
+  added (on Windows it opens Windows' uninstaller). Your `.coinleak` files
+  stay.
 - **"Paid back for a purchase" is gone.** It could crash the window. To
   count money a friend paid you back as less spending, give it the
   purchase's category: it counts as a refund. Rows you linked before keep

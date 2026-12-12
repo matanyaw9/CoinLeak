@@ -76,10 +76,11 @@ Nothing downloads or installs until you click. To check by hand: Settings,
 About, **Check for updates**. (Versions before 0.1.3 do not have the
 button: download the new installer once and run it over the old one.)
 
-**Uninstall:** Windows Settings, Apps, Installed apps, CoinLeak,
-Uninstall. Your data stays on the computer in case you come back; to
-remove it too, first use Settings, **Delete all CoinLeak data** in
-CoinLeak, and delete your `.coinleak` files.
+**Uninstall:** in CoinLeak, Settings, **Install and uninstall**; or in
+Windows, Settings, Apps, Installed apps, CoinLeak, Uninstall. Your data
+stays on the computer in case you come back; to remove it too, first use
+Settings, **Delete all CoinLeak data** in CoinLeak, and delete your
+`.coinleak` files.
 
 **Your CoinLeak file:** all your money data is one `.coinleak` file, like a
 document. CoinLeak opens the last one you used, saves every change by
@@ -103,15 +104,25 @@ public log.
 
 ## Install on Linux
 
-1. [Download `CoinLeak.AppImage`](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak.AppImage)
-   and keep it somewhere that stays, for example `~/Applications/`.
-2. Make it runnable: `chmod +x ~/Applications/CoinLeak.AppImage`, then
-   double-click it or run it. If it says something about FUSE, install
-   your system's `fuse2` package (Arch and CachyOS: `sudo pacman -S fuse2`;
-   Ubuntu and Debian: `sudo apt install libfuse2`).
-3. Updates work like on Windows: the **Update** button in the sidebar,
+1. [Download `CoinLeak.AppImage`](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak.AppImage).
+2. Make it runnable: `chmod +x CoinLeak.AppImage`, then double-click it or
+   run it. If it says something about FUSE, install your system's `fuse2`
+   package (Arch and CachyOS: `sudo pacman -S fuse2`; Ubuntu and Debian:
+   `sudo apt install libfuse2`).
+3. CoinLeak asks **Install CoinLeak?** Say **Install**: the file moves to
+   `~/Applications`, CoinLeak appears in your app launcher and a
+   double-click on a `.coinleak` file opens it. No password, and nothing
+   outside your home folder changes. If you say **Not now**, it is in
+   Settings, **Install and uninstall**, whenever you like.
+4. Updates work like on Windows: the **Update** button in the sidebar,
    then **Restart to update**. It replaces the AppImage file in place, with
    no password.
+
+**Uninstall:** Settings, **Install and uninstall**, **Uninstall
+CoinLeak...**. It lists exactly what it will remove: the app file, the
+launcher entry, the icons and the `.coinleak` file type. Your `.coinleak`
+files stay where you saved them, and so do CoinLeak's settings and working
+copies (in `~/.config/coinleak`) unless you tick the box to delete them too.
 
 Sync uses your installed Chrome, Chromium or another Chromium browser
 (not the Snap one). Your data lives in `~/.config/coinleak/data`.
@@ -244,10 +255,13 @@ installed. Run this once from the checkout you start CoinLeak from:
 npm run desktop:install
 ```
 
-It writes `~/.local/share/applications/coinleak.desktop` (which runs this
-checkout's `npm run dev`) and the icons under `~/.local/share/icons/hicolor/`,
-for your user only. Start CoinLeak from the app grid or with `npm run dev`.
-Run it again if you move the checkout. The icon files live in `build/`
+It writes `~/.local/share/applications/coinleak-dev.desktop` ("CoinLeak
+(dev)", which runs this checkout's `npm run dev`), the icons under
+`~/.local/share/icons/hicolor/` and the `.coinleak` file type, for your user
+only. It sits beside an installed CoinLeak without touching it. Start it from
+the app grid or with `npm run dev`. Run it again if you move the checkout.
+`npm run desktop:uninstall` removes it again; the icons and file type stay
+while an installed CoinLeak uses them. The icon files live in `build/`
 (`scripts/make-icons.sh` renders them from `build/icon.svg`).
 
 ## How it is built
