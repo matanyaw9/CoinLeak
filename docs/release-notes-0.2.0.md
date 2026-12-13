@@ -1,4 +1,4 @@
-**CoinLeak 0.1.10: CoinLeak files, clearer card bills**
+**CoinLeak 0.2.0: CoinLeak files you open like documents**
 
 ### What changed
 
@@ -25,8 +25,6 @@
   manager with the file selected.
 - **Home starts with what matters most:** the summary, then Left this
   month, then Budgets, then the charts.
-- **Test builds say which commit they are** and never update themselves:
-  only releases do.
 - **Left this month no longer takes off money moved to savings,** so it
   matches the summary above it. Savings moves are still shown on the line
   under it.
@@ -39,7 +37,11 @@
   count money a friend paid you back as less spending, give it the
   purchase's category: it counts as a refund. Rows you linked before keep
   their category.
-- **Updated libraries** with security fixes (React Router, the build tools and others). A fresh install no longer warns about deprecated packages.
+- **Count a dropped charge anyway.** When the bank stops reporting a pending
+  charge you really paid, right-click it and choose **Count it anyway**. It
+  counts like any purchase and stays marked as dropped by the bank.
+- **Updated libraries** with security fixes (React Router, the build tools
+  and others).
 
 ### Update
 

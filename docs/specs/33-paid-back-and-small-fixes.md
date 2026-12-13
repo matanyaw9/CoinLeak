@@ -1,6 +1,6 @@
 # 33 Paid back for a purchase, investment moves, and small fixes (wave 13)
 
-> **Removed in 0.1.10.** "Paid back for a purchase" was taken out: a refund
+> **Removed in 0.2.0.** "Paid back for a purchase" was taken out: a refund
 > given the purchase's category already counts as less spending, and the
 > link alone was not worth a menu entry. The `paid_back_for` column stays in
 > the database (migration 0014 is never edited, and old backups still open)
