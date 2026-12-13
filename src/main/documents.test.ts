@@ -2,9 +2,9 @@
 // on a copy, saving back writes a whole file, a change from another computer
 // reloads or asks, and the recent list.
 
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkBackup, openDatabase, writeBackup } from "@core/db";
@@ -84,7 +84,8 @@ function wait(docs: Documents, ms = 2500): void {
 }
 
 beforeEach(() => {
-  root = mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "coinleak-documents-"));
+  // The long form of the path: Windows temp folders may use a short name like RUNNER~1.
+  root = realpathSync.native(mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "coinleak-documents-")));
   dataDir = join(root, "data");
   folder = join(root, "Sync");
   mkdirSync(folder);
@@ -490,8 +491,12 @@ describe("recent files", () => {
   });
 
   it("reads a command line", () => {
-    expect(fileFromArgs(["coinleak", "--no-sandbox", "Home.coinleak"], "/x")).toBe(join("/x", "Home.coinleak"));
-    expect(fileFromArgs(["coinleak", "file:///a/My%20money.COINLEAK"], "/x")).toBe("/a/My money.COINLEAK");
+    expect(fileFromArgs(["coinleak", "--no-sandbox", "Home.coinleak"], "/x")).toBe(resolve("/x", "Home.coinleak"));
+    const [url, path] =
+      process.platform === "win32"
+        ? ["file:///C:/a/My%20money.COINLEAK", "C:\\a\\My money.COINLEAK"]
+        : ["file:///a/My%20money.COINLEAK", "/a/My money.COINLEAK"];
+    expect(fileFromArgs(["coinleak", url], "/x")).toBe(path);
     expect(fileFromArgs(["electron", "."], "/x")).toBeNull();
     expect(fileFromArgs(["Home.coinleak"], "/x")).toBeNull();
   });

@@ -2,7 +2,7 @@
 // files in a temp data folder and fake dialogs. The window never sends a
 // path, and no log line holds one.
 
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -94,7 +94,8 @@ const code = async (p: unknown): Promise<string | undefined> => {
 };
 
 beforeEach(() => {
-  root = mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "coinleak-main-files-"));
+  // The long form of the path: Windows temp folders may use a short name like RUNNER~1.
+  root = realpathSync.native(mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "coinleak-main-files-")));
   dataDir = join(root, "data");
   outside = join(root, "Documents");
   mkdirSync(outside);

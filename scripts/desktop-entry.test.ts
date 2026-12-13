@@ -32,8 +32,8 @@ describe("desktopEntry", () => {
   });
 
   it("spec 58: the dev entry has its own file name beside the installed app's", () => {
-    expect(entryPath("/s", DEV_ID)).toBe("/s/applications/coinleak-dev.desktop");
-    expect(entryPath("/s", APP_ID)).toBe("/s/applications/coinleak.desktop");
+    expect(entryPath("/s", DEV_ID)).toBe(join("/s", "applications", "coinleak-dev.desktop"));
+    expect(entryPath("/s", APP_ID)).toBe(join("/s", "applications", "coinleak.desktop"));
   });
 
   it("spec 53: an AppImage entry runs that file, with the same icon and window class", () => {
