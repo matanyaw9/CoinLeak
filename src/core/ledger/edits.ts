@@ -1,5 +1,5 @@
-// What the user changes by hand on rows: category, note, exclusion and paid
-// with. Setting one marks it as the user's, so rules and syncs leave it alone.
+// What the user changes by hand on rows: category, note, exclusion, paid with,
+// and counting a charge the bank dropped. Rules and syncs leave these alone.
 
 import type { SQLInputValue } from "node:sqlite";
 import type { ExcludedSource, ExclusionState, PaidWith, PaidWithSource, PaidWithState, TransactionPatch } from "@shared/types";
@@ -17,7 +17,8 @@ import { assertIds, check, cleanNote, isId } from "./validate";
  * Undo passes that back with `excludedSource`: `rule` or null hands the row
  * back to the rules, which run on it at once (spec 13). Setting `paidWith` (spec 55)
  * is the user's choice too; null clears it. Each row's value and source as they
- * were come back in `paidWithBefore`, for Undo.
+ * were come back in `paidWithBefore`, for Undo. `goneCounted` (spec 59) is only
+ * for rows the bank dropped: any other id rejects the whole call.
  */
 export function updateTransactions(
   db: Db,
@@ -61,10 +62,16 @@ export function updateTransactions(
   } else {
     check(patch.paidWithSource === undefined);
   }
+  if (patch.goneCounted !== undefined) {
+    check(typeof patch.goneCounted === "boolean");
+    sets.push("gone_counted = ?");
+    params.push(patch.goneCounted ? 1 : 0);
+  }
   if (sets.length === 0 || ids.length === 0) return { updated: 0 };
 
   return transaction(db, () => {
     const unique = [...new Set(ids)];
+    if (patch.goneCounted !== undefined) checkDropped(db, unique);
     const before = patch.excluded === undefined ? undefined : exclusionsOf(db, unique);
     const paidWithBefore = patch.paidWith === undefined ? undefined : paidWithOf(db, unique);
     const stmt = db.prepare(`UPDATE transactions SET ${sets.join(", ")}, updated_at = ? WHERE id = ?`);
@@ -75,6 +82,14 @@ export function updateTransactions(
     if (patch.excluded !== undefined) applyCardBills(db);
     return { updated, ...(before && { before }), ...(paidWithBefore && { paidWithBefore }) };
   });
+}
+
+/** Every id is a row the bank no longer reports (`gone_at` is set). */
+function checkDropped(db: Db, ids: number[]): void {
+  const found = db
+    .prepare("SELECT COUNT(*) AS n FROM transactions WHERE id IN (SELECT value FROM json_each(?)) AND gone_at IS NOT NULL")
+    .get(JSON.stringify(ids)) as { n: number };
+  check(found.n === ids.length);
 }
 
 /**

@@ -126,6 +126,8 @@ interface StoredPending {
  * row takes the download's status. Then the stored pending rows left over
  * settle with drift or become gone (see `planPending`). Then every downloaded
  * row nobody claimed is inserted. Completed rows never change.
+ * A gone row the download has again also loses the user's "count anyway"
+ * (spec 59): it is a live row and counts once, by the normal rules.
  */
 function saveAccount(db: Db, ctx: SaveContext, rows: Incoming[], counts: Counts): void {
   const { accountId, now } = ctx;
@@ -133,10 +135,10 @@ function saveAccount(db: Db, ctx: SaveContext, rows: Incoming[], counts: Counts)
     "SELECT id, status, gone_at FROM transactions WHERE account_id = ? AND dedup_hash = ? AND dedup_seq = ?",
   );
   const settle = db.prepare(
-    `UPDATE transactions SET status = 'completed', processed_date = ?, identifier = ?, gone_at = NULL, updated_at = ?
+    `UPDATE transactions SET status = 'completed', processed_date = ?, identifier = ?, gone_at = NULL, gone_counted = 0, updated_at = ?
      WHERE id = ?`,
   );
-  const revive = db.prepare("UPDATE transactions SET gone_at = NULL, updated_at = ? WHERE id = ?");
+  const revive = db.prepare("UPDATE transactions SET gone_at = NULL, gone_counted = 0, updated_at = ? WHERE id = ?");
   // A row the user deleted by emptying the Trash counts as already present.
   const tombstoned = db.prepare(
     "SELECT 1 FROM trash_tombstones WHERE account_id = ? AND dedup_hash = ? AND dedup_seq = ?",
@@ -176,7 +178,7 @@ function saveAccount(db: Db, ctx: SaveContext, rows: Incoming[], counts: Counts)
 
   const drift = db.prepare(
     `UPDATE transactions SET amount = ?, date = ?, processed_date = ?, original_amount = ?, original_currency = ?,
-       status = 'completed', identifier = ?, dedup_hash = ?, dedup_seq = ?, gone_at = NULL, updated_at = ?
+       status = 'completed', identifier = ?, dedup_hash = ?, dedup_seq = ?, gone_at = NULL, gone_counted = 0, updated_at = ?
      WHERE id = ?`,
   );
   const claimed = new Set<Incoming>();
