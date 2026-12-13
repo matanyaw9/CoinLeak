@@ -17,7 +17,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 });
 
 const lines = () => readFileSync(join(dir, "coinleak.log"), "utf8").trimEnd().split("\n");

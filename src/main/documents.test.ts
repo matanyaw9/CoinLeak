@@ -101,7 +101,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const docs of open.splice(0)) docs.close();
   vi.restoreAllMocks();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 5 });
 });
 
 describe("open", () => {

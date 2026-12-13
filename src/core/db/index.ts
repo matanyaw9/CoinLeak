@@ -14,11 +14,17 @@ export { trimRestored } from "./restore";
 export function openDatabase(path: string): Db {
   if (path !== ":memory:") ensurePrivateDir(dirname(path));
   const db = new DatabaseSync(path);
-  // secure_delete: deleted rows are overwritten in the file, not only marked free (spec 23).
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;");
-  migrate(db);
-  if (path !== ":memory:") restrictFile(path);
-  return db;
+  try {
+    // secure_delete: deleted rows are overwritten in the file, not only marked free (spec 23).
+    db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;");
+    migrate(db);
+    if (path !== ":memory:") restrictFile(path);
+    return db;
+  } catch (e) {
+    // A file left open stays locked on Windows until the app quits.
+    db.close();
+    throw e;
+  }
 }
 
 const MIGRATIONS_TABLE_SQL =

@@ -144,7 +144,7 @@ beforeAll(async () => {
 afterAll(() => {
   documents.close();
   vi.restoreAllMocks();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 5 });
 });
 
 describe("the log and the report hold nothing private", () => {

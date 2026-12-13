@@ -107,7 +107,7 @@ beforeEach(() => {
 afterEach(() => {
   documents?.close();
   vi.restoreAllMocks();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 5 });
 });
 
 describe("Open", () => {
