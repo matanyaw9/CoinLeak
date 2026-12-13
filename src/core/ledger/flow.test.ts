@@ -9,7 +9,7 @@ import { FLOWS } from "./validate";
 
 describe("flowOf", () => {
   it("follows the money model table", () => {
-    const base = { amount: -100, trashed: false, gone: false, excluded: false, internal: false, categoryKind: null };
+    const base = { amount: -100, trashed: false, gone: false, goneCounted: false, excluded: false, internal: false, categoryKind: null };
     expect(flowOf({ ...base, trashed: true, gone: true, excluded: true, internal: true })).toBe("trashed");
     expect(flowOf({ ...base, trashed: true, amount: 100, categoryKind: "expense" })).toBe("trashed");
     expect(flowOf({ ...base, trashed: true, amount: 100 })).toBe("trashed");
@@ -24,8 +24,23 @@ describe("flowOf", () => {
     expect(flowOf(base)).toBe("spending");
   });
 
+  it("gives a dropped row the user counts the flow it would have otherwise (spec 59)", () => {
+    const counted = { amount: -100, trashed: false, gone: true, goneCounted: true, excluded: false, internal: false, categoryKind: null };
+    expect(flowOf({ ...counted, goneCounted: false })).toBe("gone");
+    expect(flowOf(counted)).toBe("spending");
+    expect(flowOf({ ...counted, amount: 100, categoryKind: "expense" })).toBe("refund");
+    expect(flowOf({ ...counted, amount: 100 })).toBe("income");
+    expect(flowOf({ ...counted, categoryKind: "transfer" })).toBe("transfer");
+    expect(flowOf({ ...counted, excluded: true })).toBe("excluded");
+    expect(flowOf({ ...counted, internal: true })).toBe("internal");
+    expect(flowOf({ ...counted, trashed: true })).toBe("trashed");
+    const flags = { ...counted, categoryId: null, categorySource: null, possibleCardBill: false };
+    expect(flagsOf(flags)).toEqual(["uncategorized"]);
+    expect(flagsOf({ ...flags, categoryId: 1 })).toEqual([]);
+  });
+
   it("puts a transfer row after trashed, gone, excluded and internal, either direction", () => {
-    const out = { amount: -100, trashed: false, gone: false, excluded: false, internal: false, categoryKind: "transfer" as const };
+    const out = { amount: -100, trashed: false, gone: false, goneCounted: false, excluded: false, internal: false, categoryKind: "transfer" as const };
     expect(flowOf(out)).toBe("transfer");
     expect(flowOf({ ...out, amount: 100 })).toBe("transfer");
     expect(flowOf({ ...out, amount: 0 })).toBe("transfer");
@@ -48,17 +63,20 @@ describe("TS and SQL", () => {
       { id: categoryId(db, "Salary"), kind: "income" as const },
       { id: categoryId(db, "Savings"), kind: "transfer" as const },
     ];
-    // Only a pending row can be gone, so a gone combination is stored as pending.
+    // Only a pending row can be gone, so a gone combination is stored as pending. The user's
+    // "count anyway" (spec 59) is stored on every kind of row: it must change nothing but a gone one.
     const insert = db.prepare(
-      `INSERT INTO transactions (account_id, date, amount, description, status, gone_at, trashed_at, category_id,
+      `INSERT INTO transactions (account_id, date, amount, description, status, gone_at, gone_counted, trashed_at, category_id,
          category_source, excluded, internal, possible_card_bill, dedup_hash, dedup_seq, created_at, updated_at)
-       VALUES (?, '2026-03-01', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '', '')`,
+       VALUES (?, '2026-03-01', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '', '')`,
     );
 
     const expected = new Map<string, { flow: Flow; flags: ReviewFlag[] }>();
+    const goneRows = new Set<string>();
     let n = 0;
     for (const trashed of [false, true])
       for (const gone of [false, true])
+        for (const goneCounted of [false, true])
         for (const excluded of [false, true])
           for (const internal of [false, true])
             for (const amount of [-500, 0, 500])
@@ -66,12 +84,14 @@ describe("TS and SQL", () => {
                 for (const possibleCardBill of [false, true])
                   for (const categorySource of [null, "rule", "user"] as (CategorySource | null)[]) {
                     const key = `combo ${n++}`;
+                    if (gone) goneRows.add(key);
                     insert.run(
                       account,
                       amount,
                       key,
                       gone ? "pending" : "completed",
                       gone ? NOW.toISOString() : null,
+                      Number(goneCounted),
                       trashed ? NOW.toISOString() : null,
                       category.id,
                       categorySource,
@@ -84,6 +104,7 @@ describe("TS and SQL", () => {
                       amount,
                       trashed,
                       gone,
+                      goneCounted,
                       excluded,
                       internal,
                       categoryKind: category.kind,
@@ -97,13 +118,14 @@ describe("TS and SQL", () => {
     const viaSql = db
       .prepare(`WITH ledger AS (${LEDGER_SQL}) SELECT description, flow FROM ledger`)
       .all() as { description: string; flow: Flow }[];
-    expect(viaSql).toHaveLength(1152);
+    expect(viaSql).toHaveLength(2304);
     for (const r of viaSql) expect(r.flow, r.description).toBe(expected.get(r.description)?.flow);
     const listed = listTransactions(db, { flows: [...FLOWS] });
-    expect(listed).toHaveLength(1152);
+    expect(listed).toHaveLength(2304);
     for (const t of listed) {
       expect(t.flags, t.description).toEqual(expected.get(t.description)?.flags);
       expect(t.status === "gone", t.description).toBe(t.flow === "gone");
+      expect(t.dropped, t.description).toBe(goneRows.has(t.description));
     }
     // Every flow and every flag shows up at least once, so no branch is untested.
     expect(new Set(viaSql.map((r) => r.flow))).toEqual(

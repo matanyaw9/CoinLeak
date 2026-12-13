@@ -10,6 +10,7 @@
 // Spec 36: the rows are one Tab stop with arrow keys, Delete and I act on
 // the selection or the focused row, and the Paid back dialogs open here.
 // Spec 55: Paid with (row menu, bulk bar and key P).
+// Spec 59: count a charge the bank dropped (row menu, review prompt).
 // The pieces live in components/transactions; this page wires them together.
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -227,6 +228,7 @@ export function TransactionsPage() {
     editCash: (row) => setCashForm({ open: true, row, date: null }),
     setPaidWith: paidWith.set,
     setIgnored: rowActions.setIgnored,
+    setGoneCounted: rowActions.setGoneCounted,
     trash: rowActions.trash,
     clearSelection: selection.clear,
   };
@@ -240,6 +242,7 @@ export function TransactionsPage() {
     index,
     openNote: setNoteRow,
     openCash: () => setCashForm({ open: true, row: null, date: null }),
+    countDropped: (row) => rowActions.setGoneCounted([row], true),
   });
 
   const setView = (next: ListView) => setParams((p) => writeView(p, next), { replace: true });
@@ -411,7 +414,8 @@ export function TransactionsPage() {
                       review={{
                         reviewing: review,
                         kept: kept.has(row.id),
-                        busy: actions.busy(row),
+                        busy: actions.busy(row) || (row.dropped && rowActions.busy),
+                        onCount: (r) => rowActions.setGoneCounted([r], true),
                         onAnswer: actions.answer,
                         onDelete: actions.remove,
                         onKeep: actions.keep,

@@ -158,5 +158,6 @@ function withoutSource(row: unknown): unknown {
   delete rest.paid_back_for;
   delete rest.paid_with;
   delete rest.paid_with_source;
+  delete rest.gone_counted; // 0021 (spec 59)
   return rest;
 }

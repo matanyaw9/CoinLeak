@@ -1,5 +1,5 @@
 // The questions a row can ask: "is this a card bill?" and "the bank dropped
-// this, delete or keep?" as a soft strip under the row, plus the quiet menu
+// this, count, delete or keep?" as a soft strip under the row, plus the quiet menu
 // on card bills that are not counted.
 
 import { useState } from "react";
@@ -75,9 +75,23 @@ export function CardBillPrompt({
   );
 }
 
-export function GonePrompt({ busy, onDelete, onKeep }: { busy: boolean; onDelete: () => void; onKeep: () => void }) {
+export function GonePrompt({
+  busy,
+  onCount,
+  onDelete,
+  onKeep,
+}: {
+  busy: boolean;
+  /** spec 59: count it anyway. */
+  onCount: () => void;
+  onDelete: () => void;
+  onKeep: () => void;
+}) {
   return (
     <Strip icon={CircleDashed} tone="calm" title={s.review.goneTitle} body={s.review.goneBody}>
+      <Button variant="outline" size="sm" className={pill} disabled={busy} onClick={onCount}>
+        {s.rowMenu.countAnyway(1)}
+      </Button>
       <Button variant="outline" size="sm" className={pill} disabled={busy} onClick={onDelete}>
         {s.review.delete}
       </Button>

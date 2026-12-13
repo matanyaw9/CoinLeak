@@ -226,6 +226,11 @@ export const s = {
     deletedBody: "It was not counted anywhere.",
     kept: "Kept",
     keptBody: "It stays in your list and is still not counted.",
+    // spec 59: a dropped row the user counts anyway.
+    droppedChip: "Dropped by the bank, counted",
+    droppedHint: "The bank no longer reports this pending charge. You chose to count it.",
+    countedToast: "Counted",
+    notCountedToast: "Not counted",
   },
 
   picker: {
@@ -499,6 +504,11 @@ export const s = {
     trashed: (n: number) => (n === 1 ? "Moved to trash" : `Moved ${n} transactions to trash`),
     trashedBody: "It counts nowhere until you restore it from Trash.",
     noSuggestion: "Could not make a rule from this one.",
+    // spec 59: on rows the bank dropped.
+    countAnyway: (n: number) => (n === 1 ? "Count it anyway" : "Count them anyway"),
+    countAnywayHint: "Add it to your totals",
+    dontCount: (n: number) => (n === 1 ? "Don't count it" : "Don't count them"),
+    dontCountHint: "Leave it out of every total again",
   },
   bulk: {
     makeRule: "Make a rule",

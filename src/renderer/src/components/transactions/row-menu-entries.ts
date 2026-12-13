@@ -1,11 +1,13 @@
 // What the row menu (spec 11) offers for a row: make a rule, add the shop to
 // its category's known places (spec 13), a note and editing a cash row (spec
-// 20), paid with (spec 55), ignore or count again, and
+// 20), paid with (spec 55), ignore or count again, count a dropped row anyway (spec 59), and
 // trash. On a row that is part of the selection, the menu acts on the whole
 // selection. Entries that need a dialog ask the page to open it.
 
 import {
   Banknote,
+  CircleCheck,
+  CircleDashed,
   CircleEllipsis,
   CreditCard,
   Eye,
@@ -26,6 +28,7 @@ import {
 import { PAID_WITH, type Category, type PaidWith, type TransactionRow } from "@shared/types";
 import { s } from "@/strings";
 import type { CategoryIndex } from "@/lib/categories";
+import { isCountedDropped } from "@/lib/review";
 import { allIgnored } from "@/lib/review-rows";
 import type { MenuEntry, RowMenuModel } from "./row-menu";
 
@@ -38,6 +41,8 @@ export interface RowMenuActions {
   /** Spec 55: how it was paid; null is Not set. */
   setPaidWith(targets: TransactionRow[], paidWith: PaidWith | null, after?: () => void): void;
   setIgnored(targets: TransactionRow[], excluded: boolean, after?: () => void): void;
+  /** Spec 59: rows the bank dropped, counted anyway or not. */
+  setGoneCounted(targets: TransactionRow[], counted: boolean, after?: () => void): void;
   trash(targets: TransactionRow[], after: () => void): void;
   clearSelection(): void;
 }
@@ -87,7 +92,22 @@ export function rowMenu(row: TransactionRow, targets: TransactionRow[], index: C
       onSelect: () => act.trash(targets, act.clearSelection),
     },
   );
+  // First: it is what a right click on a dropped row is for.
+  if (targets.every((t) => t.dropped)) entries.unshift(droppedEntry(targets, act));
   return { heading: many ? s.rowMenu.forSelection(targets.length) : undefined, entries };
+}
+
+/** Spec 59: "Count it anyway", or "Don't count it" when every target already counts. */
+function droppedEntry(targets: TransactionRow[], act: RowMenuActions): MenuEntry {
+  const count = !targets.every(isCountedDropped);
+  const n = targets.length;
+  return {
+    key: "dropped",
+    label: count ? s.rowMenu.countAnyway(n) : s.rowMenu.dontCount(n),
+    hint: count ? s.rowMenu.countAnywayHint : s.rowMenu.dontCountHint,
+    icon: count ? CircleCheck : CircleDashed,
+    onSelect: () => act.setGoneCounted(targets, count, n > 1 ? act.clearSelection : undefined),
+  };
 }
 
 /** Spec 55: each way to pay has its own small icon, in the chip, the menus and the filter. */

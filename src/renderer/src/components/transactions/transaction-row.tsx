@@ -9,6 +9,7 @@
 // Spec 36: the gutter box is the row's one Tab stop in the list; arrow keys
 // move between rows (lib/roving.ts), Space selects, the menu key opens the menu.
 // Spec 55: a small "paid with" chip under the account chip (Bit, PayBox...).
+// Spec 59: a dropped row the user counts anyway looks like any row, plus a chip.
 
 import { useState } from "react";
 import { ArrowLeftRight, Check, CircleDashed, Clock, EyeOff, StickyNote, Wallet, WandSparkles } from "lucide-react";
@@ -54,6 +55,8 @@ export interface RowReview {
   onAnswer: (row: Row, internal: InternalChoice) => void;
   onDelete: (row: Row) => void;
   onKeep: (row: Row) => void;
+  /** spec 59: count a gone row anyway. */
+  onCount: (row: Row) => void;
 }
 
 export function TransactionRow({
@@ -213,7 +216,8 @@ export function TransactionRow({
               >
                 {row.description}
               </span>
-              {row.status === "pending" && (
+              {/* A counted dropped row is stored as pending, but nothing is pending any more. */}
+              {row.status === "pending" && !row.dropped && (
                 <Hint label={s.transactions.pendingHint}>
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-status-heads-up/14 px-2 py-0.5 text-[11px] font-medium text-foreground/75">
                     <Clock className="size-3 text-status-heads-up" strokeWidth={2.25} />
@@ -226,6 +230,14 @@ export function TransactionRow({
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                     <CircleDashed className="size-3" strokeWidth={2.25} />
                     {s.review.goneChip}
+                  </span>
+                </Hint>
+              )}
+              {row.dropped && !gone && (
+                <Hint label={s.review.droppedHint}>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    <CircleDashed className="size-3" strokeWidth={2.25} />
+                    {s.review.droppedChip}
                   </span>
                 </Hint>
               )}
@@ -335,7 +347,12 @@ export function TransactionRow({
             {askCardBill ? (
               <CardBillPrompt row={row} paysCard={paysCard} busy={review.busy} onAnswer={(internal) => review.onAnswer(row, internal)} />
             ) : (
-              <GonePrompt busy={review.busy} onDelete={() => review.onDelete(row)} onKeep={() => review.onKeep(row)} />
+              <GonePrompt
+                busy={review.busy}
+                onCount={() => review.onCount(row)}
+                onDelete={() => review.onDelete(row)}
+                onKeep={() => review.onKeep(row)}
+              />
             )}
           </div>
         )}
