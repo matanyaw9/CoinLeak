@@ -54,7 +54,8 @@ one command. A Mac blocks a downloaded app that has no paid Apple
 certificate, and does not block one it built itself.
 
 1. Install [Node LTS](https://nodejs.org), and Apple's command line tools
-   (they bring git): `xcode-select --install`.
+   (they bring git): `xcode-select --install`. For Sync you also need
+   Chrome, Edge, Brave, Vivaldi or Chromium: Safari alone is not enough.
 2. Run this in Terminal:
 
    ```bash

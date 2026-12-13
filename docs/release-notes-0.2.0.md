@@ -1,4 +1,4 @@
-CoinLeak 0.2.0: CoinLeak on a Mac
+**CoinLeak 0.2.0: CoinLeak on a Mac**
 
 ## Install on a Mac
 
@@ -9,7 +9,8 @@ line tools (`xcode-select --install`), then run this in Terminal:
 curl -fsSL https://raw.githubusercontent.com/matanyaw9/CoinLeak/main/scripts/install-mac.sh | bash
 ```
 
-CoinLeak is built on your Mac, so macOS does not block it. It lands in the
+You need macOS 13 or newer, and for Sync a Chrome, Edge, Brave, Vivaldi or
+Chromium browser. CoinLeak is built on your Mac, so macOS does not block it. It lands in the
 Applications folder in your home folder. To update, run the same command
 again.
 
