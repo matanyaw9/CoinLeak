@@ -3,13 +3,15 @@
 // (F27, F28), the licence and the credits.
 
 import { useEffect, useRef, useState } from "react";
-import { Bug, ClipboardList, Download, Star, type LucideIcon } from "lucide-react";
+import { Bug, ClipboardList, Copy, Download, Star, type LucideIcon } from "lucide-react";
+import { toast } from "sonner";
 import type { AppLink, UpdateState } from "@shared/types";
 import { s } from "@/strings";
 import { call } from "@/lib/api";
 import { showFailure } from "@/lib/failure";
 import { useAppInfo } from "@/lib/hooks";
 import { useShot } from "@/lib/shot";
+import { isMac } from "@/lib/shortcuts";
 import { Card, Label } from "@/components/common/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -83,6 +85,7 @@ export function AboutSection() {
       <AboutCard
         version={info.data?.version ?? ""}
         testBuild={info.data && !info.data.release ? { commit: info.data.commit } : undefined}
+        macBuild={isMac() && info.data?.release === true}
         onReport={() => setReporting(true)}
         updates={{
           supported: update.kind !== "unsupported",
@@ -111,17 +114,22 @@ export interface UpdateControls {
 
 const NO_UPDATES: UpdateControls = { supported: false, busy: false, autoCheck: true, line: null, onAutoCheck: () => undefined, onCheck: () => undefined };
 
-/** No hooks, so its test can press the buttons without a browser. `testBuild`: not a release, so it is updated with git, never from GitHub (owner, 2026-12-13). */
+/**
+ * No hooks, so its test can press the buttons without a browser. `testBuild`: not a release, so it is updated with git,
+ * never from GitHub (owner, 2026-12-13). `macBuild`: a release built on this Mac, updated by the install command (spec 60).
+ */
 export function AboutCard({
   version,
   onReport,
   updates = NO_UPDATES,
   testBuild,
+  macBuild = false,
 }: {
   version: string;
   onReport: () => void;
   updates?: UpdateControls;
   testBuild?: { commit: string | null };
+  macBuild?: boolean;
 }) {
   return (
     <Card className="p-7">
@@ -129,6 +137,8 @@ export function AboutCard({
       <p className="mt-2 text-sm font-medium">{a.version(version)}</p>
       {testBuild ? (
         <p className="mt-5 text-sm text-muted-foreground">{a.testBuild(testBuild.commit)}</p>
+      ) : macBuild ? (
+        macRows()
       ) : (
         updateRows(updates)
       )}
@@ -155,6 +165,37 @@ export function AboutCard({
         <p>{s.settings.aboutBody}</p>
       </div>
     </Card>
+  );
+}
+
+const COMMAND_ID = "mac-install-command";
+
+/**
+ * The window has no clipboard permission (security.ts), so this selects the command and copies the selection.
+ * The command stays selected, so Cmd+C still works if the copy did not.
+ */
+function copyCommand(): void {
+  const command = document.getElementById(COMMAND_ID);
+  if (command) window.getSelection()?.selectAllChildren(command);
+  if (command && document.execCommand("copy")) toast.success(a.macCopied);
+  else toast.error(a.macCopyFailed);
+}
+
+/** How a Mac build is updated: the install command, with a Copy button. */
+function macRows() {
+  return (
+    <div className="mt-5">
+      <p className="text-sm text-muted-foreground">{a.macBuild}</p>
+      <div className="mt-2 flex items-center gap-2">
+        <code id={COMMAND_ID} className="min-w-0 flex-1 overflow-x-auto rounded-md bg-secondary px-2 py-1.5 font-mono text-xs whitespace-nowrap select-all">
+          {a.macCommand}
+        </code>
+        <Button variant="outline" size="sm" onClick={copyCommand}>
+          <Copy />
+          {a.macCopy}
+        </Button>
+      </div>
+    </div>
   );
 }
 
