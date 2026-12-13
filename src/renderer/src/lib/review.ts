@@ -1,4 +1,4 @@
-// The review actions a row offers (card bills and gone rows) and the calls
+// The review actions a row offers (card bills and dropped rows) and the calls
 // they make. No React here, so the wiring is easy to test on its own.
 
 import type { CardMode, TransactionRow } from "@shared/types";
@@ -15,6 +15,20 @@ export interface CardBillAction {
 }
 
 export const isGone = (row: TransactionRow): boolean => row.status === "gone" || row.flow === "gone";
+
+/** A row the bank dropped that the user counts anyway (spec 59). */
+export const isCountedDropped = (row: TransactionRow): boolean => row.dropped && !isGone(row);
+
+/** Counts dropped rows anyway, or stops. Only rows that differ change, so Undo is exact. */
+export async function setGoneCounted(
+  rows: TransactionRow[],
+  counted: boolean,
+): Promise<{ updated: number; undo: () => Promise<unknown> }> {
+  const ids = rows.filter((r) => isCountedDropped(r) !== counted).map((r) => r.id);
+  if (ids.length === 0) return { updated: 0, undo: () => Promise.resolve() };
+  const { updated } = await call("transactions:update", { ids, patch: { goneCounted: counted } });
+  return { updated, undo: () => call("transactions:update", { ids, patch: { goneCounted: !counted } }) };
+}
 
 export const isPossibleCardBill = (row: TransactionRow): boolean => row.flags.includes("possible_card_bill");
 

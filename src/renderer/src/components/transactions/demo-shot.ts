@@ -17,6 +17,8 @@ import { openFirstPicker } from "./category-picker";
  * row a rule sorted, and `?shot=hover-user` on a row sorted by hand. Spec 20:
  * `?shot=select-day`, `?shot=note` and `?shot=add-cash`. Spec 34:
  * `?shot=pick-<text>` opens the first row's category picker searching `<text>`.
+ * Spec 59: `?shot=dropped` scrolls to the row the bank dropped, `dropped-menu`
+ * opens its menu, and `dropped-counted` counts it first.
  */
 export function useDemoShot(
   rows: TransactionRow[],
@@ -28,6 +30,7 @@ export function useDemoShot(
     index: CategoryIndex;
     openNote: (id: number) => void;
     openCash: () => void;
+    countDropped: (row: TransactionRow) => void;
   },
 ): { menuRow: number | null; hintRow: number | null } {
   const shot = useShot();
@@ -60,6 +63,13 @@ export function useDemoShot(
       const noted = rows.find((r) => r.note);
       if (shot === "note" && noted) aids.openNote(noted.id);
       if (shot === "add-cash") aids.openCash();
+      // spec 59: the Demo has one dropped row, early in the month, so scroll to it.
+      const dropped = shot.startsWith("dropped") ? rows.find((r) => r.dropped) : undefined;
+      if (dropped) {
+        document.querySelector(`[data-row-id="${dropped.id}"]`)?.scrollIntoView({ block: "center" });
+        if (shot === "dropped-menu") setMenuRow(dropped.id);
+        if (shot === "dropped-counted") aids.countDropped(dropped);
+      }
       // spec 34: the first row's category picker, open with a search typed.
       if (shot.startsWith("pick-")) openFirstPicker(shot.slice("pick-".length));
     }, 400);

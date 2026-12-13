@@ -2,7 +2,7 @@
 // and toast the outcome with Undo where one exists. Also remembers which
 // gone rows the user chose to keep, for as long as the window is open.
 // Row menu and Trash actions (spec 11) live in `useRowActions`; spec 36 adds
-// deleting chosen trashed rows for good.
+// deleting chosen trashed rows for good, spec 59 counting a dropped row anyway.
 
 import { useSyncExternalStore } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -12,7 +12,7 @@ import { s } from "@/strings";
 import { showFailure } from "@/lib/failure";
 import { call } from "./api";
 import { refreshLedger } from "./query-keys";
-import { answerCardBill, deleteGone, switchCardMode, type InternalChoice } from "./review";
+import { answerCardBill, deleteGone, setGoneCounted, switchCardMode, type InternalChoice } from "./review";
 import { restoreRows, setIgnored, trashRows } from "./review-rows";
 
 const failed = (e: unknown) => showFailure(e, s.errors.failed.update);
@@ -152,6 +152,12 @@ export function useRowActions() {
     setIgnored: (rows: TransactionRow[], excluded: boolean, after?: () => void) =>
       run.mutate(
         { act: () => setIgnored(rows, excluded), title: excluded ? s.rowMenu.ignored : s.rowMenu.counted },
+        { onSuccess: after },
+      ),
+    // spec 59: rows the bank dropped, counted anyway or not.
+    setGoneCounted: (rows: TransactionRow[], counted: boolean, after?: () => void) =>
+      run.mutate(
+        { act: () => setGoneCounted(rows, counted), title: () => (counted ? s.review.countedToast : s.review.notCountedToast) },
         { onSuccess: after },
       ),
     emptyTrash: (after?: () => void) => empty.mutate(undefined, { onSuccess: after }),

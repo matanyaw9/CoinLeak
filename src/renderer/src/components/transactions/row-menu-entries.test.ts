@@ -17,6 +17,7 @@ function actions(): RowMenuActions {
     editCash: vi.fn(),
     setPaidWith: vi.fn(),
     setIgnored: vi.fn(),
+    setGoneCounted: vi.fn(),
     trash: vi.fn(),
     clearSelection: vi.fn(),
   };
@@ -98,5 +99,41 @@ describe("paid with entry", () => {
     const act = actions();
     submenu(rowMenu(targets[0] as TransactionRow, targets, index, act)).find((e) => e.label === s.paidWith.label.cash)?.onSelect();
     expect(act.setPaidWith).toHaveBeenCalledWith(targets, "cash", act.clearSelection);
+  });
+});
+
+// Spec 59: a row the bank dropped offers to count it, or to stop.
+describe("dropped rows", () => {
+  const uncounted = row(1, { dropped: true, status: "gone", flow: "gone" });
+  const counted = row(2, { dropped: true, status: "pending", flow: "spending" });
+
+  it("an uncounted one offers Count it anyway, first", () => {
+    const act = actions();
+    const menu = rowMenu(uncounted, [uncounted], index, act);
+    expect(keys(menu)).toEqual(["dropped", "rule", "note", "paidWith", "ignore", "trash"]);
+    expect(entry(menu, "dropped")?.label).toBe(s.rowMenu.countAnyway(1));
+    entry(menu, "dropped")?.onSelect();
+    expect(act.setGoneCounted).toHaveBeenCalledWith([uncounted], true, undefined);
+  });
+
+  it("a counted one offers Don't count it", () => {
+    const act = actions();
+    const menu = rowMenu(counted, [counted], index, act);
+    expect(entry(menu, "dropped")?.label).toBe(s.rowMenu.dontCount(1));
+    entry(menu, "dropped")?.onSelect();
+    expect(act.setGoneCounted).toHaveBeenCalledWith([counted], false, undefined);
+  });
+
+  it("a selection of dropped rows counts them all, then clears", () => {
+    const act = actions();
+    const menu = rowMenu(uncounted, [uncounted, counted], index, act);
+    expect(entry(menu, "dropped")?.label).toBe(s.rowMenu.countAnyway(2));
+    entry(menu, "dropped")?.onSelect();
+    expect(act.setGoneCounted).toHaveBeenCalledWith([uncounted, counted], true, act.clearSelection);
+  });
+
+  it("is not offered when any row of the selection is not dropped", () => {
+    const menu = rowMenu(uncounted, [uncounted, row(3)], index, actions());
+    expect(entry(menu, "dropped")).toBeUndefined();
   });
 });

@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TransactionRow } from "@shared/types";
-import { answerCardBill, cardBillActions, deleteGone, isGone, switchCardMode } from "./review";
+import { answerCardBill, cardBillActions, deleteGone, isGone, setGoneCounted, switchCardMode } from "./review";
 
 const row = (patch: Partial<TransactionRow>): TransactionRow => ({
   id: 7,
@@ -77,6 +77,17 @@ describe("gone rows and card mode", () => {
   it("deletes gone rows through deleteGone", async () => {
     await deleteGone([9]);
     expect(invoke).toHaveBeenCalledWith("transactions:deleteGone", { ids: [9] });
+  });
+
+  it("counts only the dropped rows that are not counted yet, and Undo stops counting just those", async () => {
+    const uncounted = row({ id: 9, dropped: true, status: "gone", flow: "gone" });
+    const counted = row({ id: 10, dropped: true, status: "pending" });
+    const { undo } = await setGoneCounted([uncounted, counted], true);
+    expect(invoke).toHaveBeenLastCalledWith("transactions:update", { ids: [9], patch: { goneCounted: true } });
+    await undo();
+    expect(invoke).toHaveBeenLastCalledWith("transactions:update", { ids: [9], patch: { goneCounted: false } });
+    await setGoneCounted([uncounted, counted], false);
+    expect(invoke).toHaveBeenLastCalledWith("transactions:update", { ids: [10], patch: { goneCounted: false } });
   });
 
   it("switches card mode, and Undo switches it back", async () => {
