@@ -48,6 +48,14 @@ Edge, Brave, Vivaldi or Chromium).
   shows `out/`, `build/icon.png`, `package.json` and production
   `node_modules/` only.
 
+## The Mac
+
+A release holds no Mac file. A Mac user builds CoinLeak with
+`scripts/install-mac.sh` (spec 60), which takes whatever `main` holds at that
+moment, not the latest tag. So `main` must always build and run on a Mac: CI
+installs it with the script on every push. A Mac build made by the script is
+marked as a release (no "dev" mark) and never updates itself.
+
 ## What the person installing sees
 
 The installer has no code-signing certificate, so Windows SmartScreen warns
