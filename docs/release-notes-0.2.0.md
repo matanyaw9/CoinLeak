@@ -45,8 +45,10 @@
 
 ### Update
 
-On Windows or Linux: click **Update to 0.1.10** in the sidebar (or press
-`U`), then **Restart to update**. Your data stays.
+On Windows or Linux: click **Update to 0.2.0** in the sidebar (or press
+`U`), then **Restart to update**. Your data stays. After the restart,
+CoinLeak lists it under **Your data from before**: click **Save as a
+file...** and pick a folder. Until then it stays where it was, untouched.
 
 Optional: check a download against `SHA256SUMS.txt` (Windows PowerShell:
 `Get-FileHash .\CoinLeak-Setup.exe`; Linux: `sha256sum CoinLeak.AppImage`).
