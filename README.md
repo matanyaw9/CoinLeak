@@ -9,7 +9,8 @@ bank password: you log in on the bank's own page, as always.
 
 ### [⬇ Download for Windows](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak-Setup.exe) · [Download for Linux (AppImage)](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak.AppImage)
 
-Free and open source. Windows 10 or 11, or 64-bit Linux.
+Free and open source. Windows 10 or 11, 64-bit Linux, or a Mac
+([built on your Mac with one command](#install)).
 
 | Light | Dark |
 | --- | --- |
@@ -124,10 +125,12 @@ puts it on that service's servers.
   it off in Settings.
 - **The sync browser starts empty** and is deleted after each sync.
 - **Where your data lives:** in your `.coinleak` file, plus a working copy
-  in `%APPDATA%\CoinLeak` (Windows) or `~/.config/coinleak` (Linux).
+  in `%APPDATA%\CoinLeak` (Windows), `~/.config/coinleak` (Linux) or
+  `~/Library/Application Support/coinleak` (Mac).
   Settings, **Delete all CoinLeak data** removes the working copies; delete
   your files yourself.
-- Turn on disk encryption (BitLocker on Windows) on a laptop.
+- Turn on disk encryption (BitLocker on Windows, FileVault on a Mac) on a
+  laptop.
 
 ## Banks and cards
 
