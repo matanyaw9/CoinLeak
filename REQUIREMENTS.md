@@ -44,7 +44,7 @@ Change a decision only by editing this table and the affected specs together.
 | D1  | New independent repo. Spent and Pocket are sources of ideas and code, credited where code is copied. |
 | D2  | TypeScript everywhere, strict mode. One language for scraping, logic, database and UI. |
 | D3  | Electron desktop app. No local web server, no open port. The window talks to the app over Electron IPC through a fixed list of typed channels (`src/shared/ipc.ts`). The installed app loads its page from files through its own `app:` protocol. Only `npm run dev` starts Vite's live-reload server on localhost:5173 (this computer only); it serves page code, never data, and a normal browser on it gets no data because only the Electron window has the IPC bridge. |
-| D4  | Windows and Linux are the target platforms. macOS may work but is not tested. |
+| D4  | Windows, Linux and macOS (spec 60, owner 2026-12-14). Windows and Linux get release downloads; a Mac builds CoinLeak from source with one command (`scripts/install-mac.sh`), because a downloaded app with no paid Apple certificate is blocked. GitHub CI builds, installs and starts the Mac app on every push. |
 | D5  | Data lives in one SQLite file the app owns, in the OS user data folder, via Node's built-in `node:sqlite`. No native modules. File is private to the user (0600). |
 | D6  | Transactions are downloaded with `israeli-bank-scrapers`, pinned to an exact reviewed version. First banks: Discount (bank) and Cal (cards). More later. |
 | D7  | **Self-login.** The user types the bank password into the bank's real login page in a visible browser window. The app never asks for, sees on purpose, stores, or logs a password. Bank 2FA stays on. |
