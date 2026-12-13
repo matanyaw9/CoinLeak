@@ -97,7 +97,7 @@ export function fileHandlers(deps: FileHandlerDeps): Pick<Handlers, FileChannel>
     },
     "file:chooseNew": async () => {
       refuseWhileSyncing();
-      const path = await dialogs.save("file", "My money.coinleak");
+      const path = await dialogs.save("file", NEW_FILE_NAME);
       if (!path) return null;
       refuseDataFolder(dataDir, path);
       chosen = path;
@@ -189,6 +189,9 @@ function checkKeep(args: unknown): RestoreKeep {
   if (rules && !categories) throw new CodedError("BAD_REQUEST");
   return { transactions, categories, rules };
 }
+
+/** The name a new file is offered under (owner, 2026-12-13). */
+export const NEW_FILE_NAME = "My_Expenses.coinleak";
 
 /** "CoinLeak transactions Home 2026-11-25.csv", without characters a file name cannot hold. */
 export function defaultName(what: string, name: string, day: string, extension: string): string {

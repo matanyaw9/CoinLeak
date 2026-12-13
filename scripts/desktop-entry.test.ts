@@ -55,6 +55,7 @@ describe("desktopEntry", () => {
     expect(appImageEntry("/a.AppImage")).toContain("MimeType=application/x-coinleak;\n");
     expect(mimePackage()).toContain('<mime-type type="application/x-coinleak">');
     expect(mimePackage()).toContain('<glob pattern="*.coinleak"/>');
+    expect(mimePackage()).toContain('<icon name="coinleak"/>');
   });
 
   it("quotes Exec arguments safely", () => {

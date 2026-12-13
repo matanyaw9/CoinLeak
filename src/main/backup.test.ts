@@ -159,7 +159,7 @@ describe("Start new", () => {
 
     chosen = join(outside, "Fresh.coinleak");
     expect(await ask("file:chooseNew", undefined)).toEqual({ name: "Fresh" });
-    expect(dialogs.save).toHaveBeenCalledWith("file", "My money.coinleak");
+    expect(dialogs.save).toHaveBeenCalledWith("file", "My_Expenses.coinleak");
     expect(await ask("file:startNew", { from: "empty" })).toBe(true);
     expect(() => checkBackup(join(outside, "Fresh.coinleak"))).not.toThrow();
     expect(documents.path()).toBe(chosen);

@@ -28,7 +28,7 @@ export function FileHost({ children }: { children: ReactNode }) {
   useFileEvents();
   const { data: state, isError } = useFileState();
   // Screenshot aids: `?shot=new-file` and `?shot=recent` open their windows.
-  const [newName, setNewName] = useState<string | null>(hashParam("shot") === "new-file" ? "My money" : null);
+  const [newName, setNewName] = useState<string | null>(hashParam("shot") === "new-file" ? "My_Expenses" : null);
   const [recentOpen, setRecentOpen] = useState(hashParam("shot") === "recent");
   // The start screen over an open file, for the data from before (spec 57).
   const [atStart, setAtStart] = useState(false);

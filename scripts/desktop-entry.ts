@@ -62,6 +62,8 @@ export function mimePackage(): string {
     `  <mime-type type="${MIME_TYPE}">`,
     "    <comment>CoinLeak file</comment>",
     '    <glob pattern="*.coinleak"/>',
+    // The file manager shows CoinLeak's logo on the files (owner, 2026-12-13).
+    `    <icon name="${APP_ID}"/>`,
     "  </mime-type>",
     "</mime-info>",
     "",

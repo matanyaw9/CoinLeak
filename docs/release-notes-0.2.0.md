@@ -15,6 +15,8 @@
   - **The File menu** (bottom left): Start new, Open, Open recent, Save a
     copy, Export transactions as CSV, Show in folder. A double-click on a
     `.coinleak` file opens it.
+  - A new file is called `My_Expenses.coinleak` unless you name it, and
+    `.coinleak` files show the CoinLeak logo in your file manager.
   - The file is not encrypted: in a cloud folder, that service can read it
     too.
 - **Card bills name their card.** A bank line paying a card you track says

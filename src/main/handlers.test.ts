@@ -214,11 +214,11 @@ describe("saving the data from before (spec 57)", () => {
     return { save, run: async (id: string) => await handlers["file:saveOldProfile"]({ id }) };
   }
 
-  it("asks where with the profile's name, writes there and opens it", async () => {
+  it("asks where (the first profile, \"Me\", is offered as My_Expenses), writes there and opens it", async () => {
     const target = join(folder, "Household.coinleak");
     const { save, run } = start(target);
     expect(await run("me")).toEqual({ fileName: "Household.coinleak", transactions: 0 });
-    expect(save).toHaveBeenCalledWith("file", "Me.coinleak", "Save your data as a CoinLeak file");
+    expect(save).toHaveBeenCalledWith("file", "My_Expenses.coinleak", "Save your data as a CoinLeak file");
     expect(documents.path()).toBe(target);
     expect(documents.state().oldProfiles).toEqual([]);
   });

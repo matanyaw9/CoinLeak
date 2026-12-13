@@ -46,7 +46,7 @@ import {
 import { getSetting, setSetting } from "@core/settings";
 import { CodedError } from "@shared/errors";
 import type { Channel } from "@shared/ipc";
-import { electronDialogs, fileHandlers, refuseDataFolder, type FileDialogs } from "./backup";
+import { NEW_FILE_NAME, electronDialogs, fileHandlers, refuseDataFolder, type FileDialogs } from "./backup";
 import type { Documents } from "./documents";
 import { rememberSaved, showSaved } from "./saved-file";
 import { openAppLink } from "./links";
@@ -109,7 +109,9 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       if (!profile) throw new CodedError("BAD_REQUEST");
       // Before the dialog: not ask for a place and then refuse.
       if (sync.isRunning()) throw new CodedError("SYNC_IN_PROGRESS");
-      const path = await dialogs.save("file", `${fileName(profile.name)}.coinleak`, "Save your data as a CoinLeak file");
+      // The first, default profile was named "Me": it gets the new-file name instead (owner, 2026-12-13).
+      const offered = profile.name === "Me" ? NEW_FILE_NAME : `${fileName(profile.name)}.coinleak`;
+      const path = await dialogs.save("file", offered, "Save your data as a CoinLeak file");
       if (!path) return null;
       refuseDataFolder(dataDir, path);
       const { transactions } = documents.saveOldProfile(profile.id, path);
