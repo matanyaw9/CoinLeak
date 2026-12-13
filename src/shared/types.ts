@@ -33,7 +33,8 @@ export type CategorySource = "user" | "rule";
  *   bank when that card's rows are also tracked. Counted zero times here
  *   because the card rows are the spending.
  * - excluded: the user said not to count it
- * - gone: a pending row the bank no longer reports; counts nowhere
+ * - gone: a pending row the bank no longer reports; counts nowhere, unless the
+ *   user chose to count it (spec 59), and then it has an ordinary flow
  * - trashed: the user moved the row to Trash; counts nowhere, restorable
  * - transfer: a row in a transfer category (savings, investments), either
  *   direction; neither spending nor income
@@ -109,6 +110,11 @@ export interface TransactionRow {
   description: string;
   memo: string | null;
   status: TxnStatus;
+  /**
+   * spec 59: the bank no longer reports this pending row, whether the user counts it or not
+   * (counted: `flow` and `status` are those of an ordinary row). Set by core.
+   */
+  dropped: boolean;
   installment: { number: number; total: number } | null;
   categoryId: number | null;
   categorySource: CategorySource | null;
@@ -187,6 +193,8 @@ export interface TransactionPatch {
   categoryId?: number | null;
   note?: string | null;
   excluded?: boolean;
+  /** spec 59: count rows the bank dropped anyway. Only on dropped rows. */
+  goneCounted?: boolean;
   /**
    * Who `excluded` belongs to, only with `excluded` (spec 13, for Undo).
    * Defaults to the user. `rule` or null hands the row back to the rules,

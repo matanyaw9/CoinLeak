@@ -61,6 +61,7 @@ interface LedgerRow {
   flag_uncategorized: number;
   flag_possible_card_bill: number;
   flag_gone: number;
+  gone_at: string | null;
   paid_with: PaidWith | null;
   paid_with_source: PaidWithSource | null;
 }
@@ -140,10 +141,10 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
     params.push(filter.needsReview ? 1 : 0);
   }
 
-  // A gone row keeps its stored 'pending' status, but it is not pending.
+  // A row the bank dropped keeps its stored 'pending' status, counted or not, but it is not pending.
   check(filter.pending === undefined || typeof filter.pending === "boolean");
   if (filter.pending !== undefined) {
-    where.push(`(ledger.status = 'pending' AND ledger.flow <> 'gone') = ?`);
+    where.push(`(ledger.status = 'pending' AND ledger.gone_at IS NULL) = ?`);
     params.push(filter.pending ? 1 : 0);
   }
 
@@ -243,6 +244,7 @@ function toTransactionRow(r: LedgerRow, wallet: number | null, likelyCard: Retur
     description: r.description,
     memo: r.memo,
     status: r.flow === "gone" ? "gone" : r.status,
+    dropped: r.gone_at !== null,
     installment:
       r.installment_number !== null && r.installment_total !== null
         ? { number: r.installment_number, total: r.installment_total }

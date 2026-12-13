@@ -16,6 +16,7 @@ const row = (patch: Partial<TransactionRow>): TransactionRow => ({
   description: "card bill",
   memo: null,
   status: "completed",
+  dropped: false,
   installment: null,
   categoryId: null,
   categorySource: null,

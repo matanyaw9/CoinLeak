@@ -1,6 +1,7 @@
 // Transactions as a CSV file for Excel (spec 39): every row that counts or is
 // ignored (not trashed, not gone), newest first. UTF-8 with a BOM, CRLF and
 // RFC 4180 quoting; text that Excel could run as a formula gets a leading '.
+// A dropped charge the user counts (spec 59) has the status "dropped".
 
 import { isProviderId, providerInfo } from "@shared/providers";
 import type { Agorot } from "@shared/types";
@@ -41,7 +42,8 @@ export function exportTransactionsCsv(db: Db): { text: string; rows: number } {
   const rows = db
     .prepare(
       `WITH ledger AS (${LEDGER_SQL})
-       SELECT date, processed_date, account_id, description, amount, category_id, note, status,
+       SELECT date, processed_date, account_id, description, amount, category_id, note,
+         CASE WHEN gone_at IS NULL THEN status ELSE 'dropped' END AS status,
          excluded, internal
        FROM ledger WHERE flow NOT IN ('trashed', 'gone')
        ORDER BY date DESC, id DESC`,

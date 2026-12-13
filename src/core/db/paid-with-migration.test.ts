@@ -49,7 +49,7 @@ describe("migration 0020 (paid with)", () => {
       { id: 3, paid_with: "cash", paid_with_source: "auto" },
     ]);
     const after = db.prepare("SELECT * FROM transactions ORDER BY id").all() as Record<string, unknown>[];
-    expect(after.map(({ paid_with, paid_with_source, ...rest }) => (void paid_with, void paid_with_source, rest))).toEqual(before);
+    expect(after.map(({ paid_with, paid_with_source, gone_counted, ...rest }) => (void paid_with, void paid_with_source, void gone_counted, rest))).toEqual(before);
   });
 
   it("refuses a value that is not on the list, or a source that is not user or auto", () => {

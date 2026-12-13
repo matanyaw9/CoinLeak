@@ -39,7 +39,7 @@ describe("migration 0014 (paid back)", () => {
     ]);
     const after = db.prepare("SELECT * FROM transactions ORDER BY id").all() as Record<string, unknown>[];
     // 0020 (spec 55) adds `paid_with` and `paid_with_source` later, null on every row.
-    const strip = ({ paid_back_for, paid_with, paid_with_source, ...rest }: Record<string, unknown>) => (expect([paid_back_for, paid_with, paid_with_source]).toEqual([null, null, null]), rest);
+    const strip = ({ paid_back_for, paid_with, paid_with_source, gone_counted, ...rest }: Record<string, unknown>) => (expect([paid_back_for, paid_with, paid_with_source, gone_counted]).toEqual([null, null, null, 0]), rest);
     expect(after.map(strip)).toEqual(before);
   });
 

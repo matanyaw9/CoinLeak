@@ -31,6 +31,7 @@ function row(id: number, description: string, categorySource: TransactionRow["ca
     description,
     memo: null,
     status: "completed",
+    dropped: false,
     installment: null,
     categoryId: gifts.id,
     categorySource,
