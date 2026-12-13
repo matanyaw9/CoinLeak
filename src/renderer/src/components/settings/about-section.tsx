@@ -170,15 +170,17 @@ export function AboutCard({
 
 const COMMAND_ID = "mac-install-command";
 
-/**
- * The window may not write to the clipboard (security.ts denies every permission), so the button selects the whole
- * command and says which keys copy it: the Mac's Edit menu handles Cmd+C.
- */
-function selectCommand(): void {
-  const command = document.getElementById(COMMAND_ID);
-  if (!command) return;
-  window.getSelection()?.selectAllChildren(command);
-  toast.info(a.macSelected);
+/** Main writes its own copy of the command. Should that fail, the command is selected for Cmd+C (the Edit menu). */
+async function copyCommand(): Promise<void> {
+  try {
+    await call("app:copyInstallCommand", undefined);
+    toast.success(a.macCopied);
+  } catch {
+    const command = document.getElementById(COMMAND_ID);
+    if (!command) return;
+    window.getSelection()?.selectAllChildren(command);
+    toast.info(a.macSelected);
+  }
 }
 
 /** How a Mac build is updated: the install command, with a Copy button. */
@@ -190,7 +192,7 @@ function macRows() {
         <code id={COMMAND_ID} className="block rounded-md bg-secondary px-2 py-1.5 font-mono text-xs break-all select-all">
           {a.macCommand}
         </code>
-        <Button variant="outline" size="sm" onClick={selectCommand}>
+        <Button variant="outline" size="sm" onClick={() => void copyCommand()}>
           <Copy />
           {a.macCopy}
         </Button>

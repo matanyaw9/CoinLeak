@@ -38,6 +38,9 @@ export function macMenu(): MenuItemConstructorOptions[] {
   ];
 }
 
+/** What "Copy" on the About card puts on the clipboard. The card shows the same line (mac.test.ts). */
+export const MAC_INSTALL_COMMAND = "curl -fsSL https://raw.githubusercontent.com/matanyaw9/CoinLeak/main/scripts/install-mac.sh | bash";
+
 /** The file a Mac asked CoinLeak to open, or null for anything but a CoinLeak file. */
 export function coinleakFile(path: string): string | null {
   return path.toLowerCase().endsWith(".coinleak") ? path : null;

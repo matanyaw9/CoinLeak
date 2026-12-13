@@ -50,6 +50,7 @@ import { NEW_FILE_NAME, electronDialogs, fileHandlers, refuseDataFolder, type Fi
 import type { Documents } from "./documents";
 import { rememberSaved, showSaved } from "./saved-file";
 import { openAppLink } from "./links";
+import { MAC_INSTALL_COMMAND } from "./mac";
 import type { Handlers } from "./ipc";
 import { fileName } from "./profiles";
 import { diagHandlers, type DiagDeps } from "./report";
@@ -84,7 +85,7 @@ export interface HandlerDeps {
   /** Spec 58: install and uninstall; one with nothing to offer unless main passes the real one. */
   installer?: Installer;
   /** Spec 47: the clipboard and the system facts; the real ones unless a test passes fakes. */
-  writeClipboard?: (text: string) => void;
+  writeClipboard?: (text: string) => void | Promise<void>;
   system?: DiagDeps["system"];
 }
 
@@ -93,6 +94,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
   const getDb = (): Db => documents.getDb();
   const now = deps.now ?? (() => new Date());
   const dialogs = deps.dialogs ?? electronDialogs;
+  const writeClipboard = deps.writeClipboard ?? ((text: string) => clipboard.writeText(text));
   return {
     // spec 56: CoinLeak files, and CSV export
     ...fileHandlers({
@@ -147,10 +149,15 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       }),
       dialogs: deps.dialogs ?? electronDialogs,
       now,
-      writeClipboard: deps.writeClipboard ?? ((text) => clipboard.writeText(text)),
+      writeClipboard,
       system: deps.system ?? runningSystem,
     }),
     "app:openLink": (args) => openAppLink(args?.link, deps.openExternal),
+    // spec 60: the fixed command only. Awaited, so a clipboard that refuses reaches the window.
+    "app:copyInstallCommand": async () => {
+      await writeClipboard(MAC_INSTALL_COMMAND);
+      return null;
+    },
     "accounts:list": () => listAccounts(getDb()),
     "accounts:setCardMode": ({ accountId, mode }) => {
       setCardMode(getDb(), accountId, mode);

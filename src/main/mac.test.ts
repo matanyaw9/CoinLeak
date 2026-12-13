@@ -1,8 +1,14 @@
 // The Mac menu and the double-clicked file (spec 60).
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { MenuItemConstructorOptions } from "electron";
-import { describe, expect, it } from "vitest";
-import { coinleakFile, macMenu } from "./mac";
+import { describe, expect, it, vi } from "vitest";
+import { createHandlers } from "./handlers";
+import { MAC_INSTALL_COMMAND, coinleakFile, macMenu } from "./mac";
+
+// The handlers load Electron; none of it runs here.
+vi.mock("electron", () => ({ app: {}, BrowserWindow: {}, clipboard: {}, dialog: {}, shell: {} }));
 
 /** Every role in the menu, submenus included. */
 function roles(items: MenuItemConstructorOptions[]): string[] {
@@ -39,5 +45,30 @@ describe("a double-clicked file", () => {
     expect(coinleakFile("/Users/me/money.coinleak.zip")).toBeNull();
     expect(coinleakFile("/Users/me/coinleak")).toBeNull();
     expect(coinleakFile(".")).toBeNull();
+  });
+});
+
+describe("the install command", () => {
+  const read = (path: string) => readFileSync(join(import.meta.dirname, path), "utf8");
+
+  it("is what Copy puts on the clipboard", async () => {
+    const writeClipboard = vi.fn();
+    const handlers = createHandlers({
+      version: "0.2.0",
+      dataDir: "/nowhere",
+      dev: false,
+      sync: {} as never,
+      documents: {} as never,
+      reloadWindow: () => undefined,
+      clearWindowStorage: () => Promise.resolve(),
+      writeClipboard,
+    });
+    expect(await handlers["app:copyInstallCommand"](undefined)).toBeNull();
+    expect(writeClipboard.mock.calls).toEqual([[MAC_INSTALL_COMMAND]]);
+  });
+
+  it("is the one the About card shows and the README gives", () => {
+    expect(read("../renderer/src/strings.ts")).toContain(`"${MAC_INSTALL_COMMAND}"`);
+    expect(read("../../README.md")).toContain(MAC_INSTALL_COMMAND);
   });
 });

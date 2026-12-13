@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { AboutCard, type UpdateControls } from "./about-section";
 
 vi.mock("@/lib/api", async (original) => ({ ...(await original<typeof import("@/lib/api")>()), call: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
 
 type Props = { children?: ReactNode; onClick?: () => void };
 
@@ -33,6 +33,8 @@ const card = () => buttons(AboutCard({ version: "1.2.3", onReport, updates: cont
 beforeEach(() => {
   vi.mocked(call).mockReset().mockResolvedValue(null);
   vi.mocked(toast.error).mockReset();
+  vi.mocked(toast.success).mockReset();
+  vi.mocked(toast.info).mockReset();
   onReport.mockReset();
   onCheck.mockReset();
 });
@@ -117,16 +119,28 @@ describe("spec 60: a build made on this Mac", () => {
     expect(buttons(mac()).map((b) => b.words)).toEqual([s.about.macCopy, s.about.feedback, s.about.star, s.about.report]);
   });
 
-  it("Copy selects the whole command and says which keys copy it", () => {
+  const pressCopy = () =>
+    buttons(mac())
+      .find((b) => b.words === s.about.macCopy)
+      ?.press();
+
+  it("Copy asks main to copy its command, sending no text, and says Copied", async () => {
+    pressCopy();
+    expect(vi.mocked(call).mock.calls).toEqual([["app:copyInstallCommand", undefined]]);
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith(s.about.macCopied));
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it("a failed copy selects the command and says which keys copy it", async () => {
+    vi.mocked(call).mockRejectedValue(new ApiError({ code: "UNKNOWN", message: ERROR_MESSAGES.UNKNOWN }));
     const element = {};
     const selectAllChildren = vi.fn();
     vi.stubGlobal("document", { getElementById: () => element });
     vi.stubGlobal("window", { getSelection: () => ({ selectAllChildren }) });
-    buttons(mac())
-      .find((b) => b.words === s.about.macCopy)
-      ?.press();
+    pressCopy();
+    await vi.waitFor(() => expect(toast.info).toHaveBeenCalledWith(s.about.macSelected));
     expect(selectAllChildren).toHaveBeenCalledWith(element);
-    expect(toast.info).toHaveBeenCalledWith(s.about.macSelected);
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });
 
