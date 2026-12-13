@@ -520,6 +520,13 @@ describe("deleteGoneRows", () => {
     return { db, gone: idOf(db, "מסעדה"), open: idOf(db, "מאפייה"), done: idOf(db, "חנות בגדים") };
   }
 
+  it("never deletes a dropped row the user chose to count (spec 59)", () => {
+    const { db, gone } = withGoneRow();
+    updateTransactions(db, [gone], { goneCounted: true });
+    expect(deleteGoneRows(db, [gone])).toBe(0);
+    expect(snapshot(db).some((r) => r.id === gone)).toBe(true);
+  });
+
   it("deletes only gone rows", () => {
     const { db, gone, open, done } = withGoneRow();
     const others = snapshot(db).filter((r) => r.id !== gone);

@@ -105,17 +105,17 @@ function installmentKey(f: DriftFacts): string {
 // ---- User decisions ----
 
 /**
- * Deletes the rows in `ids` that are gone and returns how many. Any other id
- * is left untouched. A bank line that still points at a deleted row (a
+ * Deletes the rows in `ids` that are gone and not counted (spec 59), and
+ * returns how many. Any other id is left untouched. A bank line that still points at a deleted row (a
  * card bill the user decided by hand) lets go of it, then bills rematch.
  */
 export function deleteGoneRows(db: Db, ids: number[]): number {
   assertIds(ids);
   if (ids.length === 0) return 0;
   return transaction(db, () => {
-    const isGone = db.prepare("SELECT 1 FROM transactions WHERE id = ? AND gone_at IS NOT NULL");
+    const isGone = db.prepare("SELECT 1 FROM transactions WHERE id = ? AND gone_at IS NOT NULL AND gone_counted = 0");
     const unlink = db.prepare("UPDATE transactions SET card_bill_txn_id = NULL WHERE card_bill_txn_id = ?");
-    const remove = db.prepare("DELETE FROM transactions WHERE id = ? AND gone_at IS NOT NULL");
+    const remove = db.prepare("DELETE FROM transactions WHERE id = ? AND gone_at IS NOT NULL AND gone_counted = 0");
     let deleted = 0;
     for (const id of new Set(ids)) {
       if (isGone.get(id) === undefined) continue;

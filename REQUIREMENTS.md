@@ -115,7 +115,7 @@ Glossary. Use these words in code, UI and docs.
 | flow      | when |
 |-----------|------|
 | trashed   | the user moved the row to Trash (counts nowhere, restorable) |
-| gone      | the bank stopped reporting this pending row (counts nowhere) |
+| gone      | the bank stopped reporting this pending row (counts nowhere, unless the user chooses Count it anyway: then it counts by the usual rules and stays marked dropped, spec 59) |
 | excluded  | the user excluded the row |
 | internal  | a bank line matched to a tracked card's bill (or debit charge) |
 | transfer  | a row in a transfer category (savings, investments): counts as neither spending nor income (spec 14) |
@@ -169,7 +169,8 @@ overwritten by a sync.
   added again.
 - **Gone**: a pending row inside the download's window that neither matches
   nor settles is marked gone: it counts nowhere and waits in review until
-  the user deletes it, or a later download brings it back.
+  the user deletes it, counts it anyway (spec 59), or a later download
+  brings it back.
 - The window starts at the first day the bank really covered (the
   library's own limit plus one day, never earlier), else the account's
   earliest downloaded day. Spec 04 has the details.
