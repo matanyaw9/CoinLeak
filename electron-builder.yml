@@ -40,6 +40,17 @@ fileAssociations:
     mimeType: application/x-coinleak
     role: Editor
 
+# Mac (spec 60): built on the user's own Mac by scripts/install-mac.sh, so no
+# built app is ever downloaded. Ad-hoc signing ("-") is enough for that, and
+# Apple Silicon needs it. Signing runs after the fuses are set. No Apple
+# account, timestamp server or notarizing.
+mac:
+  category: public.app-category.finance
+  icon: build/icon.png
+  identity: "-"
+  timestamp: none
+  notarize: false
+
 win:
   target:
     - target: nsis

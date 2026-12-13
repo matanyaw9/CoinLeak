@@ -1427,6 +1427,12 @@ export const s = {
     updatesHint: "Download the newest version and run it. Your data stays.",
     testBuild: (commit: string | null) =>
       `A test build${commit ? ` from commit ${commit}` : ""}. It never updates itself: update it with git pull, then build again.`,
+    // spec 60: a Mac release build is one the install script made
+    macBuild: "Built on this Mac. To update, run the install command again.",
+    macCommand: "curl -fsSL https://raw.githubusercontent.com/matanyaw9/CoinLeak/main/scripts/install-mac.sh | bash",
+    macCopy: "Copy",
+    macCopied: "Copied",
+    macSelected: "Command selected. Press Cmd+C to copy it.",
     // spec 51
     autoCheck: "Check for updates automatically",
     autoCheckHint: "Looks on GitHub a few seconds after start and every 4 hours. Nothing downloads or installs until you click Update.",

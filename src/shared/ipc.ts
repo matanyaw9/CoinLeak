@@ -73,6 +73,8 @@ export interface IpcContract {
   "app:info": { args: undefined; result: AppInfo };
   /** F27, F28: opens a fixed GitHub page in the browser. */
   "app:openLink": { args: { link: AppLink }; result: null };
+  /** Spec 60: main puts its own install command on the clipboard; the window sends no text. */
+  "app:copyInstallCommand": { args: undefined; result: null };
   "accounts:list": { args: undefined; result: Account[] };
   "categories:list": { args: undefined; result: Category[] };
   /** The rows, plus each of their days' spending and income for the day headers. */
@@ -287,6 +289,7 @@ export type Res<C extends Channel> = IpcContract[C]["result"];
 export const CHANNELS = [
   "app:info",
   "app:openLink",
+  "app:copyInstallCommand",
   "accounts:list",
   "categories:list",
   "transactions:list",

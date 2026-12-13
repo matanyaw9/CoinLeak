@@ -4,7 +4,7 @@
 
 import { constants } from "node:fs";
 import { access, realpath } from "node:fs/promises";
-import { win32 } from "node:path";
+import { posix, win32 } from "node:path";
 import { CodedError } from "@shared/errors";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -26,13 +26,16 @@ export function browserCandidates(platform: NodeJS.Platform, env: Env): string[]
     ];
   }
   if (platform === "darwin") {
-    return [
-      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-      "/Applications/Chromium.app/Contents/MacOS/Chromium",
-      "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-      "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-      "/Applications/Vivaldi.app/Contents/MacOS/Vivaldi",
+    const apps = [
+      "Google Chrome.app/Contents/MacOS/Google Chrome",
+      "Chromium.app/Contents/MacOS/Chromium",
+      "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+      "Brave Browser.app/Contents/MacOS/Brave Browser",
+      "Vivaldi.app/Contents/MacOS/Vivaldi",
     ];
+    // ~/Applications holds what was installed for this user only.
+    const folders = ["/Applications", ...(env["HOME"] ? [posix.join(env["HOME"], "Applications")] : [])];
+    return folders.flatMap((folder) => apps.map((app) => posix.join(folder, app)));
   }
   return [
     "/usr/bin/google-chrome-stable",

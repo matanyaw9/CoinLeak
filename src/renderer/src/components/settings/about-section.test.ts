@@ -3,7 +3,7 @@
 
 import { isValidElement, type ReactNode } from "react";
 import { toast } from "sonner";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ERROR_MESSAGES } from "@shared/errors";
 import { s } from "@/strings";
 import { ApiError, call } from "@/lib/api";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { AboutCard, type UpdateControls } from "./about-section";
 
 vi.mock("@/lib/api", async (original) => ({ ...(await original<typeof import("@/lib/api")>()), call: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
 
 type Props = { children?: ReactNode; onClick?: () => void };
 
@@ -33,6 +33,8 @@ const card = () => buttons(AboutCard({ version: "1.2.3", onReport, updates: cont
 beforeEach(() => {
   vi.mocked(call).mockReset().mockResolvedValue(null);
   vi.mocked(toast.error).mockReset();
+  vi.mocked(toast.success).mockReset();
+  vi.mocked(toast.info).mockReset();
   onReport.mockReset();
   onCheck.mockReset();
 });
@@ -100,6 +102,45 @@ describe("spec 53: About on Linux", () => {
     expect(words).toContain(s.about.updatesHint);
     const press = buttons(AboutCard({ version: "1.2.3", onReport, updates: { ...controls, supported: false } }));
     expect(press.map((b) => b.words)).toContain(s.about.allVersions);
+  });
+});
+
+describe("spec 60: a build made on this Mac", () => {
+  const mac = () => AboutCard({ version: "1.2.3", onReport, updates: controls, macBuild: true });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("says to run the install command again, and shows it, in place of the update rows", () => {
+    const words = texts(mac());
+    expect(words).toContain(s.about.macBuild);
+    expect(words).toContain(s.about.macCommand);
+    expect(words).not.toContain(s.about.autoCheck);
+    expect(words).not.toContain(s.about.updatesHint);
+    expect(buttons(mac()).map((b) => b.words)).toEqual([s.about.macCopy, s.about.feedback, s.about.star, s.about.report]);
+  });
+
+  const pressCopy = () =>
+    buttons(mac())
+      .find((b) => b.words === s.about.macCopy)
+      ?.press();
+
+  it("Copy asks main to copy its command, sending no text, and says Copied", async () => {
+    pressCopy();
+    expect(vi.mocked(call).mock.calls).toEqual([["app:copyInstallCommand", undefined]]);
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith(s.about.macCopied));
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it("a failed copy selects the command and says which keys copy it", async () => {
+    vi.mocked(call).mockRejectedValue(new ApiError({ code: "UNKNOWN", message: ERROR_MESSAGES.UNKNOWN }));
+    const element = {};
+    const selectAllChildren = vi.fn();
+    vi.stubGlobal("document", { getElementById: () => element });
+    vi.stubGlobal("window", { getSelection: () => ({ selectAllChildren }) });
+    pressCopy();
+    await vi.waitFor(() => expect(toast.info).toHaveBeenCalledWith(s.about.macSelected));
+    expect(selectAllChildren).toHaveBeenCalledWith(element);
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });
 

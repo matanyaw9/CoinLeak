@@ -1,6 +1,6 @@
 // App entry: hardening, data folder, the open CoinLeak file, IPC, and the one window.
 
-import { app, BrowserWindow, dialog, nativeTheme, session } from "electron";
+import { app, BrowserWindow, dialog, Menu, nativeTheme, session } from "electron";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,6 +11,7 @@ import { createDocuments, fileFromArgs, type Documents } from "./documents";
 import { createHandlers } from "./handlers";
 import { createInstaller } from "./install";
 import { framesOf, initLog, logEvent } from "./log";
+import { coinleakFile, macMenu } from "./mac";
 import { emit, registerIpc } from "./ipc";
 import { runSync } from "./sync";
 import { removeLeftoverProfiles } from "./sync/browser";
@@ -54,25 +55,39 @@ hardenAllWebContents(devServerUrl);
 
 let documents: Documents | undefined;
 let mainWindow: BrowserWindow | undefined;
-/** A file a second instance asked for before this one was ready. */
+/** A file asked for from outside before this instance was ready. */
 let waitingFile: string | null = null;
+
+// Spec 60: a Mac hands over a double-clicked file here, not on the command
+// line, and can do so before `ready`: so listen from the start.
+if (process.platform === "darwin") {
+  app.on("open-file", (event, path) => {
+    event.preventDefault();
+    const file = coinleakFile(path);
+    if (!file) return;
+    logEvent("file", "open_file");
+    openAsked(file);
+  });
+}
+
+/** A second start or a double-click: opens its file, if any, and brings the window forward. */
+function openAsked(file: string | null): void {
+  if (file) {
+    if (documents) documents.openFromOutside(file);
+    else waitingFile = file;
+  }
+  // The window can be gone while a quit still waits for the sync to stop.
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+}
 
 // Dev screenshot runs skip the single-instance lock: it needs a local socket,
 // which sandboxed tooling cannot open. Packaged builds always take the lock.
 if (!screenshotRun && !app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", (_event, argv, workingDirectory) => {
-    const file = fileFromArgs(argv, workingDirectory);
-    if (file) {
-      if (documents) documents.openFromOutside(file);
-      else waitingFile = file;
-    }
-    // The window can be gone while a quit still waits for the sync to stop.
-    if (!mainWindow || mainWindow.isDestroyed()) return;
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
-  });
+  app.on("second-instance", (_event, argv, workingDirectory) => openAsked(fileFromArgs(argv, workingDirectory)));
   app.whenReady().then(start).catch(failedToStart);
 }
 
@@ -95,6 +110,8 @@ function quietly(task: () => void): void {
 function start(): void {
   hardenSession(session.defaultSession, devServerUrl);
   serveAppFiles(join(here, "../renderer"));
+  // Linux and Windows keep the menu they have.
+  if (process.platform === "darwin") Menu.setApplicationMenu(Menu.buildFromTemplate(macMenu()));
   // A quit mid-sync can leave a browser profile with bank cookies. Before any
   // sync can run, remove them all. Not on screenshot runs: they hold no lock,
   // so a sync of another running copy could own one.

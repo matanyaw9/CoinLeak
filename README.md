@@ -9,7 +9,8 @@ bank password: you log in on the bank's own page, as always.
 
 ### [⬇ Download for Windows](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak-Setup.exe) · [Download for Linux (AppImage)](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak.AppImage)
 
-Free and open source. Windows 10 or 11, or 64-bit Linux.
+Free and open source. Windows 10 or 11, 64-bit Linux, or a Mac
+([built on your Mac with one command](#install)).
 
 | Light | Dark |
 | --- | --- |
@@ -48,6 +49,42 @@ info**, then **Run anyway**. No admin password needed.
 install itself: it moves to `~/Applications` and appears in your app
 launcher. If it mentions FUSE, install `fuse2` (Arch, CachyOS) or
 `libfuse2` (Ubuntu, Debian).
+
+**On a Mac** (macOS 13 or newer): you build CoinLeak on your own Mac, with
+one command. A Mac blocks a downloaded app that has no paid Apple
+certificate, and does not block one it built itself.
+
+1. Install [Node LTS](https://nodejs.org), and Apple's command line tools
+   (they bring git): `xcode-select --install`. For Sync you also need
+   Chrome, Edge, Brave, Vivaldi or Chromium: Safari alone is not enough.
+2. Run this in Terminal:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/matanyaw9/CoinLeak/main/scripts/install-mac.sh | bash
+   ```
+
+It downloads the code, builds it (a few minutes) and puts CoinLeak in the
+Applications folder in your home folder. CoinLeak itself needs no admin
+password. **To update,** run the command again. **To uninstall,** quit CoinLeak and run
+`curl -fsSL https://raw.githubusercontent.com/matanyaw9/CoinLeak/main/scripts/install-mac.sh | bash -s uninstall`.
+It asks before deleting CoinLeak's data folder
+(`~/Library/Application Support/coinleak`); your `.coinleak` files stay.
+
+Rather not pipe a script into bash?
+[Read it](scripts/install-mac.sh), or do the same by hand:
+
+```bash
+git clone --depth 1 https://github.com/matanyaw9/CoinLeak.git
+cd CoinLeak
+npm ci --engine-strict=false
+npm run setup
+COINLEAK_RELEASE=1 npm run dist:mac
+mkdir -p ~/Applications && ditto release/mac*/CoinLeak.app ~/Applications/CoinLeak.app
+```
+
+To update by hand, quit CoinLeak, delete the old app
+(`rm -rf ~/Applications/CoinLeak.app`), run `git pull` and repeat from
+`npm ci`. To uninstall, delete the app and the `CoinLeak` folder.
 
 Then choose **Start new** and pick where to save your file (or **Try the
 demo**), and press **Sync**: your bank's login page opens in a browser
@@ -88,10 +125,12 @@ puts it on that service's servers.
   it off in Settings.
 - **The sync browser starts empty** and is deleted after each sync.
 - **Where your data lives:** in your `.coinleak` file, plus a working copy
-  in `%APPDATA%\CoinLeak` (Windows) or `~/.config/coinleak` (Linux).
+  in `%APPDATA%\CoinLeak` (Windows), `~/.config/coinleak` (Linux) or
+  `~/Library/Application Support/coinleak` (Mac).
   Settings, **Delete all CoinLeak data** removes the working copies; delete
   your files yourself.
-- Turn on disk encryption (BitLocker on Windows) on a laptop.
+- Turn on disk encryption (BitLocker on Windows, FileVault on a Mac) on a
+  laptop.
 
 ## Banks and cards
 

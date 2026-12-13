@@ -25,6 +25,18 @@ describe("browserCandidates", () => {
     );
   });
 
+  it("looks in the user's own Applications folder after /Applications on a Mac", () => {
+    const list = browserCandidates("darwin", { HOME: "/Users/me" });
+    const own = list.filter((p) => p.startsWith("/Users/me/Applications/"));
+    expect(own).toContain("/Users/me/Applications/Google Chrome.app/Contents/MacOS/Google Chrome");
+    expect(own).toHaveLength(list.length / 2);
+    expect(list.findIndex((p) => p.startsWith("/Users/me/"))).toBeGreaterThan(list.findLastIndex((p) => p.startsWith("/Applications/")));
+  });
+
+  it("lists only /Applications on a Mac when HOME is not set", () => {
+    expect(browserCandidates("darwin", {}).every((p) => p.startsWith("/Applications/"))).toBe(true);
+  });
+
   it("lists Chrome, Chromium and Edge on Linux", () => {
     const list = browserCandidates("linux", {});
     expect(list).toContain("/usr/bin/google-chrome-stable");
