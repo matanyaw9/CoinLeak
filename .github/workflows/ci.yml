@@ -18,10 +18,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run setup
-      # A Mac's temp folder is behind a link (/var is /private/var), and a test compares paths as text.
-      - name: Use the temp folder's real path
-        if: runner.os == 'macOS'
-        run: echo "TMPDIR=$(cd "$TMPDIR" && pwd -P)" >> "$GITHUB_ENV"
       - run: npm run check
 
       # The Mac app (spec 60) is built on the user's Mac, so build and install it for real here.
