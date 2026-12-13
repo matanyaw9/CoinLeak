@@ -76,6 +76,7 @@
     "@electron/universal": "3.0.6",
     "cross-spawn": "7.1.1",
     "tar": "8.0.2",
+    "minimatch@>=7.0.0 <11.0.10": "11.0.10",
     "electron-builder-squirrel-windows": "$electron-builder-squirrel-windows",
     "lodash.isequal": "$lodash.isequal"
   }
