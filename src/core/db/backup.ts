@@ -49,12 +49,16 @@ export function checkBackup(path: string): void {
   let db: DatabaseSync;
   try {
     db = new DatabaseSync(path, { readOnly: true, allowExtension: false });
-    // Views and triggers in the file may only call harmless functions.
-    db.exec("PRAGMA trusted_schema = OFF");
   } catch {
     throw new CodedError("BACKUP_DAMAGED");
   }
   try {
+    // Views and triggers in the file may only call harmless functions.
+    try {
+      db.exec("PRAGMA trusted_schema = OFF");
+    } catch {
+      throw new CodedError("BACKUP_DAMAGED");
+    }
     checkIntegrity(db);
     checkSchema(db);
   } finally {

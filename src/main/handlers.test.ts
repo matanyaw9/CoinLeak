@@ -2,7 +2,7 @@
 // for a choice and is saved back once, the demo never syncs, and delete all
 // data leaves the files elsewhere.
 
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -70,7 +70,7 @@ const code = async (p: Promise<unknown>): Promise<string | undefined> => {
 };
 
 beforeEach(() => {
-  root = mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "coinleak-handlers-"));
+  root = realpathSync.native(mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "coinleak-handlers-")));
   dir = join(root, "data");
   folder = join(root, "Sync");
   mkdirSync(folder);
@@ -81,7 +81,7 @@ beforeEach(() => {
 afterEach(() => {
   documents.close();
   vi.restoreAllMocks();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 5 });
 });
 
 describe("the open file", () => {

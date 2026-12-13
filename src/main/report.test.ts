@@ -150,7 +150,7 @@ afterEach(() => {
   db?.close();
   db = undefined;
   vi.restoreAllMocks();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 5 });
 });
 
 describe("diag:report, diag:copy and diag:save", () => {

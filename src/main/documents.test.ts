@@ -98,10 +98,16 @@ beforeEach(() => {
   }
   vi.clearAllMocks();
 });
-afterEach(() => {
+afterEach((context) => {
   for (const docs of open.splice(0)) docs.close();
   vi.restoreAllMocks();
-  rmSync(root, { recursive: true, force: true });
+  try {
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+  } catch {
+    // Windows cannot delete a file that is still open: name the test and the file left behind.
+    const left = (readdirSync(root, { recursive: true }) as string[]).join(", ");
+    throw new Error(`a file stayed open after "${context.task.name}": ${left}`);
+  }
 });
 
 describe("open", () => {
@@ -235,6 +241,8 @@ describe("save back", () => {
     expect(next.state().open).toMatchObject({ save: "unsaved", conflict: false });
     wait(next);
     expect(rowsIn(path)).toEqual(["coffee", "rent"]);
+    // A real crash frees its files; Windows cannot delete the folder while this one is open.
+    crashed.getDb().close();
   });
 });
 
