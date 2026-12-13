@@ -64,7 +64,9 @@ if (process.platform === "darwin") {
   app.on("open-file", (event, path) => {
     event.preventDefault();
     const file = coinleakFile(path);
-    if (file) openAsked(file);
+    if (!file) return;
+    logEvent("file", "open_file");
+    openAsked(file);
   });
 }
 

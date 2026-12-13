@@ -46,6 +46,7 @@ const EVENTS = {
     updated: "log",
     resolved: "log",
     created: "log",
+    open_file: "log",
     moved: "log",
     move_failed: "error",
     check_failed: "error",
