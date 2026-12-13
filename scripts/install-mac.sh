@@ -88,7 +88,7 @@ copy_to_applications() {
   ditto "$built" "$APP"
   # So Spotlight does not find a second CoinLeak.
   rm -rf "$SOURCE_DIR/release"
-  # So Spotlight, Launchpad and double-clicking a .coinleak file find it.
+  # So Spotlight and double-clicking a .coinleak file find it.
   "$LSREGISTER" -f "$APP" >/dev/null 2>&1 || true
 }
 
@@ -103,7 +103,7 @@ install() {
   get_code
   build
   copy_to_applications
-  say "CoinLeak is in your Applications folder. Open it from Spotlight or Launchpad. To update, run the same command again."
+  say "CoinLeak is installed. Open it from Spotlight or your Applications folder. To update, run the same command again."
 }
 
 delete_data_if_asked() {
