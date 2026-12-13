@@ -1,7 +1,7 @@
 // The log: only checked fields get through, the file rotates at 1 MB, a failing
 // write never throws, and stack frames are reduced to file name, line, column.
 
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, realpathSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +10,7 @@ import { framesOf, initLog, logEvent, readLogTail } from "./log";
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "coinleak-log-"));
+  dir = realpathSync.native(mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "coinleak-log-")));
   for (const level of ["log", "warn", "error"] as const) vi.spyOn(console, level).mockImplementation(() => undefined);
   initLog(dir, "0.1.0");
 });

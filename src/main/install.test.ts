@@ -8,6 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileState, InstallState } from "@shared/types";
 import { createInstaller, isRemovable, locations, moveFile, readRecord, writeRecord, type InstallerDeps } from "./install";
 
+// The AppImage install is Linux only: its file paths are Linux paths, so those tests skip on Windows.
+const onLinuxPaths = process.platform !== "win32";
+
 const BUILD = resolve(import.meta.dirname, "../../build");
 
 let root: string;
@@ -97,7 +100,7 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe("locations", () => {
+describe.runIf(onLinuxPaths)("locations", () => {
   it("lists every path under the home folder by default", () => {
     const l = locations("/home/dana", undefined);
     expect(l.appImage).toBe("/home/dana/Applications/CoinLeak.AppImage");
@@ -115,7 +118,7 @@ describe("locations", () => {
   });
 });
 
-describe("install.json", () => {
+describe.runIf(onLinuxPaths)("install.json", () => {
   it("reads back what was written, and reads nothing from a missing or broken file", () => {
     const none = { appImage: null, files: [], declined: null };
     expect(readRecord(dataDir)).toEqual(none);
@@ -129,7 +132,7 @@ describe("install.json", () => {
   });
 });
 
-describe("what may be removed", () => {
+describe.runIf(onLinuxPaths)("what may be removed", () => {
   it("only paths inside the home folder, and never a CoinLeak file", () => {
     expect(isRemovable("/home/dana/Applications/CoinLeak.AppImage", "/home/dana")).toBe(true);
     for (const path of [
@@ -146,7 +149,7 @@ describe("what may be removed", () => {
   });
 });
 
-describe("moveFile", () => {
+describe.runIf(onLinuxPaths)("moveFile", () => {
   it("copies then deletes when a rename cannot cross disks", () => {
     const target = join(root, "other/CoinLeak.AppImage");
     mkdirSync(dirname(target), { recursive: true });
@@ -178,7 +181,7 @@ describe("what this run can offer", () => {
   });
 });
 
-describe("install", () => {
+describe.runIf(onLinuxPaths)("install", () => {
   it("moves the file, writes the entry, icons and file type, records them and restarts from there", () => {
     const { installer, env } = setup();
     expect(installer.install()).toEqual({ problem: null, restarting: true });
@@ -250,7 +253,7 @@ describe("uninstall", () => {
     return setup({ env: { APPIMAGE: at().appImage }, ...over }).installer;
   }
 
-  it("lists exactly what goes, what the checkbox removes and where the files stay", () => {
+  it.runIf(onLinuxPaths)("lists exactly what goes, what the checkbox removes and where the files stay", () => {
     recent = [
       { name: "Home", folder: join(home, "Sync/money"), missing: false },
       { name: "Old", folder: join(home, "Sync/money"), missing: false },
@@ -265,7 +268,7 @@ describe("uninstall", () => {
     expect(state.fileFolders).toEqual(["~/Sync/money", "/media/dana/USB"]);
   });
 
-  it("removes the listed files and nothing else, keeps the settings, and quits", async () => {
+  it.runIf(onLinuxPaths)("removes the listed files and nothing else, keeps the settings, and quits", async () => {
     const installer = installed();
     const others = [
       join(home, "Applications/Other.AppImage"),
@@ -284,7 +287,7 @@ describe("uninstall", () => {
     expect(calls).toEqual(["flush", "update-mime-database", "update-desktop-database", "said", "close", "exit"]);
   });
 
-  it("refuses any recorded path outside the home folder or ending in .coinleak", async () => {
+  it.runIf(onLinuxPaths)("refuses any recorded path outside the home folder or ending in .coinleak", async () => {
     const installer = installed();
     const outside = join(root, "outside.txt");
     const mine = join(home, "money.coinleak");
@@ -301,7 +304,7 @@ describe("uninstall", () => {
     expect(existsSync(at().appImage)).toBe(false);
   });
 
-  it("keeps the icons and file type the dev entry also uses", async () => {
+  it.runIf(onLinuxPaths)("keeps the icons and file type the dev entry also uses", async () => {
     const installer = installed();
     put(join(home, ".local/share/applications/coinleak-dev.desktop"));
     expect(appImageState(installer).remove.icons).toEqual([]);
@@ -313,7 +316,7 @@ describe("uninstall", () => {
     expect(existsSync(at().appImage)).toBe(false);
   });
 
-  it("with the box ticked, deletes settings and working copies but never a CoinLeak file", async () => {
+  it.runIf(onLinuxPaths)("with the box ticked, deletes settings and working copies but never a CoinLeak file", async () => {
     const installer = installed();
     put(join(userData, "updates.json"));
     put(join(userData, "Local Storage/leveldb/000003.log"));
@@ -334,7 +337,7 @@ describe("uninstall", () => {
     expect(calls).toContain("deleteAll");
   });
 
-  it("a data folder moved elsewhere is never removed whole", async () => {
+  it.runIf(onLinuxPaths)("a data folder moved elsewhere is never removed whole", async () => {
     const moved = join(home, "Documents");
     setup({ dataDir: moved }).installer.install();
     put(join(moved, "note.txt"));
@@ -346,7 +349,7 @@ describe("uninstall", () => {
     expect(existsSync(userData)).toBe(false);
   });
 
-  it("does not delete the working copies while a change never reached its file", () => {
+  it.runIf(onLinuxPaths)("does not delete the working copies while a change never reached its file", () => {
     const installer = installed();
     put(join(dataDir, "working/0123456789abcdef.json"), '{"dirty":true}');
     expect(installer.uninstall(true)).toEqual({ problem: "unsaved" });
@@ -358,7 +361,7 @@ describe("uninstall", () => {
     expect(installer.uninstall(false)).toEqual({ problem: null });
   });
 
-  it("refuses while a sync runs, and when nothing is installed", () => {
+  it.runIf(onLinuxPaths)("refuses while a sync runs, and when nothing is installed", () => {
     expect(() => setup().installer.uninstall(false)).toThrow("BAD_REQUEST");
     const installer = installed();
     syncing = true;

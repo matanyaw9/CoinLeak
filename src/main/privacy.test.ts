@@ -2,7 +2,7 @@
 // handler that throws and a window failure, all with private markers in the
 // data and in the error messages, no marker is in the log file or the report.
 
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -55,7 +55,7 @@ const ask = <C extends Channel>(channel: C, args: Args<C>) =>
 
 beforeAll(async () => {
   for (const level of ["log", "warn", "error"] as const) vi.spyOn(console, level).mockImplementation(() => undefined);
-  root = mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "coinleak-privacy-"));
+  root = realpathSync.native(mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "coinleak-privacy-")));
   dataDir = join(root, "data");
   mkdirSync(dataDir);
   initLog(dataDir, "0.1.0");
