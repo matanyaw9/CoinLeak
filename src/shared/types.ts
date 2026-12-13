@@ -261,6 +261,8 @@ export interface AppInfo {
   dev: boolean;
   /** Built by the release workflow. Every other build shows a "dev" mark next to the version. */
   release: boolean;
+  /** The commit a non-release build was made from, "+" with uncommitted changes; null in releases. */
+  commit: string | null;
 }
 
 // ---- Rules (spec 07) ----

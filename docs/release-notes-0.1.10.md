@@ -25,6 +25,8 @@
   manager with the file selected.
 - **Home starts with what matters most:** the summary, then Left this
   month, then Budgets, then the charts.
+- **Test builds say which commit they are** and never update themselves:
+  only releases do.
 - **Left this month no longer takes off money moved to savings,** so it
   matches the summary above it. Savings moves are still shown on the line
   under it.

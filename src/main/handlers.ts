@@ -64,6 +64,8 @@ export interface HandlerDeps {
   dev: boolean;
   /** Built by the release workflow (no "dev" mark). */
   releaseBuild?: boolean;
+  /** The commit a non-release build was made from ("+" with uncommitted changes); null in releases. */
+  commit?: string | null;
   sync: SyncService;
   /** The open CoinLeak file and the recent ones (spec 56). */
   documents: Documents;
@@ -87,7 +89,7 @@ export interface HandlerDeps {
 }
 
 export function createHandlers(deps: HandlerDeps): Handlers {
-  const { version, dataDir, dev, sync, documents, releaseBuild = false } = deps;
+  const { version, dataDir, dev, sync, documents, releaseBuild = false, commit = null } = deps;
   const getDb = (): Db => documents.getDb();
   const now = deps.now ?? (() => new Date());
   const dialogs = deps.dialogs ?? electronDialogs;
@@ -129,7 +131,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     ...updateHandlers(deps.updates ?? unsupportedUpdates()),
     // spec 58: install and uninstall
     ...installHandlers(deps.installer ?? NO_INSTALLER),
-    "app:info": () => ({ version, dataDir, dev, release: releaseBuild }),
+    "app:info": () => ({ version, dataDir, dev, release: releaseBuild, commit }),
     // Show a saved backup, CSV or report in the file manager.
     "files:showSaved": () => showSaved(deps.revealFile),
     // spec 47: the troubleshooting report and window failures

@@ -113,6 +113,11 @@ export function AppSidebar({ onShowKeys }: { onShowKeys: () => void }) {
                 {s.nav.devMark}
               </span>
             )}
+            {info?.commit && (
+              <span title={s.nav.commitHint(info.commit)} className="ms-1.5 font-mono">
+                {s.nav.commit(info.commit)}
+              </span>
+            )}
           </p>
         )}
       </div>

@@ -78,7 +78,12 @@ describe("spec 53: where updates work", () => {
     ["Windows dev run", "win32", false, {}, false],
     ["macOS packaged", "darwin", true, { APPIMAGE: "/x" }, false],
   ])("%s", (_name, platform, packaged, env, expected) => {
-    expect(updaterSupported(platform, packaged, env)).toBe(expected);
+    expect(updaterSupported(platform, packaged, env, true)).toBe(expected);
+  });
+
+  it("never in a test build, which is updated with git", () => {
+    expect(updaterSupported("win32", true, {}, false)).toBe(false);
+    expect(updaterSupported("linux", true, { APPIMAGE: "/home/u/CoinLeak.AppImage" }, false)).toBe(false);
   });
 });
 

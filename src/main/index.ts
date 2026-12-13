@@ -24,6 +24,7 @@ import { createUpdates, loadElectronUpdater, updaterSupported } from "./updates"
 const dev = !app.isPackaged;
 // Set at build time (electron.vite.config.ts): true only in release workflow builds.
 declare const __COINLEAK_RELEASE__: boolean;
+declare const __COINLEAK_COMMIT__: string | null;
 const devServerUrl = dev ? process.env["ELECTRON_RENDERER_URL"] : undefined;
 const here = import.meta.dirname;
 
@@ -128,9 +129,9 @@ function start(): void {
   app.on("browser-window-focus", () => quietly(() => docs.check()));
 
   app.on("before-quit", quitAfterSync(sync, () => app.quit()));
-  // spec 51: in-app updates, only in the installed Windows app and the Linux AppImage (never in dev or screenshot runs).
+  // spec 51: in-app updates, only in released Windows and AppImage builds (never in dev, test or screenshot runs).
   const updates = createUpdates({
-    supported: updaterSupported(process.platform, app.isPackaged, process.env),
+    supported: updaterSupported(process.platform, app.isPackaged, process.env, __COINLEAK_RELEASE__),
     loadUpdater: loadElectronUpdater,
     settingsPath: join(app.getPath("userData"), "updates.json"),
     emit: (state) => {
@@ -148,6 +149,7 @@ function start(): void {
     dataDir,
     dev,
     releaseBuild: __COINLEAK_RELEASE__,
+    commit: __COINLEAK_COMMIT__,
     sync,
     updates,
     documents: docs,

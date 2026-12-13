@@ -16,8 +16,9 @@ const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
 type Lib = { autoUpdater: AppUpdater };
 
 /** Windows installed app, or Linux started from an AppImage (the runtime sets APPIMAGE to its path; never log it). */
-export function updaterSupported(platform: string, isPackaged: boolean, env: { APPIMAGE?: string }): boolean {
-  if (!isPackaged) return false;
+export function updaterSupported(platform: string, isPackaged: boolean, env: { APPIMAGE?: string }, releaseBuild: boolean): boolean {
+  // Test builds are updated with git, never replaced by a release (owner, 2026-12-13).
+  if (!isPackaged || !releaseBuild) return false;
   if (platform === "win32") return true;
   return platform === "linux" && typeof env.APPIMAGE === "string" && env.APPIMAGE !== "";
 }

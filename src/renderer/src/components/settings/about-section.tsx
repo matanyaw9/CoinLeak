@@ -82,6 +82,7 @@ export function AboutSection() {
     <div ref={ref}>
       <AboutCard
         version={info.data?.version ?? ""}
+        testBuild={info.data && !info.data.release ? { commit: info.data.commit } : undefined}
         onReport={() => setReporting(true)}
         updates={{
           supported: update.kind !== "unsupported",
@@ -110,12 +111,57 @@ export interface UpdateControls {
 
 const NO_UPDATES: UpdateControls = { supported: false, busy: false, autoCheck: true, line: null, onAutoCheck: () => undefined, onCheck: () => undefined };
 
-/** No hooks, so its test can press the buttons without a browser. */
-export function AboutCard({ version, onReport, updates = NO_UPDATES }: { version: string; onReport: () => void; updates?: UpdateControls }) {
+/** No hooks, so its test can press the buttons without a browser. `testBuild`: not a release, so it is updated with git, never from GitHub (owner, 2026-12-13). */
+export function AboutCard({
+  version,
+  onReport,
+  updates = NO_UPDATES,
+  testBuild,
+}: {
+  version: string;
+  onReport: () => void;
+  updates?: UpdateControls;
+  testBuild?: { commit: string | null };
+}) {
   return (
     <Card className="p-7">
       <Label>{a.title}</Label>
       <p className="mt-2 text-sm font-medium">{a.version(version)}</p>
+      {testBuild ? (
+        <p className="mt-5 text-sm text-muted-foreground">{a.testBuild(testBuild.commit)}</p>
+      ) : (
+        updateRows(updates)
+      )}
+      <div className="mt-5 space-y-4">
+        {LINKS.map(({ link, icon: Icon, text, hint }) => (
+          <div key={link}>
+            <Button variant="outline" size="sm" onClick={() => void openLink(link)}>
+              <Icon />
+              {text}
+            </Button>
+            {hint && <p className="mt-1.5 text-sm text-muted-foreground">{hint}</p>}
+          </div>
+        ))}
+      </div>
+      <div className="mt-5">
+        <Button variant="outline" size="sm" onClick={onReport}>
+          <ClipboardList />
+          {a.report}
+        </Button>
+        <p className="mt-1.5 text-sm text-muted-foreground">{a.reportHint}</p>
+      </div>
+      <div className="mt-5 border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground">
+        <p>{a.license}</p>
+        <p>{s.settings.aboutBody}</p>
+      </div>
+    </Card>
+  );
+}
+
+/** Automatic checks, Check for updates and its answer. */
+function updateRows(updates: UpdateControls) {
+  return (
+    <>
       <div className="mt-5">
         <div className="flex items-center gap-3">
           <Switch id="auto-update" checked={updates.autoCheck} onCheckedChange={updates.onAutoCheck} aria-labelledby="auto-update-label" />
@@ -142,28 +188,6 @@ export function AboutCard({ version, onReport, updates = NO_UPDATES }: { version
         )}
         {!updates.supported && <p className="mt-1.5 text-sm text-muted-foreground">{a.updatesHint}</p>}
       </div>
-      <div className="mt-5 space-y-4">
-        {LINKS.map(({ link, icon: Icon, text, hint }) => (
-          <div key={link}>
-            <Button variant="outline" size="sm" onClick={() => void openLink(link)}>
-              <Icon />
-              {text}
-            </Button>
-            {hint && <p className="mt-1.5 text-sm text-muted-foreground">{hint}</p>}
-          </div>
-        ))}
-      </div>
-      <div className="mt-5">
-        <Button variant="outline" size="sm" onClick={onReport}>
-          <ClipboardList />
-          {a.report}
-        </Button>
-        <p className="mt-1.5 text-sm text-muted-foreground">{a.reportHint}</p>
-      </div>
-      <div className="mt-5 border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground">
-        <p>{a.license}</p>
-        <p>{s.settings.aboutBody}</p>
-      </div>
-    </Card>
+    </>
   );
 }

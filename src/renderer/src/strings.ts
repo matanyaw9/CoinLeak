@@ -16,6 +16,9 @@ export const s = {
     version: (v: string) => `CoinLeak ${v}`,
     devMark: "dev",
     devMarkHint: "A development build, not a release",
+    commit: (commit: string) => `· ${commit}`,
+    commitHint: (commit: string) =>
+      `Built from commit ${commit.replace("+", "")}${commit.endsWith("+") ? ", with changes not yet committed" : ""}`,
     home: "Home",
     transactions: "Transactions",
     categories: "Categories",
@@ -1412,6 +1415,8 @@ export const s = {
     version: (version: string) => `Version ${version}`,
     updates: "Check for updates",
     updatesHint: "Download the newest version and run it. Your data stays.",
+    testBuild: (commit: string | null) =>
+      `A test build${commit ? ` from commit ${commit}` : ""}. It never updates itself: update it with git pull, then build again.`,
     // spec 51
     autoCheck: "Check for updates automatically",
     autoCheckHint: "Looks on GitHub a few seconds after start and every 4 hours. Nothing downloads or installs until you click Update.",

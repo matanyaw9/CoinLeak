@@ -102,3 +102,13 @@ describe("spec 53: About on Linux", () => {
     expect(press.map((b) => b.words)).toContain(s.about.allVersions);
   });
 });
+
+describe("a test build (owner, 2026-12-13)", () => {
+  it("never offers updates and says to update with git, naming the commit", () => {
+    const card = AboutCard({ version: "1.2.3", onReport, updates: controls, testBuild: { commit: "abc1234+" } });
+    const words = texts(card);
+    expect(words).toContain(s.about.testBuild("abc1234+"));
+    expect(words).not.toContain(s.about.autoCheck);
+    expect(buttons(card).map((b) => b.words)).not.toContain(s.about.updates);
+  });
+});
