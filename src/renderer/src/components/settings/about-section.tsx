@@ -171,14 +171,14 @@ export function AboutCard({
 const COMMAND_ID = "mac-install-command";
 
 /**
- * The window has no clipboard permission (security.ts), so this selects the command and copies the selection.
- * The command stays selected, so Cmd+C still works if the copy did not.
+ * The window may not write to the clipboard (security.ts denies every permission), so the button selects the whole
+ * command and says which keys copy it: the Mac's Edit menu handles Cmd+C.
  */
-function copyCommand(): void {
+function selectCommand(): void {
   const command = document.getElementById(COMMAND_ID);
-  if (command) window.getSelection()?.selectAllChildren(command);
-  if (command && document.execCommand("copy")) toast.success(a.macCopied);
-  else toast.error(a.macCopyFailed);
+  if (!command) return;
+  window.getSelection()?.selectAllChildren(command);
+  toast.info(a.macSelected);
 }
 
 /** How a Mac build is updated: the install command, with a Copy button. */
@@ -186,11 +186,11 @@ function macRows() {
   return (
     <div className="mt-5">
       <p className="text-sm text-muted-foreground">{a.macBuild}</p>
-      <div className="mt-2 flex items-center gap-2">
-        <code id={COMMAND_ID} className="min-w-0 flex-1 overflow-x-auto rounded-md bg-secondary px-2 py-1.5 font-mono text-xs whitespace-nowrap select-all">
+      <div className="mt-2 space-y-2">
+        <code id={COMMAND_ID} className="block rounded-md bg-secondary px-2 py-1.5 font-mono text-xs break-all select-all">
           {a.macCommand}
         </code>
-        <Button variant="outline" size="sm" onClick={copyCommand}>
+        <Button variant="outline" size="sm" onClick={selectCommand}>
           <Copy />
           {a.macCopy}
         </Button>

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { AboutCard, type UpdateControls } from "./about-section";
 
 vi.mock("@/lib/api", async (original) => ({ ...(await original<typeof import("@/lib/api")>()), call: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn() } }));
 
 type Props = { children?: ReactNode; onClick?: () => void };
 
@@ -105,15 +105,8 @@ describe("spec 53: About on Linux", () => {
 
 describe("spec 60: a build made on this Mac", () => {
   const mac = () => AboutCard({ version: "1.2.3", onReport, updates: controls, macBuild: true });
-  const pressCopy = () =>
-    buttons(mac())
-      .find((b) => b.words === s.about.macCopy)
-      ?.press();
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.mocked(toast.success).mockReset();
-  });
+  afterEach(() => vi.unstubAllGlobals());
 
   it("says to run the install command again, and shows it, in place of the update rows", () => {
     const words = texts(mac());
@@ -124,24 +117,16 @@ describe("spec 60: a build made on this Mac", () => {
     expect(buttons(mac()).map((b) => b.words)).toEqual([s.about.macCopy, s.about.feedback, s.about.star, s.about.report]);
   });
 
-  it("Copy selects the command and copies it", () => {
+  it("Copy selects the whole command and says which keys copy it", () => {
     const element = {};
     const selectAllChildren = vi.fn();
-    const execCommand = vi.fn(() => true);
-    vi.stubGlobal("document", { getElementById: () => element, execCommand });
+    vi.stubGlobal("document", { getElementById: () => element });
     vi.stubGlobal("window", { getSelection: () => ({ selectAllChildren }) });
-    pressCopy();
+    buttons(mac())
+      .find((b) => b.words === s.about.macCopy)
+      ?.press();
     expect(selectAllChildren).toHaveBeenCalledWith(element);
-    expect(execCommand).toHaveBeenCalledWith("copy");
-    expect(toast.success).toHaveBeenCalledWith(s.about.macCopied);
-  });
-
-  it("says so when the copy is refused", () => {
-    vi.stubGlobal("document", { getElementById: () => ({}), execCommand: () => false });
-    vi.stubGlobal("window", { getSelection: () => null });
-    pressCopy();
-    expect(toast.error).toHaveBeenCalledWith(s.about.macCopyFailed);
-    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.info).toHaveBeenCalledWith(s.about.macSelected);
   });
 });
 

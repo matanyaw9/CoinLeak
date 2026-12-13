@@ -1431,8 +1431,7 @@ export const s = {
     macBuild: "Built on this Mac. To update, run the install command again.",
     macCommand: "curl -fsSL https://raw.githubusercontent.com/matanyaw9/CoinLeak/main/scripts/install-mac.sh | bash",
     macCopy: "Copy",
-    macCopied: "Copied",
-    macCopyFailed: "Failed to copy the command.",
+    macSelected: "Command selected. Press Cmd+C to copy it.",
     // spec 51
     autoCheck: "Check for updates automatically",
     autoCheckHint: "Looks on GitHub a few seconds after start and every 4 hours. Nothing downloads or installs until you click Update.",
