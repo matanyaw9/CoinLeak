@@ -1,4 +1,4 @@
-**CoinLeak 0.2.0: CoinLeak files you open like documents**
+**CoinLeak 0.1.10: CoinLeak files you open like documents**
 
 ### What changed
 
@@ -47,7 +47,7 @@
 
 ### Update
 
-On Windows or Linux: click **Update to 0.2.0** in the sidebar (or press
+On Windows or Linux: click **Update to 0.1.10** in the sidebar (or press
 `U`), then **Restart to update**. Your data stays. After the restart,
 CoinLeak lists it under **Your data from before**: click **Save as a
 file...** and pick a folder. Until then it stays where it was, untouched.
