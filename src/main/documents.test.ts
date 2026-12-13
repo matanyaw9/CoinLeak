@@ -241,6 +241,8 @@ describe("save back", () => {
     expect(next.state().open).toMatchObject({ save: "unsaved", conflict: false });
     wait(next);
     expect(rowsIn(path)).toEqual(["coffee", "rent"]);
+    // A real crash frees its files; Windows cannot delete the folder while this one is open.
+    crashed.getDb().close();
   });
 });
 
