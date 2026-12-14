@@ -179,6 +179,19 @@ describe("checkBackup accepts", () => {
     db.close();
     expect(checkBackup(path)).toBeUndefined();
   });
+
+  it("a file made by a build whose migrations had Windows line endings (a user report)", () => {
+    const dir = tempDir();
+    const path = join(dir, "windows.db");
+    const db = new DatabaseSync(path);
+    db.exec("PRAGMA foreign_keys = ON");
+    applyMigrations(
+      db,
+      MIGRATIONS.map((m) => ({ ...m, sql: m.sql.replace(/\r?\n/g, "\r\n") })),
+    );
+    db.close();
+    expect(checkBackup(path)).toBeUndefined();
+  });
 });
 
 describe("checkBackup refuses", () => {

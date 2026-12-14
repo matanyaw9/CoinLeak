@@ -116,7 +116,9 @@ function schemaOf(db: DatabaseSync): string[] {
     tbl_name: string;
     sql: string | null;
   }[];
-  return rows.map((r) => [r.type, r.name, r.tbl_name, r.sql ?? ""].join("\n")).sort();
+  // A build checked out with Windows line endings stores its SQL with \r\n;
+  // the same schema, so files move between Windows and Linux (a user report).
+  return rows.map((r) => [r.type, r.name, r.tbl_name, (r.sql ?? "").replace(/\r\n/g, "\n")].join("\n")).sort();
 }
 
 /**
