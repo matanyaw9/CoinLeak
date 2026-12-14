@@ -112,7 +112,7 @@ describe("third-party captcha, path by path", () => {
   const withCaptcha = Object.keys(THIRD_PARTY) as EnabledProviderId[];
 
   it("is given only to providers whose login page runs reCAPTCHA", () => {
-    expect(withCaptcha.sort()).toEqual(["amex", "behatsdaa", "isracard"]);
+    expect(withCaptcha.sort()).toEqual(["amex", "behatsdaa", "isracard", "max"]);
   });
 
   it.each(withCaptcha)("%s may load reCAPTCHA and nothing else from Google", (provider) => {

@@ -38,6 +38,17 @@ nothing typed, once freely and once with only this allowlist: with the
 allowlist on, the library's own login fields (`.personal-area > a.go-to-personal-area`, `#user-name`, `#password`, `#login-password-link`) still appeared.
 Hosts the page requested: `www.`, `ct.`, `gb.` and `salmonf.max.co.il`.
 
+Also allowed, path by path (since 0.2.3, a user report):
+
+| URL prefix | Why |
+|------------|-----|
+| ``https://www.google.com/recaptcha/`` | Google reCAPTCHA. Max's bot check (Radware) can answer the login page with "Anomaly detected" and a CAPTCHA to solve; without this the page showed only a Submit button. Only these paths. |
+| ``https://www.gstatic.com/recaptcha/`` | reCAPTCHA's own scripts and styles. |
+
+If the bot-check page still cannot be solved, a failed sync now writes the
+hosts the window blocked to the log (`sync blocked_host`, host names only),
+so the troubleshooting report shows what else the page asked for.
+
 Third-party hosts on the login page, **blocked on purpose**:
 
 | Host | What it is |

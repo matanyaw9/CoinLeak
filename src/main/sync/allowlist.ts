@@ -35,7 +35,10 @@ export interface ThirdParty {
   paths: readonly string[];
 }
 
-/** Google reCAPTCHA, which the Isracard, Amex and Behatsdaa login pages run. Nothing else of Google. */
+/**
+ * Google reCAPTCHA, which the Isracard, Amex and Behatsdaa login pages run,
+ * and Max's bot-check page asks to solve (a user report). Nothing else of Google.
+ */
 const RECAPTCHA: readonly ThirdParty[] = [
   { host: "www.google.com", paths: ["/recaptcha/"] },
   { host: "www.gstatic.com", paths: ["/recaptcha/"] },
@@ -43,6 +46,7 @@ const RECAPTCHA: readonly ThirdParty[] = [
 
 export const THIRD_PARTY: Readonly<Partial<Record<EnabledProviderId, readonly ThirdParty[]>>> = {
   isracard: RECAPTCHA,
+  max: RECAPTCHA,
   amex: RECAPTCHA,
   behatsdaa: RECAPTCHA,
 };
