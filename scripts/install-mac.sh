@@ -104,6 +104,7 @@ install() {
   build
   copy_to_applications
   say "CoinLeak is installed. Open it from Spotlight or your Applications folder. To update, run the same command again."
+  say "CoinLeak for Mac is a beta. If something looks wrong, please tell us: https://github.com/matanyaw9/CoinLeak/issues"
 }
 
 delete_data_if_asked() {

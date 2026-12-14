@@ -9,8 +9,8 @@ bank password: you log in on the bank's own page, as always.
 
 ### [⬇ Download for Windows](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak-Setup.exe) · [Download for Linux (AppImage)](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak.AppImage)
 
-Free and open source. Windows 10 or 11, 64-bit Linux, or a Mac
-([built on your Mac with one command](#install)).
+Free and open source. Windows 10 or 11, 64-bit Linux, or a Mac (beta,
+[built on your Mac with one command](#install)).
 
 | Light | Dark |
 | --- | --- |
@@ -50,9 +50,11 @@ install itself: it moves to `~/Applications` and appears in your app
 launcher. If it mentions FUSE, install `fuse2` (Arch, CachyOS) or
 `libfuse2` (Ubuntu, Debian).
 
-**On a Mac** (macOS 13 or newer): you build CoinLeak on your own Mac, with
+**On a Mac (beta)** (macOS 13 or newer): you build CoinLeak on your own Mac, with
 one command. A Mac blocks a downloaded app that has no paid Apple
-certificate, and does not block one it built itself.
+certificate, and does not block one it built itself. The Mac version is a beta:
+it passes every test on GitHub's Macs but is new on real ones, so please
+[report anything odd](https://github.com/matanyaw9/CoinLeak/issues).
 
 1. Install [Node LTS](https://nodejs.org), and Apple's command line tools
    (they bring git): `xcode-select --install`. For Sync you also need
