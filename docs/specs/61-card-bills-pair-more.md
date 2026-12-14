@@ -117,6 +117,34 @@ many lines the user marked by hand as card bills (`internal_by_user = 1`
 and `internal = 1`). Example:
 `Card bills: 40 matched, 12 card bill? (far 7, taken 1, bill day 2, no purchase 2, no card 0), 30 marked by hand, 6 cards synced`.
 
+### 4. Fix the rows already in a file, once
+
+Owner, 2026-12-15: the new matching must also fix the rows already in an
+existing `.coinleak` file, once, not as extra work on every sync.
+
+- `CARD_BILL_MATCHER_VERSION = 2` in `card-bills.ts`, stored under a new
+  key `cardBillMatcherVersion` in the `settings` table (`core/settings.ts`;
+  a missing key reads as 1).
+- New core function `upgradeCardBills(db)`: when the stored version is
+  below the current one, in one transaction:
+  1. **Hand-marked lines the new rules would pair.** A bank line with
+     `internal_by_user = 1`, `internal = 1` and `card_bill_account_id`
+     NULL (the user said "This pays a card I track" without a card) goes
+     back to the matcher only if the matcher, with it unprotected, pairs it
+     with a card. Then it keeps `internal = 1` and gains its card. A line
+     the matcher would not pair stays exactly as the user left it. A line
+     the user marked as spending (`internal = 0`) is never touched.
+  2. `applyCardBills(db)` for everything else.
+  3. Store the new version. Log `card_bills upgraded matched= flagged=
+     handed_back=` (counts only).
+- Call it right after a file or profile is opened in main (where
+  `openDatabase` is called for a working file in `src/main/documents.ts`,
+  and the profile open path), before the window reads any rows. Add
+  `src/main/documents.ts` (that call only), `src/core/settings.ts` (the
+  key only) and `src/main/log.ts` (the event only) to Owns.
+- A second open does nothing (version already stored). Totals never go
+  up from the upgrade: it only marks lines as card bills, never unmarks.
+
 ## Tests
 
 - Core: each rule in Build 1 with synthetic data, both directions where it
@@ -126,6 +154,11 @@ and `internal = 1`). Example:
   line with no fitting rows stays "Card bill?" (the unsynced-card case);
   the temporary-line twin in both orders; pending then final.
 - Every reason code, and the candidate order.
+- `upgradeCardBills`: an old-style file (version key missing) with
+  flagged lines and hand-marked card-less lines the new rules pair: after
+  the upgrade they are paired, a hand-marked line the rules cannot pair is
+  untouched, a line marked as spending is untouched, total spending never
+  rises, and a second run changes nothing.
 - `setCardBillByUser`: sets the card, Undo restores, a non-card account id
   is rejected.
 - Report line: counts by reason, no amounts or text in it.
