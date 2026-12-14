@@ -222,6 +222,41 @@ describe("sync service", () => {
       log.mockRestore();
     }
   });
+
+  it("after a failed sync, logs the hosts the window blocked, most first, 10 at most (a user report)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const blockedHosts: Record<string, number> = { "www.google.com": 3, "cdn.example.com": 9 };
+      for (let i = 0; i < 12; i++) blockedHosts[`h${i}.example.com`] = 1;
+      const { service } = setup(async (_p, o) => {
+        o.onReport?.({ blockedHosts });
+        throw new CodedError("LOGIN_CANCELLED");
+      });
+      await expect(service.start("max")).rejects.toMatchObject({ code: "LOGIN_CANCELLED" });
+      const lines = warn.mock.calls.map((c) => String(c[0]));
+      expect(lines).toHaveLength(10);
+      expect(lines[0]).toMatch(/ sync blocked_host provider=max host=cdn\.example\.com n=9$/);
+      expect(lines[1]).toMatch(/ sync blocked_host provider=max host=www\.google\.com n=3$/);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("logs no blocked hosts after a sync that worked", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const { service } = setup(async (_p, o) => {
+        o.onReport?.({ blockedHosts: { "www.google.com": 3 } });
+        return download;
+      });
+      await service.start("visaCal");
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
 });
 
 // ---- spec 44 C: quitting during a sync ----

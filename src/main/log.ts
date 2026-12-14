@@ -28,6 +28,8 @@ const EVENTS = {
     timing: "log",
     failed: "error",
     library_failed: "error",
+    // A host the sync window blocked, after a failed sync: which outside service the bank page wanted.
+    blocked_host: "warn",
     scan_failed: "warn",
     old_profile_not_deleted: "warn",
     profile_not_deleted: "warn",
@@ -70,6 +72,8 @@ const isCount = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v
 // "index.js:123:45", five at most, comma between; none is fine.
 const FRAME = "[A-Za-z0-9_.-]+\\.js:\\d+:\\d+";
 const FRAMES = new RegExp(`^(${FRAME}(,${FRAME}){0,4})?$`);
+// A bare host name ("www.google.com"): labels of letters, digits and dashes. Never a path, port or query.
+const HOST = /^(?=.{1,80}$)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 
 /** Each field key and what it may hold. A key not listed here is written as `key=?`. */
 const CHECKS: Record<string, (v: unknown) => boolean> = {
@@ -84,6 +88,7 @@ const CHECKS: Record<string, (v: unknown) => boolean> = {
   failure: isOneOf(WINDOW_FAILURES),
   via: isOneOf(["exception", "rejection"]),
   frames: (v) => typeof v === "string" && FRAMES.test(v),
+  host: (v) => typeof v === "string" && HOST.test(v),
   version: (v) => typeof v === "string" && UPDATE_VERSION.test(v),
   loginMs: isCount,
   downloadMs: isCount,

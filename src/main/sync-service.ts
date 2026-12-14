@@ -73,6 +73,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService & Stoppabl
       // How far back to go: the open file's syncFrom (spec 23), quick or full (spec 32).
       const { startDate, scope } = planSync(deps.getDb(), provider, mode, now());
       let lastStage: SyncStage | undefined;
+      let blocked: Record<string, number> = {};
       const stage = (s: SyncStage): void => {
         lastStage = s;
         deps.emit({ provider, stage: s, scope });
@@ -84,7 +85,14 @@ export function createSyncService(deps: SyncServiceDeps): SyncService & Stoppabl
         markEnded = resolve;
       });
       try {
-        const download = await deps.runSync(provider, { signal: controller.signal, onProgress: stage, startDate });
+        const download = await deps.runSync(provider, {
+          signal: controller.signal,
+          onProgress: stage,
+          startDate,
+          onReport: (report) => {
+            blocked = report.blockedHosts;
+          },
+        });
         const { accounts, since } = download;
         stage("saving");
         const savingAt = Date.now();
@@ -105,6 +113,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService & Stoppabl
       } catch (e) {
         const code = e instanceof CodedError ? e.code : "DATABASE";
         logEvent("sync", "failed", { provider, stage: lastStage, code });
+        logBlockedHosts(provider, blocked);
         stage("failed");
         throw e instanceof CodedError ? e : new CodedError("DATABASE");
       } finally {
@@ -131,4 +140,12 @@ export function createSyncService(deps: SyncServiceDeps): SyncService & Stoppabl
  */
 function trustsPending(provider: ProviderId, accounts: ScrapedAccount[]): boolean {
   return provider !== "visaCal" || accounts.some((a) => a.transactions.some((t) => t.status === "pending"));
+}
+
+/** The most blocked hosts first, 10 at most: on a failed sync they show what the bank page wanted (a user report). */
+export function logBlockedHosts(provider: ProviderId, blocked: Record<string, number>): void {
+  const top = Object.entries(blocked)
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, 10);
+  for (const [host, n] of top) logEvent("sync", "blocked_host", { provider, host, n });
 }

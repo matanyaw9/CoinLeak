@@ -55,6 +55,22 @@ describe("logEvent", () => {
     expect(lines()[2]).toMatch(/frames=\?$/);
   });
 
+  it("takes a bare host name for the host field, never a URL, path, port or text", () => {
+    const hosts = [
+      "www.google.com",
+      "https://www.google.com/recaptcha/",
+      "www.google.com/recaptcha",
+      "www.google.com:443",
+      "max.co.il?u=1",
+      "localhost",
+      "card 4580 paid",
+      `${"a".repeat(80)}.com`,
+    ];
+    for (const host of hosts) logEvent("sync", "blocked_host", { provider: "max", host, n: 2 });
+    expect(lines()[0]).toMatch(/sync blocked_host provider=max host=www\.google\.com n=2$/);
+    for (const line of lines().slice(1)) expect(line).toMatch(/host=\? n=2$/);
+  });
+
   it("knows IPC channels, routes and window failures, and nothing else", () => {
     logEvent("ipc", "failed", { channel: "accounts:list", code: "UNKNOWN" });
     logEvent("ipc", "failed", { channel: "accounts:Coffee Shop", code: "UNKNOWN" });
