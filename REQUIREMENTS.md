@@ -31,7 +31,7 @@ the design work in Pocket. Transaction download uses
 
 ### Not in v1
 
-AI categorization, budgets and targets, loans, investments and savings
+AI categorization, budgets and targets, investments and savings
 pockets, multi-currency accounts, splits, CSV import, sharing data between
 people, auto-update, mobile. Each can be added later without redesign.
 
@@ -107,6 +107,11 @@ Glossary. Use these words in code, UI and docs.
   `internal`, `excluded`). Never stored, computed by one function or SQL
   fragment in `src/core` that every query reuses.
 - **Sync run**: one download from one provider. Rows remember their run.
+- **Debt** (spec 62): money I owe (`i_owe`) or am owed (`owed_to_me`),
+  entered by hand: a name, who, a yearly rate (`rate_bp`, basis points) and
+  dated changes (more, less, or the balance from a statement). Interest
+  never changes a balance by itself. A transaction linked to a debt
+  changes it by its own amount.
 - **Needs review**: uncategorized, a possible card bill for an untracked
   card, or a gone row. The review list is the user's inbox.
 
@@ -118,7 +123,7 @@ Glossary. Use these words in code, UI and docs.
 | gone      | the bank stopped reporting this pending row (counts nowhere, unless the user chooses Count it anyway: then it counts by the usual rules and stays marked dropped, spec 59) |
 | excluded  | the user excluded the row |
 | internal  | a bank line matched to a tracked card's bill (or debit charge) |
-| transfer  | a row in a transfer category (savings, investments): counts as neither spending nor income (spec 14) |
+| transfer  | a row in a transfer category (savings, investments), or linked to a debt (spec 62): counts as neither spending nor income (spec 14) |
 | refund    | money in with an expense category |
 | income    | money in, otherwise |
 | spending  | money out, otherwise (including untracked card bills, flagged) |
@@ -238,7 +243,8 @@ migrations are never edited.
 | 20 | `46-owner-test-fixes` | Started 2026-11-28. Owner test fixes: restore parts Transactions, Categories, Rules (F99); Export profile (F97); Add profile asks how (F98); rename in place (F96); category parent by keyboard; drag animation (F100) |
 | 25 | `56-coinleak-files` | Merged 2026-12-12. CoinLeak files replace profiles (F116): open, work on a copy, save back whole, changes from another computer, File menu, file association, the one-time move from profiles |
 | 26 | `57-you-choose-where`, `58-install-uninstall` | Merged 2026-12-13. Data from before saved where the user picks, no automatic folder (owner); AppImage install into the launcher and a clear uninstall; dev and release side by side |
-| later | | Net worth, investments and loans (F67, absorbs F58; a design note first), Splitwise shared bills (F95, plan in `docs/research/splitwise.md`, owner decisions first), Hebrew UI, pockets, AI helper (opt-in) |
+| 29 | `62-debts` | Planned 2026-12-15. Debts page (F58): what I owe and to whom, interest, monthly cost, if unpaid; owed to me; transactions linked to a debt count as neither spending nor income |
+| later | | Net worth and investments (F67; a design note first), Splitwise shared bills (F95, plan in `docs/research/splitwise.md`, owner decisions first), Hebrew UI, pockets, AI helper (opt-in) |
 
 ## 9. Open questions
 
