@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TransactionRow } from "@shared/types";
-import { answerCardBill, cardBillActions, deleteGone, isGone, setGoneCounted, switchCardMode } from "./review";
+import { answerCardBill, cardBillActions, cardBillWhy, deleteGone, isGone, markCardBill, setGoneCounted, switchCardMode } from "./review";
 
 const row = (patch: Partial<TransactionRow>): TransactionRow => ({
   id: 7,
@@ -95,5 +95,33 @@ describe("gone rows and card mode", () => {
     expect(invoke).toHaveBeenLastCalledWith("accounts:setCardMode", { accountId: 2, mode: "debit" });
     await undo();
     expect(invoke).toHaveBeenLastCalledWith("accounts:setCardMode", { accountId: 2, mode: "credit" });
+  });
+});
+
+describe("card bills that did not pair (spec 61)", () => {
+  const cardName = (id: number) => (id === 3 ? "Cal ··1234" : undefined);
+
+  it("says each reason in plain words", () => {
+    const why = (reason: Parameters<typeof cardBillWhy>[0]) => cardBillWhy(reason, cardName);
+    expect(why({ code: "same_amount_far", accountId: 3, days: 5 })).toBe("A Cal ··1234 charge of the same amount is 5 days away.");
+    expect(why({ code: "same_amount_far", accountId: 3, days: 1 })).toBe("A Cal ··1234 charge of the same amount is 1 day away.");
+    expect(why({ code: "same_amount_taken", accountId: 3 })).toBe("The Cal ··1234 charge of the same amount already pays another bank line.");
+    expect(why({ code: "bill_day_differs", accountId: 3, gap: 123450 })).toBe("The Cal ··1234 bill around then differs by ₪1,234.50.");
+    expect(why({ code: "no_purchase" })).toBe("No synced card has a charge like this. If it pays a card you do not sync, it is spending.");
+    expect(why({ code: "no_card" })).toBe("No synced card fits this line. If it pays a card you do not sync, it is spending.");
+  });
+
+  it("falls back to the plain line without a reason or a known card", () => {
+    expect(cardBillWhy(undefined, cardName)).toBe("It counts as spending for now.");
+    expect(cardBillWhy({ code: "same_amount_taken", accountId: 9 }, cardName)).toBe("It counts as spending for now.");
+  });
+
+  it("marks the line with a card, and Undo puts it back", async () => {
+    const before = [{ id: 7 }];
+    invoke.mockResolvedValueOnce({ ok: true, value: { updated: 1, before } });
+    const undo = await markCardBill(flagged, 3);
+    expect(invoke).toHaveBeenLastCalledWith("transactions:setCardBill", { id: 7, accountId: 3 });
+    await undo();
+    expect(invoke).toHaveBeenLastCalledWith("transactions:restoreInternal", { states: before });
   });
 });

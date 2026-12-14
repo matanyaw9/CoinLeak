@@ -1,13 +1,20 @@
 // The questions a row can ask: "is this a card bill?" and "the bank dropped
 // this, count, delete or keep?" as a soft strip under the row, plus the quiet menu
-// on card bills that are not counted.
+// on card bills that are not counted. Spec 61: the card bill strip says why the
+// line did not pair and asks which card when several can be the one.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { CircleDashed, CircleHelp, type LucideIcon } from "lucide-react";
 import type { Account, TransactionRow } from "@shared/types";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
-import { cardBillActions, type InternalChoice } from "@/lib/review";
+import { showFailure } from "@/lib/failure";
+import { useAccounts } from "@/lib/hooks";
+import { refreshLedger } from "@/lib/query-keys";
+import { useRoving } from "@/lib/roving";
+import { cardBillActions, cardBillWhy, markCardBill, type InternalChoice } from "@/lib/review";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { lastDigits } from "@/components/common/chips";
@@ -41,7 +48,8 @@ function Strip({
         className={cn("size-4 shrink-0", tone === "ask" ? "text-status-heads-up" : "text-muted-foreground")}
         strokeWidth={2}
       />
-      <p className="min-w-0 flex-1 truncate text-[13px]">
+      {/* Wraps rather than cuts: the card bill's reason is the whole point (spec 61). */}
+      <p className="min-w-0 flex-1 text-[13px] leading-snug text-pretty">
         <span className="font-medium">{title}</span> <span className="text-muted-foreground">{body}</span>
       </p>
       <div className="flex shrink-0 items-center gap-1.5">{children}</div>
@@ -51,6 +59,21 @@ function Strip({
 
 const pill = "h-8 rounded-full px-3.5 text-[13px] font-medium";
 
+const cardName = (card: Account): string => s.review.cardName(...cardWords(card));
+
+/** Names the one likely card, else the company of the cards it can pay (spec 61). */
+function cardBillTitle(paysCard: Account | undefined, candidates: Account[]): string {
+  if (paysCard) return s.review.cardBillTitleFor(...cardWords(paysCard));
+  const companies = new Set(candidates.map((c) => s.providers[c.provider].short));
+  const [company] = companies;
+  return companies.size === 1 && company ? s.review.cardBillTitleCompany(company) : s.review.cardBillTitle;
+}
+
+/**
+ * "Is this a card bill?", why it did not pair on its own, and the two
+ * answers. "This pays a card I track" names the card: the only one it can
+ * be, else the one picked from a list (spec 61).
+ */
 export function CardBillPrompt({
   row,
   paysCard,
@@ -58,20 +81,125 @@ export function CardBillPrompt({
   onAnswer,
 }: {
   row: TransactionRow;
-  // The card it most likely pays, when one fits (same amount a few days around it, or named in the text).
+  // The card it most likely pays, when only one fits.
   paysCard?: Account;
   busy: boolean;
   onAnswer: (internal: InternalChoice) => void;
 }) {
-  const title = paysCard ? s.review.cardBillTitleFor(...cardWords(paysCard)) : s.review.cardBillTitle;
+  const accounts = useAccounts().data ?? [];
+  const byId = new Map(accounts.map((a) => [a.id, a]));
+  const candidates = (row.cardCandidates ?? []).flatMap((id) => byId.get(id) ?? []);
+  const why = cardBillWhy(row.cardBillReason, (id) => {
+    const card = byId.get(id);
+    return card && cardName(card);
+  });
+  const mark = useMarkCardBill(row);
+  const waiting = busy || mark.isPending;
+
   return (
-    <Strip icon={CircleHelp} tone="ask" title={title} body={s.review.cardBillBody}>
-      {cardBillActions(row).map((a) => (
-        <Button key={String(a.internal)} variant="outline" size="sm" className={pill} disabled={busy} onClick={() => onAnswer(a.internal)}>
-          {a.label}
-        </Button>
-      ))}
+    <Strip icon={CircleHelp} tone="ask" title={cardBillTitle(paysCard, candidates)} body={why}>
+      {cardBillActions(row).map((a) => {
+        const [only] = candidates;
+        if (a.internal === true && candidates.length > 1) {
+          return <CardPicker key="pick" label={a.label} cards={candidates} disabled={waiting} onPick={mark.mutate} />;
+        }
+        // With no card it can be for, the line is only marked.
+        const answer = a.internal === true && only ? () => mark.mutate(only.id) : () => onAnswer(a.internal);
+        return (
+          <Button key={String(a.internal)} variant="outline" size="sm" className={pill} disabled={waiting} onClick={answer}>
+            {a.label}
+          </Button>
+        );
+      })}
     </Strip>
+  );
+}
+
+/** Marks the line with its card, with the same message and Undo as the other answers. */
+function useMarkCardBill(row: TransactionRow) {
+  const client = useQueryClient();
+  const refresh = () => refreshLedger(client);
+  const failed = (e: unknown) => showFailure(e, s.errors.failed.update);
+  return useMutation({
+    mutationFn: (accountId: number) => markCardBill(row, accountId),
+    onSuccess: (undo) =>
+      toast.success(s.review.answered.tracked, {
+        description: s.review.answered.trackedBody,
+        action: {
+          label: s.review.undo,
+          onClick: () => {
+            undo()
+              .then(() => toast(s.review.undone), failed)
+              .finally(() => void refresh());
+          },
+        },
+      }),
+    onError: failed,
+    onSettled: refresh,
+  });
+}
+
+/** The button that opens the list of cards. Esc closes it; after a pick, focus returns to the row. */
+function CardPicker({
+  label,
+  cards,
+  disabled,
+  onPick,
+}: {
+  label: string;
+  cards: Account[];
+  disabled: boolean;
+  onPick: (accountId: number) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  // Set by a pick: the strip is about to go, so focus moves to the row's own Tab stop.
+  const picked = useRef(false);
+  const rowStop = () =>
+    trigger.current?.closest("[data-row-id]")?.querySelector<HTMLElement>("[data-row-focus]") ?? true;
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        picked.current = false;
+        setOpen(next);
+      }}
+    >
+      <PopoverTrigger ref={trigger} disabled={disabled} render={<Button variant="outline" size="sm" className={pill} />}>
+        {label}
+      </PopoverTrigger>
+      <PopoverContent className="w-60 p-0" finalFocus={() => (picked.current ? rowStop() : true)}>
+        <p className="border-b border-border px-4 py-2.5 text-sm font-medium">{s.review.whichCard}</p>
+        <CardList
+          cards={cards}
+          onPick={(accountId) => {
+            picked.current = true;
+            setOpen(false);
+            onPick(accountId);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** The cards a line can pay, nearest first: one Tab stop, arrow keys move, Enter picks. */
+export function CardList({ cards, onPick }: { cards: Account[]; onPick: (accountId: number) => void }) {
+  const { list, item } = useRoving(cards.map((c) => c.id));
+  return (
+    <div ref={list} role="group" aria-label={s.review.whichCard} className="p-1.5">
+      {cards.map((card, i) => (
+        <button
+          key={card.id}
+          type="button"
+          {...item(i)}
+          onClick={() => onPick(card.id)}
+          className="flex w-full rounded-lg px-2.5 py-2 text-start text-sm tabular-nums transition-colors outline-none hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          {cardName(card)}
+        </button>
+      ))}
+    </div>
   );
 }
 

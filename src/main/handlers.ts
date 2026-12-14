@@ -27,6 +27,7 @@ import {
 import { groupFlow, monthlyNetWithAverage, periodCurves, periodCurveSum, periodFlow, periodSummary, periodTrendWithAverage, thisMonth } from "@core/ledger";
 import { addManualTransaction, editManualTransaction, getCashWallet } from "@core/ledger";
 import { balanceChecks, restoreInternal } from "@core/ledger";
+import { setCardBillByUser } from "@core/ledger/card-bills";
 import { budgetPlan, budgetStatus, israelToday, setBudget, setBudgetTotal } from "@core/ledger";
 import {
   addKnownPlace,
@@ -168,6 +169,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     "transactions:update": ({ ids, patch }) => updateTransactions(getDb(), ids, patch),
     "transactions:restoreExclusions": ({ states }) => restoreExclusions(getDb(), states),
     "transactions:setInternal": ({ ids, internal }) => setInternalByUser(getDb(), ids, internal),
+    "transactions:setCardBill": ({ id, accountId }) => setCardBillByUser(getDb(), id, accountId),
     "transactions:restoreInternal": ({ states }) => restoreInternal(getDb(), states),
     "transactions:deleteGone": ({ ids }) => ({ deleted: deleteGoneRows(getDb(), ids) }),
     "transactions:trash": ({ ids }) => trashTransactions(getDb(), ids),

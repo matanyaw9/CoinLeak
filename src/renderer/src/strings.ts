@@ -198,7 +198,19 @@ export const s = {
   review: {
     cardBillTitle: "Is this a card bill?",
     cardBillTitleFor: (card: string, digits: string) => `Is this a card bill for ${card} ··${digits}?`,
+    // spec 61: several cards of one company, and why the line did not pair.
+    cardBillTitleCompany: (company: string) => `Is this a ${company} card bill?`,
     cardBillBody: "It counts as spending for now.",
+    cardBillWhy: {
+      sameAmountFar: (card: string, days: number) =>
+        `A ${card} charge of the same amount is ${plural(days, "day", "days")} away.`,
+      sameAmountTaken: (card: string) => `The ${card} charge of the same amount already pays another bank line.`,
+      billDayDiffers: (card: string, gap: string) => `The ${card} bill around then differs by ${gap}.`,
+      noPurchase: "No synced card has a charge like this. If it pays a card you do not sync, it is spending.",
+      noCard: "No synced card fits this line. If it pays a card you do not sync, it is spending.",
+    },
+    cardName: (card: string, digits: string) => `${card} ··${digits}`,
+    whichCard: "Which card does it pay?",
     tracked: "This pays a card I track",
     spending: "This is spending",
     internalTitle: "A card bill, not counted",
