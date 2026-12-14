@@ -23,7 +23,7 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BACKUP_MAX_BYTES, checkBackup, openDatabase, trimRestored, writeBackup, type Db } from "@core/db";
 import { createDemoDatabase } from "@core/demo";
-import { upgradeCardBills } from "@core/ledger/card-bills";
+import { upgradeCardBills } from "@core/ledger";
 import { CodedError, toAppError } from "@shared/errors";
 import type { FileNotice, FileState, OldProfile, RestoreCounts, RestoreKeep } from "@shared/types";
 import { logEvent } from "./log";

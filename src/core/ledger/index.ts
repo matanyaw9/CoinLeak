@@ -1,7 +1,16 @@
 // The ledger's public surface. Main imports from here, never from the files.
 
 export { ingest, PROVIDER_KIND, type IngestOptions } from "./ingest";
-export { recomputeCardBills, restoreInternal, setCardMode, setInternalByUser, type CardBillStats } from "./card-bills";
+export {
+  cardBillCounts,
+  recomputeCardBills,
+  restoreInternal,
+  setCardBillByUser,
+  setCardMode,
+  setInternalByUser,
+  upgradeCardBills,
+  type CardBillStats,
+} from "./card-bills";
 export { flowOf, flagsOf, type FlowFacts, type FlagFacts } from "./flow";
 export { groupFlow, periodFlow } from "./money-flow";
 export { israelToday, periodCurves, periodCurveSum, periodSummary, periodTrend, periodTrendWithAverage, thisMonth } from "./period";
