@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openDatabase, type Db } from "@core/db";
-import { ingest, trashTransactions } from "@core/ledger";
+import { ingest, setInternalByUser, trashTransactions } from "@core/ledger";
 import { setSetting } from "@core/settings";
 import { bank, card, NOW, newDb, txn } from "@core/testing/ledger";
 import type { FileDialogs } from "./backup";
@@ -73,7 +73,34 @@ describe("buildReport", () => {
 
   it("says so when no bank was added", () => {
     expect(buildReport(input({ db: newDb() }))).toContain("Banks:\n  none added");
-    expect(buildReport(input({ db: newDb() }))).toContain('Card bills: 0 matched to a card, 0 marked "card bill?" (not matched, 0 with a same-amount card purchase), 0 cards synced');
+    expect(buildReport(input({ db: newDb() }))).toContain(
+      "Card bills: 0 matched, 0 card bill? (far 0, taken 0, bill day 0, no purchase 0, no card 0), 0 marked by hand, 0 cards synced",
+    );
+  });
+
+  it("counts card bills matched, unmatched by reason and marked by hand, with no amounts or text", () => {
+    const db = newDb();
+    const bought = (date: string, amount: number) => txn({ date, amount, description: "SHOP", processedDate: date });
+    ingest(db, [card("4321", [bought("2026-03-10", -1111), bought("2026-03-01", -2222)])], { now: NOW });
+    const lines: [string, number, string][] = [
+      ["2026-03-10", -1111, "דירקט"], // matched
+      ["2026-03-11", -1111, "דיירקט"], // taken
+      ["2026-03-12", -2222, "דירקט"], // far
+      ["2026-03-10", -3333, "כאל"], // the bill day differs
+      ["2026-03-28", -4444, "ויזה"], // no purchase
+      ["2026-03-10", -5555, "ישראכרט"], // no card
+      ["2026-03-10", -6666, "מקס איט"], // marked by hand
+    ];
+    ingest(db, [bank(lines.map(([date, amount, description]) => txn({ date, amount, description })))], { now: NOW });
+    const marked = (db.prepare("SELECT id FROM transactions WHERE description = 'מקס איט'").get() as { id: number }).id;
+    setInternalByUser(db, [marked], true, NOW);
+
+    const line = buildReport(input({ db }))
+      .split("\n")
+      .find((l) => l.startsWith("Card bills:"));
+    expect(line).toBe(
+      "Card bills: 1 matched, 5 card bill? (far 1, taken 1, bill day 1, no purchase 1, no card 1), 1 marked by hand, 1 cards synced",
+    );
   });
 
   it("still reports when the database would not open", () => {
