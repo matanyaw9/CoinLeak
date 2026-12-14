@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { PROVIDERS } from "@shared/providers";
-import { companyOf, last4, readCardLine, standaloneNumbers } from "./card-patterns";
+import { companyOf, isTemporaryCardLine, last4, readCardLine, standaloneNumbers } from "./card-patterns";
 
 describe("readCardLine", () => {
   it("reads the card number from a bank charge line", () => {
@@ -140,5 +140,13 @@ describe("Isracard Direct (a user report, 2026-12-05)", () => {
     expect(readCardLine("חיוב דיירקט 1234")?.numbers).toEqual(["1234"]);
     // Inside another word (director) it is not a card.
     expect(readCardLine("דירקטוריון")).toBeNull();
+  });
+});
+
+describe("isTemporaryCardLine (spec 61)", () => {
+  it("knows Discount's temporary line, however it is spaced, and nothing else", () => {
+    expect(isTemporaryCardLine("חיוב זמני למפתח מזומן")).toBe(true);
+    expect(isTemporaryCardLine("חיוב  זמני למפתח")).toBe(true);
+    for (const line of ["דירקט", "כרטיס אשראי", "חיוב לכרטיס ויזה 4321"]) expect(isTemporaryCardLine(line), line).toBe(false);
   });
 });

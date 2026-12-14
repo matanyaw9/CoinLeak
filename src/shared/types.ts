@@ -44,6 +44,14 @@ export type Flow = "spending" | "income" | "refund" | "internal" | "excluded" | 
 /** Why a row needs a human look. */
 export type ReviewFlag = "uncategorized" | "possible_card_bill" | "gone";
 
+/** Why a "card bill?" line paired with no card row (spec 61). `accountId` is the card it speaks of. */
+export type CardBillReason =
+  | { code: "same_amount_far"; accountId: number; days: number }
+  | { code: "same_amount_taken"; accountId: number }
+  | { code: "bill_day_differs"; accountId: number; gap: Agorot }
+  | { code: "no_purchase" }
+  | { code: "no_card" };
+
 // ---- Scraper output (sync module produces, ledger consumes) ----
 
 export interface ScrapedTransaction {
@@ -130,6 +138,10 @@ export interface TransactionRow {
   movedToCash?: boolean;
   /** A card bill: the card account it pays (matched), or the one card a "card bill?" line can be for, or null. Set by core. */
   paysCardAccountId?: number | null;
+  /** spec 61: on a "card bill?" line, the synced cards it can pay, nearest first. Set by core. */
+  cardCandidates?: number[];
+  /** spec 61: on a "card bill?" line, why no card row paired with it. Set by core. */
+  cardBillReason?: CardBillReason;
   /** spec 55: how it was paid, or null for not set. A label only: no total changes. Set by core. */
   paidWith?: PaidWith | null;
   /** spec 55: who chose `paidWith`: the user, or a guess from the bank's text (`auto`). Set by core. */

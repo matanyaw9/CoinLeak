@@ -76,3 +76,11 @@ Both go through the browser and its allowlist.
 
 The library fetches at most one year back (it clamps any earlier start
 date). Pending rows come from `FutureTransactionsBlock`.
+
+## Card lines on the account
+
+A "דירקט" purchase can reach the account some days after the card row's day,
+so single purchases pair within 7 days. A purchase may also show first as a
+temporary line ("חיוב זמני למפתח") and later as its own final line, both of
+the same amount. Once one of them pairs with the card row, the other is the
+same money and counts nowhere either (spec 61).

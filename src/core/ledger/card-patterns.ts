@@ -49,6 +49,11 @@ const GENERIC_PATTERNS: readonly RegExp[] = [
 // Discount's "חיוב זמני למפתח מזומן". They carry no card number.
 const PENDING_AGGREGATE_PATTERNS: readonly RegExp[] = [/חיוב\s*זמני\s*למפתח/];
 
+/** Discount's temporary line, which its final line later repeats (spec 61). */
+export function isTemporaryCardLine(description: string): boolean {
+  return PENDING_AGGREGATE_PATTERNS.some((p) => p.test(description));
+}
+
 /** The card company behind each card provider whose bills a bank statement shows. */
 const PROVIDER_COMPANY: Partial<Record<ProviderId, CardCompany>> = {
   visaCal: "cal",

@@ -14,7 +14,17 @@ import {
   stored,
   txn,
 } from "../testing/ledger";
-import { recomputeCardBills, restoreInternal, setCardMode, setInternalByUser } from "./card-bills";
+import { getCardBillMatcherVersion } from "../settings";
+import {
+  CARD_BILL_MATCHER_VERSION,
+  recomputeCardBills,
+  restoreInternal,
+  setCardBillByUser,
+  setCardMode,
+  setInternalByUser,
+  upgradeCardBills,
+} from "./card-bills";
+import { addManualTransaction } from "./cash";
 import { restoreExclusions } from "./exclusions";
 import { ingest } from "./ingest";
 import { updateTransactions } from "./edits";
@@ -792,5 +802,422 @@ describe("an unmatched card bill names its card by a same-amount charge (owner, 
     ingest(db, [bank([line("2026-12-02", -10200, "חיוב זמני למפתח מזומן")])], { now: NOW });
     const r = row(db, idOf(db, "חיוב זמני למפתח מזומן"));
     expect(r.paysCardAccountId).toBe(accountId(db, "visaCal", "8033"));
+  });
+});
+
+// Spec 61: card bills pair more (still to the agora) and say which card and why.
+const TEMPORARY = "חיוב זמני למפתח מזומן";
+const DIRECT_LINE = "דירקט";
+const CAL_BILL = "כאל חיוב";
+const GENERIC = "כרטיס אשראי";
+
+const cal = (db: Db, last4: string) => accountId(db, "visaCal", last4);
+const bankLines = (db: Db, ...lines: ReturnType<typeof line>[]) => ingest(db, [bank(lines)], { now: NOW });
+const cards = (db: Db, ...accounts: ReturnType<typeof card>[]) => ingest(db, accounts, { now: NOW });
+const purchase = (date: string, amount: number, description: string, billed = date) => charge(date, amount, description, billed);
+
+function expectPaid(db: Db, description: string, last4: string): void {
+  expect(row(db, idOf(db, description))).toMatchObject({ flow: "internal", flags: [], paysCardAccountId: cal(db, last4) });
+}
+
+function expectFlagged(db: Db, description: string): void {
+  expect(row(db, idOf(db, description))).toMatchObject({
+    flow: "spending",
+    flags: expect.arrayContaining(["possible_card_bill"]),
+  });
+}
+
+describe("the wider window for one purchase (spec 61)", () => {
+  it("a Direct line 5 days after the purchase pairs, 8 days after does not", () => {
+    for (const [date, paired] of [
+      ["2026-03-08", true],
+      ["2026-03-10", true],
+      ["2026-03-11", false],
+    ] as const) {
+      const db = newDb();
+      cards(db, card("4321", [purchase("2026-03-03", -4500, "מאפייה")]));
+      bankLines(db, line(date, -4500, DIRECT_LINE));
+      expect(row(db, idOf(db, DIRECT_LINE)).flow, date).toBe(paired ? "internal" : "spending");
+    }
+  });
+
+  it("either of the card row's days can be the near one", () => {
+    const db = newDb();
+    cards(db, card("4321", [purchase("2026-03-03", -4500, "קפה", "2026-04-10"), purchase("2026-02-01", -700, "מכולת", "2026-03-04")]));
+    bankLines(db, line("2026-03-09", -4500, DIRECT_LINE), line("2026-03-10", -700, "ויזה"));
+    expectPaid(db, DIRECT_LINE, "4321");
+    expectPaid(db, "ויזה", "4321");
+  });
+
+  it("the nearest pairing still wins", () => {
+    const db = newDb();
+    debitCard(db, "4321");
+    cards(db, card("4321", [purchase("2026-03-02", -4500, "רחוק"), purchase("2026-03-07", -4500, "קרוב")]));
+    bankLines(db, line("2026-03-08", -4500, DIRECT_LINE));
+    expect(stored(db, idOf(db, DIRECT_LINE)).card_bill_txn_id).toBe(idOf(db, "קרוב"));
+  });
+
+  it("a far line naming the card never takes the row a near numberless line pays for", () => {
+    const db = newDb();
+    debitCard(db, "4321");
+    cards(db, card("4321", [purchase("2026-03-03", -4500, "מאפייה")]));
+    bankLines(db, line("2026-03-09", -4500, BILL_4321), line("2026-03-04", -4500, DIRECT_LINE));
+    expect(stored(db, idOf(db, DIRECT_LINE)).card_bill_txn_id).toBe(idOf(db, "מאפייה"));
+    expectPaid(db, BILL_4321, "4321");
+  });
+
+  it("a billing day of several purchases keeps the 3-day window", () => {
+    const db = newDb();
+    cards(db, card("4321", cycle()));
+    bankLines(db, line("2026-03-15", -20000, CAL_BILL));
+    expectFlagged(db, CAL_BILL);
+  });
+});
+
+describe("one bill for several cards of a company (spec 61)", () => {
+  const shared = () => [
+    card("1111", [purchase("2026-02-11", -30000, "א", "2026-03-10"), purchase("2026-02-12", -20000, "ב", "2026-03-10")]),
+    card("2222", [purchase("2026-02-13", -6000, "ג", "2026-03-10"), purchase("2026-02-14", -4000, "ד", "2026-03-10")]),
+  ];
+
+  it("pays the shared billing day, names the card with the most of it and uses up every row", () => {
+    const db = newDb();
+    cards(db, ...shared());
+    bankLines(db, line("2026-03-11", -60000, CAL_BILL));
+    expectPaid(db, CAL_BILL, "1111");
+    expect(stored(db, idOf(db, CAL_BILL))).toMatchObject({ card_bill_style: "credit", card_bill_date: "2026-03-10", card_bill_txn_id: null });
+    expect(monthSummary(db, "2026-03").spending).toBe(0);
+    // Neither card's own part is free for another line.
+    bankLines(db, line("2026-03-10", -30000, "ויזה"), line("2026-03-10", -6000, "מאסטרקארד"));
+    expectFlagged(db, "ויזה");
+    expectFlagged(db, "מאסטרקארד");
+  });
+
+  it("goes to the lowest id on a tie", () => {
+    const db = newDb();
+    cards(db, card("2222", [purchase("2026-02-11", -5000, "א", "2026-03-10")]), card("1111", [purchase("2026-02-12", -5000, "ב", "2026-03-10")]));
+    bankLines(db, line("2026-03-10", -10000, CAL_BILL));
+    expectPaid(db, CAL_BILL, "2222");
+  });
+
+  it("a generic line naming no company does not add cards together", () => {
+    const db = newDb();
+    cards(db, ...shared());
+    bankLines(db, line("2026-03-10", -60000, GENERIC));
+    expectFlagged(db, GENERIC);
+  });
+
+  it("a Direct line is not a monthly bill, so it does not add cards together", () => {
+    const db = newDb();
+    cards(db, ...shared());
+    bankLines(db, line("2026-03-10", -60000, "כאל דירקט"));
+    expectFlagged(db, "כאל דירקט");
+  });
+
+  it("when one card's own day fits, that card alone is paid", () => {
+    const db = newDb();
+    cards(db, card("1111", [purchase("2026-02-11", -1000, "א", "2026-03-10")]), card("2222", [purchase("2026-02-12", -5000, "ב", "2026-03-10")]));
+    bankLines(db, line("2026-03-10", -5000, CAL_BILL), line("2026-03-11", -1000, "כ.א.ל חיוב"));
+    expectPaid(db, CAL_BILL, "2222");
+    expectPaid(db, "כ.א.ל חיוב", "1111");
+  });
+
+  it("an excluded or hand-marked shared bill still uses up every card's rows", () => {
+    for (const decide of [
+      (db: Db, id: number) => updateTransactions(db, [id], { excluded: true }, NOW),
+      (db: Db, id: number) => setInternalByUser(db, [id], true, NOW),
+    ]) {
+      const db = newDb();
+      cards(db, ...shared());
+      bankLines(db, line("2026-03-10", -60000, CAL_BILL));
+      decide(db, idOf(db, CAL_BILL));
+      bankLines(db, line("2026-03-11", -10000, "כ.א.ל חיוב"), line("2026-03-11", -50000, "ויזה"));
+      expectFlagged(db, "כ.א.ל חיוב");
+      expectFlagged(db, "ויזה");
+    }
+  });
+});
+
+describe("a pending card row that goes final under a new id (spec 61)", () => {
+  it.each([TEMPORARY, DIRECT_LINE])("the %s line moves to the final row", (text) => {
+    const db = newDb();
+    debitCard(db, "4321");
+    cards(db, card("4321", [txn({ date: "2026-03-20", amount: -3000, description: "SHOP PENDING", status: "pending" })]));
+    bankLines(db, line("2026-03-21", -3000, text));
+    const id = idOf(db, text);
+    expect(stored(db, id)).toMatchObject({ internal: 1, card_bill_txn_id: idOf(db, "SHOP PENDING") });
+
+    // The same purchase, final, under another name: the pending row is dropped.
+    cards(db, card("4321", [purchase("2026-03-20", -3000, "SHOP LTD", "2026-03-22")]));
+    expect(row(db, idOf(db, "SHOP PENDING")).flow).toBe("gone");
+    expect(stored(db, id)).toMatchObject({ internal: 1, card_bill_txn_id: idOf(db, "SHOP LTD") });
+    expect(monthSummary(db, "2026-03").spending).toBe(3000);
+  });
+});
+
+describe("Discount's temporary line and its final line (spec 61)", () => {
+  const coffee = () => card("4321", [purchase("2026-03-20", -4500, "קפה")]);
+  const temporary = line("2026-03-20", -4500, TEMPORARY);
+  const final = line("2026-03-23", -4500, DIRECT_LINE);
+
+  it.each([
+    ["temporary first", "debit", temporary, final],
+    ["final first", "debit", final, temporary],
+    ["temporary first", "credit", temporary, final],
+    ["final first", "credit", final, temporary],
+  ] as const)("count once, %s, a %s card", (_, mode, first, second) => {
+    const db = newDb();
+    cards(db, coffee());
+    setCardMode(db, cal(db, "4321"), mode);
+    bankLines(db, first);
+    bankLines(db, second);
+    expectPaid(db, TEMPORARY, "4321");
+    expectPaid(db, DIRECT_LINE, "4321");
+    // The final line has the card row; the temporary one has none.
+    const held = stored(db, idOf(db, DIRECT_LINE));
+    expect(held.card_bill_txn_id ?? held.card_bill_date).not.toBeNull();
+    expect(stored(db, idOf(db, TEMPORARY))).toMatchObject({ card_bill_txn_id: null, card_bill_date: null });
+    expect(monthSummary(db, "2026-03").spending).toBe(4500);
+    expect(recomputeCardBills(db).changed).toBe(0);
+  });
+
+  it("with two same purchases each line takes its own row", () => {
+    const db = newDb();
+    debitCard(db, "4321");
+    cards(db, card("4321", [purchase("2026-03-20", -4500, "קפה"), purchase("2026-03-20", -4500, "מאפה")]));
+    bankLines(db, temporary, final);
+    const paid = [TEMPORARY, DIRECT_LINE].map((d) => stored(db, idOf(db, d)).card_bill_txn_id);
+    expect(new Set(paid)).toEqual(new Set([idOf(db, "קפה"), idOf(db, "מאפה")]));
+    expect(monthSummary(db, "2026-03").spending).toBe(9000);
+  });
+
+  it("one final line covers one temporary line only", () => {
+    const db = newDb();
+    cards(db, coffee());
+    bankLines(db, temporary, temporary, final);
+    expect(idsOf(db, TEMPORARY).map((id) => row(db, id).flow).sort()).toEqual(["internal", "spending"]);
+  });
+
+  it("a temporary line stays when the other line took no card row, or is more than 7 days away", () => {
+    const db = newDb();
+    cards(db, card("4321", []));
+    bankLines(db, temporary, final);
+    expectFlagged(db, TEMPORARY);
+    expectFlagged(db, DIRECT_LINE);
+
+    const far = newDb();
+    cards(far, card("4321", [purchase("2026-03-27", -4500, "קפה")]));
+    bankLines(far, temporary, line("2026-03-28", -4500, DIRECT_LINE));
+    expectFlagged(far, TEMPORARY);
+  });
+
+  it("an excluded final line that holds the row still covers the temporary one", () => {
+    const db = newDb();
+    cards(db, coffee());
+    bankLines(db, final);
+    updateTransactions(db, [idOf(db, DIRECT_LINE)], { excluded: true }, NOW);
+    bankLines(db, temporary);
+    expectPaid(db, TEMPORARY, "4321");
+  });
+});
+
+describe("why a card bill did not pair, and which cards it can pay (spec 61)", () => {
+  const hint = (db: Db, description: string) => {
+    const r = row(db, idOf(db, description));
+    return { candidates: r.cardCandidates, reason: r.cardBillReason };
+  };
+
+  it("no_card: no synced card of the company the line names", () => {
+    const db = newDb();
+    cards(db, card("4321", cycle()));
+    bankLines(db, line("2026-03-10", -20000, "ישראכרט"));
+    expect(hint(db, "ישראכרט")).toEqual({ candidates: [], reason: { code: "no_card" } });
+  });
+
+  it("no_purchase: nothing on the card fits, so it is likely a card not synced here", () => {
+    const db = newDb();
+    cards(db, card("4321", [purchase("2026-03-10", -100, "משהו")]));
+    bankLines(db, line("2026-03-10", -9999, DIRECT_LINE));
+    expect(hint(db, DIRECT_LINE)).toEqual({ candidates: [cal(db, "4321")], reason: { code: "no_purchase" } });
+    expect(row(db, idOf(db, DIRECT_LINE)).paysCardAccountId).toBe(cal(db, "4321"));
+  });
+
+  it("same_amount_far: how many days away the same amount is", () => {
+    const db = newDb();
+    cards(db, card("4321", [purchase("2026-03-01", -9999, "רחוק"), purchase("2026-02-01", -9999, "רחוק יותר")]));
+    bankLines(db, line("2026-03-11", -9999, DIRECT_LINE));
+    expect(hint(db, DIRECT_LINE).reason).toEqual({ code: "same_amount_far", accountId: cal(db, "4321"), days: 10 });
+  });
+
+  it("same_amount_far: a billing day with the exact sum, too late for a credit cycle", () => {
+    const db = newDb();
+    cards(db, card("4321", cycle()));
+    bankLines(db, line("2026-03-15", -20000, CAL_BILL));
+    expect(hint(db, CAL_BILL).reason).toEqual({ code: "same_amount_far", accountId: cal(db, "4321"), days: 5 });
+  });
+
+  it("same_amount_taken: the charge already pays another line", () => {
+    const db = newDb();
+    cards(db, card("4321", [purchase("2026-03-10", -9999, "חד")]));
+    bankLines(db, line("2026-03-10", -9999, DIRECT_LINE), line("2026-03-11", -9999, "דיירקט"));
+    expect(hint(db, "דיירקט").reason).toEqual({ code: "same_amount_taken", accountId: cal(db, "4321") });
+  });
+
+  it("bill_day_differs: the gap to the nearest billing day", () => {
+    const db = newDb();
+    cards(db, card("4321", cycle()));
+    bankLines(db, line("2026-03-10", -21000, CAL_BILL));
+    expect(hint(db, CAL_BILL).reason).toEqual({ code: "bill_day_differs", accountId: cal(db, "4321"), gap: 1000 });
+  });
+
+  it("a pending card row is no billing day, even with the processed date Cal gives it", () => {
+    const db = newDb();
+    const pending = txn({ date: "2026-03-09", amount: -500, description: "בדרך", processedDate: "2026-03-09", status: "pending" });
+    cards(db, card("4321", [pending]));
+    bankLines(db, line("2026-03-10", -20000, CAL_BILL));
+    expect(hint(db, CAL_BILL).reason).toEqual({ code: "no_purchase" });
+  });
+
+  it("lists the cards with the same amount first, nearest first, then the rest by id", () => {
+    const db = newDb();
+    cards(
+      db,
+      card("1111", []),
+      card("2222", [purchase("2026-02-10", -9999, "לפני חודש")]),
+      card("3333", [purchase("2026-02-25", -9999, "לפני שבועיים")]),
+      card("4444", []),
+    );
+    bankLines(db, line("2026-03-12", -9999, CAL_BILL));
+    expect(hint(db, CAL_BILL).candidates).toEqual([cal(db, "3333"), cal(db, "2222"), cal(db, "1111"), cal(db, "4444")]);
+    // Several candidates: no single card is named.
+    expect(row(db, idOf(db, CAL_BILL)).paysCardAccountId).toBeNull();
+  });
+
+  it("a Direct line's candidates are the cards charged per purchase", () => {
+    const db = newDb();
+    cards(db, card("1111", []));
+    debitCard(db, "2222");
+    bankLines(db, line("2026-03-12", -9999, DIRECT_LINE));
+    expect(hint(db, DIRECT_LINE).candidates).toEqual([cal(db, "2222")]);
+  });
+
+  it("only a flagged row carries them", () => {
+    const db = newDb();
+    cards(db, card("4321", cycle()));
+    bankLines(db, line("2026-03-10", -20000, CAL_BILL), line("2026-03-10", -5, "מכולת"));
+    for (const t of listTransactions(db)) {
+      expect(t.cardCandidates).toBeUndefined();
+      expect(t.cardBillReason).toBeUndefined();
+    }
+  });
+});
+
+describe("setCardBillByUser (spec 61)", () => {
+  function ledger() {
+    const db = newDb();
+    cards(db, card("1111", []), card("2222", [purchase("2026-03-01", -9999, "רחוק")]));
+    bankLines(db, line("2026-03-12", -9999, CAL_BILL));
+    return { db, id: idOf(db, CAL_BILL) };
+  }
+
+  it("marks the line as paying that card, using up no card rows", () => {
+    const { db, id } = ledger();
+    expect(setCardBillByUser(db, id, cal(db, "2222"), NOW).updated).toBe(1);
+    expectPaid(db, CAL_BILL, "2222");
+    expect(stored(db, id)).toMatchObject({ internal_by_user: 1, card_bill_style: null, card_bill_txn_id: null, card_bill_date: null });
+    bankLines(db, line("2026-03-02", -9999, DIRECT_LINE));
+    expectPaid(db, DIRECT_LINE, "2222");
+    expect(recomputeCardBills(db).changed).toBe(0);
+    expectPaid(db, CAL_BILL, "2222");
+  });
+
+  it("Undo puts the line back as it was", () => {
+    const { db, id } = ledger();
+    const before = stored(db, id);
+    const { before: states } = setCardBillByUser(db, id, cal(db, "1111"), NOW);
+    restoreInternal(db, states, NOW);
+    expect(stored(db, id)).toEqual({ ...before, updated_at: NOW.toISOString() });
+    expectFlagged(db, CAL_BILL);
+  });
+
+  it("rejects an account that is not a card, and changes nothing", () => {
+    const { db, id } = ledger();
+    const bankId = (db.prepare("SELECT id FROM accounts WHERE kind = 'bank'").get() as { id: number }).id;
+    const before = snapshot(db);
+    for (const bad of [bankId, 999, 0, 1.5]) {
+      expect(() => setCardBillByUser(db, id, bad)).toThrow("BAD_REQUEST");
+    }
+    expect(snapshot(db)).toEqual(before);
+  });
+});
+
+describe("upgradeCardBills: rows already in a file, once (spec 61)", () => {
+  const LATE = "דירקט"; // 5 days after its purchase: the old matcher left it flagged.
+  const MARKED_PAIRS = "ויזה"; // marked by hand without a card, and the rules pair it.
+  const MARKED_ALONE = "מאסטרקארד"; // marked by hand, nothing to pair it with.
+  const SPENDING = "תשלום אשראי"; // marked as spending, though a row fits.
+  const spending = (db: Db) => monthSummary(db, "2026-03").spending;
+
+  /** A file as the old matcher and the old "This pays a card I track" left it. */
+  function oldFile(): Db {
+    const db = newDb();
+    bankLines(db, line("2026-03-08", -4500, LATE), line("2026-03-10", -700, MARKED_PAIRS));
+    bankLines(db, line("2026-03-10", -31000, MARKED_ALONE), line("2026-03-12", -900, SPENDING));
+    setInternalByUser(db, [idOf(db, MARKED_PAIRS), idOf(db, MARKED_ALONE)], true, NOW);
+    setInternalByUser(db, [idOf(db, SPENDING)], false, NOW);
+    cards(db, card("4321", [purchase("2026-03-03", -4500, "א"), purchase("2026-03-09", -700, "ב"), purchase("2026-03-12", -900, "ג")]));
+    db.prepare(
+      `UPDATE transactions SET internal = 0, possible_card_bill = 1, card_bill_account_id = NULL, card_bill_style = NULL,
+         card_bill_txn_id = NULL, card_bill_date = NULL WHERE id = ?`,
+    ).run(idOf(db, LATE));
+    return db;
+  }
+
+  it("pairs what the new rules pair and leaves the rest as the user left it", () => {
+    const db = oldFile();
+    const alone = stored(db, idOf(db, MARKED_ALONE));
+    const spendingLine = stored(db, idOf(db, SPENDING));
+    const before = spending(db);
+
+    expect(upgradeCardBills(db)).toMatchObject({ handedBack: 1, flagged: 0 });
+
+    expectPaid(db, LATE, "4321");
+    expectPaid(db, MARKED_PAIRS, "4321");
+    expect(stored(db, idOf(db, MARKED_PAIRS))).toMatchObject({ internal: 1, internal_by_user: 0, card_bill_date: "2026-03-09" });
+    expect(stored(db, idOf(db, MARKED_ALONE))).toEqual(alone);
+    expect(stored(db, idOf(db, SPENDING))).toEqual(spendingLine);
+    expect(spending(db)).toBeLessThan(before);
+  });
+
+  it("runs once: the version is kept and a second run changes nothing", () => {
+    const db = oldFile();
+    upgradeCardBills(db);
+    expect(getCardBillMatcherVersion(db)).toBe(CARD_BILL_MATCHER_VERSION);
+    const after = snapshot(db);
+    expect(upgradeCardBills(db)).toBeNull();
+    expect(snapshot(db)).toEqual(after);
+  });
+
+  it("never unmarks a card bill, even one the matcher would not make now", () => {
+    const db = newDb();
+    cards(db, card("4321", []));
+    bankLines(db, line("2026-03-10", -5000, CAL_BILL));
+    const id = idOf(db, CAL_BILL);
+    db.prepare("UPDATE transactions SET internal = 1, possible_card_bill = 0, card_bill_account_id = ? WHERE id = ?").run(cal(db, "4321"), id);
+    const before = spending(db);
+    upgradeCardBills(db);
+    expect(stored(db, id)).toMatchObject({ internal: 1, card_bill_account_id: cal(db, "4321") });
+    expect(spending(db)).toBe(before);
+  });
+
+  it("leaves a withdrawal marked by hand in the cash wallet's hands", () => {
+    const db = newDb();
+    addManualTransaction(db, { date: "2026-03-01", amount: -100, description: "קפה", categoryId: null, note: null }, NOW);
+    bankLines(db, line("2026-03-10", -20000, "משיכת מזומן"));
+    const id = idOf(db, "משיכת מזומן");
+    setInternalByUser(db, [id], true, NOW);
+    const before = stored(db, id);
+    expect(upgradeCardBills(db)).toMatchObject({ handedBack: 0 });
+    expect(stored(db, id)).toEqual(before);
   });
 });

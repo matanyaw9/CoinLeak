@@ -5,15 +5,23 @@
 // take no part: the bank no longer reports them, so they paid nothing.
 // Trashed rows take no part either, and their own state is left as it is.
 // A line naming one synced card's last 4 digits pays it even when sums differ (spec 32).
+// Spec 61: one bill for several cards, Discount's temporary line, why a line did not pair.
 
-import type { CardBillState, CardMode, IsoDate, ProviderId } from "@shared/types";
+import type { Agorot, CardBillReason, CardBillState, CardMode, IsoDate, ProviderId } from "@shared/types";
 import { transaction, type Db } from "../db";
-import { companyOf, last4, readCardLine, standaloneNumbers, type CardLine } from "./card-patterns";
+import { getCardBillMatcherVersion, setCardBillMatcherVersion } from "../settings";
+import { companyOf, isTemporaryCardLine, last4, readCardLine, standaloneNumbers, type CardLine } from "./card-patterns";
 import { isCashWithdrawal } from "./cash-patterns";
 import { daysApart, isIsoDate, israelMonth } from "./dates";
+import { LEDGER_SQL } from "./flow";
 import { assertIds, check, isId } from "./validate";
 
+/** A credit cycle's bank line is this close to its billing day. */
 export const MATCH_WINDOW_DAYS = 3;
+/** One purchase's bank line can come later: weekends and holidays push it. */
+export const DEBIT_WINDOW_DAYS = 7;
+/** Raise it when a matcher change should fix rows already in a file, once (`upgradeCardBills`). */
+export const CARD_BILL_MATCHER_VERSION = 2;
 
 type Style = CardMode;
 type Bit = 0 | 1;
@@ -33,6 +41,8 @@ interface CardRow {
   billDate: IsoDate;
   /** The purchase day: a Direct (debit) card's bank line can follow it, whatever billing date the card company reports. */
   date: IsoDate;
+  /** A completed row with a processed date, so `billDate` is a real billing day. Cal gives pending rows one too. */
+  billed: Bit;
 }
 
 interface MatchState {
@@ -53,12 +63,23 @@ interface BankLine extends MatchState {
   internal_by_user: Bit;
 }
 
-interface Candidate {
+/** A bank line the matcher may decide. */
+interface OpenLine {
+  line: BankLine;
+  info: CardLine | null;
+  /** Discount's temporary line, matched after every other line. */
+  temporary: boolean;
+}
+
+interface Match {
+  rows: CardRow[];
+  billDate: IsoDate;
+}
+
+interface Candidate extends Match {
   line: BankLine;
   card: CardAccount;
   style: Style;
-  rows: CardRow[];
-  billDate: IsoDate;
   days: number;
   numbered: boolean;
 }
@@ -85,8 +106,11 @@ export function recomputeCardBills(db: Db): CardBillStats {
   return transaction(db, () => applyCardBills(db));
 }
 
-/** Same as `recomputeCardBills`, for callers already inside a transaction. */
-export function applyCardBills(db: Db): CardBillStats {
+/**
+ * Same as `recomputeCardBills`, for callers already inside a transaction.
+ * `keepMarks` leaves a line that is a card bill now as one (the upgrade).
+ */
+export function applyCardBills(db: Db, { keepMarks = false } = {}): CardBillStats {
   const cards = loadCards(db);
   const lines = loadBankLines(db);
   const plan = planCardBills(cards, loadCardRows(db), lines, loadWallet(db));
@@ -96,8 +120,9 @@ export function applyCardBills(db: Db): CardBillStats {
   );
   const stats: CardBillStats = { matched: 0, flagged: 0, changed: 0 };
   for (const line of lines) {
-    const next = plan.get(line.id);
-    if (!next) continue;
+    const planned = plan.get(line.id);
+    if (!planned) continue;
+    const next = keepMarks && line.internal === 1 && planned.internal === 0 ? line : planned;
     stats.matched += next.internal;
     stats.flagged += next.possible_card_bill;
     if (STATE_KEYS.every((k) => line[k] === next[k])) continue;
@@ -110,9 +135,10 @@ export function applyCardBills(db: Db): CardBillStats {
 /**
  * Decides the state of every bank line the matcher may touch. Lines the
  * user excluded or set by hand are left out, but their existing matches
- * still use up card rows. Pass 1 tries each card's own style, pass 2 the
- * other style on what is left. Within a pass the strongest pairing wins:
- * a line naming the card's number, then the closest date.
+ * still use up card rows. Pass 1 tries each card's own style, then one bill
+ * for several cards, pass 2 the other style on what is left. Within a step
+ * the strongest pairing wins (`strongestFirst`). Discount's temporary lines
+ * go through the same steps after every other line.
  * Spec 20: a line no card took that looks like an ATM withdrawal, from the
  * wallet's first month on, is money moved into the cash wallet.
  */
@@ -123,42 +149,16 @@ function planCardBills(
   wallet: Wallet | null,
 ): Map<number, MatchState> {
   const rowsByCard = groupBy(cardRows, (r) => r.accountId);
-  const consumed = new Set<number>();
-  const isProtected = (l: BankLine): boolean => l.excluded === 1 || l.internal_by_user === 1;
-
-  for (const l of lines.filter(isProtected)) {
-    if (l.card_bill_style === "debit" && l.card_bill_txn_id !== null) consumed.add(l.card_bill_txn_id);
-    if (l.card_bill_style === "credit" && l.card_bill_account_id !== null) {
-      for (const r of rowsByCard.get(l.card_bill_account_id) ?? []) {
-        if (r.billDate === l.card_bill_date) consumed.add(r.id);
-      }
-    }
-  }
-
-  const open = lines
+  const consumed = new Set(lines.filter(isProtected).flatMap((l) => paidRowIds(l, cards, rowsByCard)));
+  const open: OpenLine[] = lines
     .filter((l) => !isProtected(l))
-    .map((line) => ({ line, info: readCardLine(line.description) }));
+    .map((line) => ({ line, info: readCardLine(line.description), temporary: isTemporaryCardLine(line.description) }));
   const decided = new Map<number, MatchState>();
 
-  for (const pass of [1, 2] as const) {
-    const freeByCard = new Map(
-      cards.map((card) => [card.id, (rowsByCard.get(card.id) ?? []).filter((r) => !consumed.has(r.id))]),
-    );
-    const candidates: Candidate[] = [];
-    for (const { line, info } of open) {
-      if (!info || decided.has(line.id)) continue;
-      for (const card of eligibleCards(info, cards)) {
-        const style = pass === 1 ? card.mode : otherStyle(card.mode);
-        const free = freeByCard.get(card.id) ?? [];
-        const numbered = info.numbers.length > 0;
-        const found = style === "debit" ? debitMatches(line, free) : cycleMatches(line, free);
-        for (const { rows, billDate } of found) {
-          candidates.push({ line, card, style, rows, billDate, numbered, days: daysApart(billDate, line.date) });
-        }
-      }
-    }
-    candidates.sort(strongestFirst);
-    for (const c of candidates) {
+  const freeRows = () =>
+    new Map(cards.map((card) => [card.id, (rowsByCard.get(card.id) ?? []).filter((r) => !consumed.has(r.id))]));
+  const take = (candidates: Candidate[]): void => {
+    for (const c of candidates.sort(strongestFirst)) {
       if (decided.has(c.line.id) || c.rows.some((r) => consumed.has(r.id))) continue;
       for (const r of c.rows) consumed.add(r.id);
       decided.set(c.line.id, {
@@ -170,7 +170,17 @@ function planCardBills(
         card_bill_date: c.style === "credit" ? c.billDate : null,
       });
     }
+  };
+
+  // Final lines first, so a temporary line never takes the row its final line pays for.
+  for (const temporary of [false, true]) {
+    const group = open.filter((o) => o.temporary === temporary);
+    const undecided = () => group.filter((o) => !decided.has(o.line.id));
+    take(ownCandidates(group, 1, cards, freeRows()));
+    take(sharedCandidates(undecided(), cards, freeRows()));
+    take(ownCandidates(undecided(), 2, cards, freeRows()));
   }
+  shadowTemporaryLines(lines, open, decided, cards, rowsByCard);
 
   const plan = new Map<number, MatchState>();
   const toWallet = (line: BankLine): boolean =>
@@ -188,6 +198,109 @@ function planCardBills(
     plan.set(line.id, decided.get(line.id) ?? auto);
   }
   return plan;
+}
+
+/** The user's word: the matcher leaves these lines as they are. */
+function isProtected(line: BankLine): boolean {
+  return line.excluded === 1 || line.internal_by_user === 1;
+}
+
+/** Each card on its own, in its own style (pass 1) or the other one (pass 2). */
+function ownCandidates(open: OpenLine[], pass: 1 | 2, cards: CardAccount[], free: Map<number, CardRow[]>): Candidate[] {
+  const out: Candidate[] = [];
+  for (const { line, info } of open) {
+    if (!info) continue;
+    for (const card of eligibleCards(info, cards)) {
+      const style = pass === 1 ? card.mode : otherStyle(card.mode);
+      const rows = free.get(card.id) ?? [];
+      const numbered = info.numbers.length > 0;
+      for (const match of style === "debit" ? debitMatches(line, rows) : cycleMatches(line, rows)) {
+        out.push({ ...match, line, card, style, numbered, days: daysApart(match.billDate, line.date) });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * One monthly bill for several cards of one company (spec 61): the sum of one
+ * billing day across all of them, only when no single card's day fits. The
+ * line is stored with the card that has the largest part of it.
+ */
+function sharedCandidates(open: OpenLine[], cards: CardAccount[], free: Map<number, CardRow[]>): Candidate[] {
+  const out: Candidate[] = [];
+  for (const { line, info } of open) {
+    const sharing = info ? cardsSharingABill(info, cards) : [];
+    if (sharing.length < 2) continue;
+    if (sharing.some((c) => cycleMatches(line, free.get(c.id) ?? []).length > 0)) continue;
+    for (const match of cycleMatches(line, sharing.flatMap((c) => free.get(c.id) ?? []))) {
+      const card = largestShare(sharing, match.rows);
+      out.push({ ...match, line, card, style: "credit", numbered: false, days: daysApart(match.billDate, line.date) });
+    }
+  }
+  return out;
+}
+
+/** The cards one monthly bill can cover: a line naming a company, no card number, not a Direct line. */
+function cardsSharingABill(info: CardLine, cards: CardAccount[]): CardAccount[] {
+  if (info.numbers.length > 0 || info.companies.length === 0 || info.direct) return [];
+  return eligibleByWording(info, cards);
+}
+
+/** `cards` come ordered by id and the sort keeps that order, so a tie goes to the lowest. */
+function largestShare(cards: CardAccount[], rows: CardRow[]): CardAccount {
+  const sign = Math.sign(total(rows));
+  const share = (card: CardAccount): number => sign * total(rows.filter((r) => r.accountId === card.id));
+  return [...cards].sort((a, b) => share(b) - share(a))[0] as CardAccount;
+}
+
+/**
+ * Discount's temporary line and its final line for one purchase can both be
+ * here, and only one takes the card row. The temporary one must not count
+ * again (spec 61): when a same-amount card line near it took a row, it is a
+ * card bill for the same card, with no row of its own. One for one.
+ */
+function shadowTemporaryLines(
+  lines: BankLine[],
+  open: OpenLine[],
+  decided: Map<number, MatchState>,
+  cards: CardAccount[],
+  rowsByCard: Map<number, CardRow[]>,
+): void {
+  // The card a line took rows of, in this run or as the user left it.
+  const paidCard = (l: BankLine): number | null => {
+    const now = decided.get(l.id);
+    if (now) return now.card_bill_account_id;
+    return isProtected(l) && paidRowIds(l, cards, rowsByCard).length > 0 ? l.card_bill_account_id : null;
+  };
+  const finals = lines.filter(
+    (l) => !isTemporaryCardLine(l.description) && readCardLine(l.description) !== null && paidCard(l) !== null,
+  );
+  const used = new Set<number>();
+  for (const { line, temporary } of open) {
+    if (!temporary || line.amount >= 0 || decided.has(line.id)) continue;
+    const twin = finals
+      .filter((f) => !used.has(f.id) && f.amount === line.amount && daysApart(f.date, line.date) <= DEBIT_WINDOW_DAYS)
+      .sort((a, b) => daysApart(a.date, line.date) - daysApart(b.date, line.date) || a.id - b.id)[0];
+    if (!twin) continue;
+    used.add(twin.id);
+    decided.set(line.id, { ...PLAIN, internal: 1, card_bill_account_id: paidCard(twin), card_bill_style: "debit" });
+  }
+}
+
+/** The card rows a line's stored match paid for. */
+function paidRowIds(line: BankLine, cards: CardAccount[], rowsByCard: Map<number, CardRow[]>): number[] {
+  if (line.card_bill_style === "debit") return line.card_bill_txn_id === null ? [] : [line.card_bill_txn_id];
+  if (line.card_bill_style !== "credit" || line.card_bill_account_id === null) return [];
+  const billedThatDay = (cardId: number) => (rowsByCard.get(cardId) ?? []).filter((r) => r.billDate === line.card_bill_date);
+  let rows = billedThatDay(line.card_bill_account_id);
+  if (total(rows) !== line.amount) {
+    // One bill for several cards: the stored card is only the largest part of it.
+    const info = readCardLine(line.description);
+    const together = info ? cardsSharingABill(info, cards).flatMap((c) => billedThatDay(c.id)) : [];
+    if (total(together) === line.amount) rows = together;
+  }
+  return rows.map((r) => r.id);
 }
 
 /** How far a numbered bill may be from the card's billing day to point at it. */
@@ -269,21 +382,36 @@ function eligibleByWording(info: CardLine, cards: CardAccount[]): CardAccount[] 
   return cards;
 }
 
-function debitMatches(line: BankLine, free: CardRow[]): { rows: CardRow[]; billDate: IsoDate }[] {
-  return free
-    .filter(
-      (r) =>
-        r.amount === line.amount &&
-        Math.min(daysApart(r.billDate, line.date), daysApart(r.date, line.date)) <= MATCH_WINDOW_DAYS,
-    )
-    // The closer of the two days, so the strongest pairing is the nearest one.
-    .map((r) => ({ rows: [r], billDate: daysApart(r.date, line.date) < daysApart(r.billDate, line.date) ? r.date : r.billDate }));
+/**
+ * The cards a bank line can pay, by its wording (eligibleByWording); a Direct
+ * line ("דירקט") goes to the cards set to "charged per purchase" when there
+ * are any, so the user can point those lines at the Direct card once.
+ */
+function eligibleCards(info: CardLine, cards: CardAccount[]): CardAccount[] {
+  const fit = eligibleByWording(info, cards);
+  if (!info.direct) return fit;
+  const perPurchase = fit.filter((c) => c.mode === "debit");
+  return perPurchase.length > 0 ? perPurchase : fit;
 }
 
-function cycleMatches(line: BankLine, free: CardRow[]): { rows: CardRow[]; billDate: IsoDate }[] {
-  const out: { rows: CardRow[]; billDate: IsoDate }[] = [];
+/** Days from a card row to a day, by its billing day or its purchase day, whichever is closer. */
+function daysFrom(row: { billDate: IsoDate; date: IsoDate }, day: IsoDate): number {
+  return Math.min(daysApart(row.billDate, day), daysApart(row.date, day));
+}
+
+function debitMatches(line: BankLine, free: CardRow[]): Match[] {
+  return (
+    free
+      .filter((r) => r.amount === line.amount && daysFrom(r, line.date) <= DEBIT_WINDOW_DAYS)
+      // The closer of the two days, so the strongest pairing is the nearest one.
+      .map((r) => ({ rows: [r], billDate: daysApart(r.date, line.date) < daysApart(r.billDate, line.date) ? r.date : r.billDate }))
+  );
+}
+
+function cycleMatches(line: BankLine, free: CardRow[]): Match[] {
+  const out: Match[] = [];
   for (const [billDate, rows] of groupBy(free, (r) => r.billDate)) {
-    const sum = rows.reduce((s, r) => s + r.amount, 0);
+    const sum = total(rows);
     if (sum !== 0 && sum === line.amount && daysApart(billDate, line.date) <= MATCH_WINDOW_DAYS) {
       out.push({ rows, billDate });
     }
@@ -293,6 +421,8 @@ function cycleMatches(line: BankLine, free: CardRow[]): { rows: CardRow[]; billD
 
 function strongestFirst(a: Candidate, b: Candidate): number {
   return (
+    // The wider window for one purchase only takes what nothing nearer claims.
+    Number(a.days > MATCH_WINDOW_DAYS) - Number(b.days > MATCH_WINDOW_DAYS) ||
     Number(b.numbered) - Number(a.numbered) ||
     a.days - b.days ||
     a.line.date.localeCompare(b.line.date) ||
@@ -305,6 +435,10 @@ function strongestFirst(a: Candidate, b: Candidate): number {
 
 function otherStyle(mode: CardMode): Style {
   return mode === "debit" ? "credit" : "debit";
+}
+
+function total(rows: { amount: Agorot }[]): Agorot {
+  return rows.reduce((sum, r) => sum + r.amount, 0);
 }
 
 function groupBy<T, K>(items: T[], key: (item: T) => K): Map<K, T[]> {
@@ -328,7 +462,8 @@ function loadCards(db: Db): CardAccount[] {
 function loadCardRows(db: Db): CardRow[] {
   return db
     .prepare(
-      `SELECT t.id, t.account_id AS accountId, t.amount, COALESCE(t.processed_date, t.date) AS billDate, t.date AS date
+      `SELECT t.id, t.account_id AS accountId, t.amount, COALESCE(t.processed_date, t.date) AS billDate, t.date AS date,
+         (t.status = 'completed' AND t.processed_date IS NOT NULL) AS billed
        FROM transactions t JOIN accounts a ON a.id = t.account_id
        WHERE a.kind = 'card' AND t.gone_at IS NULL AND t.trashed_at IS NULL ORDER BY t.id`,
     )
@@ -378,6 +513,31 @@ export function setInternalByUser(
     for (const id of new Set(ids)) updated += Number(stmt.run(at, id).changes);
     applyCardBills(db);
     return { updated, before };
+  });
+}
+
+/**
+ * "This pays a card I track", naming the card (spec 61). The line uses up no
+ * card rows. Undo is `restoreInternal(before)`.
+ */
+export function setCardBillByUser(
+  db: Db,
+  id: number,
+  accountId: number,
+  now = new Date(),
+): { updated: number; before: CardBillState[] } {
+  check(isId(id) && isId(accountId));
+  return transaction(db, () => {
+    check(db.prepare("SELECT 1 FROM accounts WHERE id = ? AND kind = 'card'").get(accountId) !== undefined);
+    const before = cardBillStatesOf(db, [id]);
+    const result = db
+      .prepare(
+        `UPDATE transactions SET internal = 1, internal_by_user = 1, possible_card_bill = 0, card_bill_account_id = ?,
+           card_bill_style = NULL, card_bill_txn_id = NULL, card_bill_date = NULL, updated_at = ? WHERE id = ?`,
+      )
+      .run(accountId, now.toISOString(), id);
+    applyCardBills(db);
+    return { updated: Number(result.changes), before };
   });
 }
 
@@ -464,44 +624,189 @@ export function setCardMode(db: Db, accountId: number, mode: CardMode): void {
   });
 }
 
-/**
- * For a bank line marked "card bill?" that nothing matched: the one card it
- * can be for, read from its wording (a synced card's last 4 digits, or the
- * only synced card of the company it names, or the only synced card at all;
- * among several, the one card with a charge of the same amount within a few
- * days, dropped pending charges included),
- * else null. Only for showing which card; it decides nothing (owner, 2026-12-05).
- */
-export function likelyCardOf(db: Db): (line: { description: string; amount: number; date: IsoDate }) => number | null {
-  const cards = loadCards(db);
-  // Every card charge, dropped pending ones included: a bank charge often matches one exactly.
-  const charges = db
-    .prepare(
-      `SELECT t.account_id AS accountId, t.amount, t.date FROM transactions t JOIN accounts a ON a.id = t.account_id
-       WHERE a.kind = 'card' AND t.trashed_at IS NULL`,
-    )
-    .all() as unknown as { accountId: number; amount: number; date: IsoDate }[];
-  return (line) => {
-    const info = readCardLine(line.description);
-    if (!info) return null;
-    const eligible = eligibleCards(info, cards);
-    if (eligible.length === 1) return eligible[0]?.id ?? null;
-    // Several cards fit the wording: the one card with a charge of this amount within a few days.
-    const byAmount = eligible.filter((c) =>
-      charges.some((t) => t.accountId === c.id && t.amount === line.amount && daysApart(t.date, line.date) <= MATCH_WINDOW_DAYS),
-    );
-    return byAmount.length === 1 ? (byAmount[0]?.id ?? null) : null;
-  };
+// ---- Rows already in a file (spec 61) ----
+
+export interface CardBillUpgrade extends CardBillStats {
+  /** Lines the user had marked without a card that now have one. */
+  handedBack: number;
 }
 
 /**
- * The cards a bank line can pay, by its wording (eligibleByWording); a Direct
- * line ("דירקט") goes to the cards set to "charged per purchase" when there
- * are any, so the user can point those lines at the Direct card once.
+ * Lets a newer matcher fix the rows already in a file, once. It only marks
+ * lines as card bills and never unmarks one, so no total goes up. Null when
+ * this file had its upgrade.
  */
-function eligibleCards(info: CardLine, cards: CardAccount[]): CardAccount[] {
-  const fit = eligibleByWording(info, cards);
-  if (!info.direct) return fit;
-  const perPurchase = fit.filter((c) => c.mode === "debit");
-  return perPurchase.length > 0 ? perPurchase : fit;
+export function upgradeCardBills(db: Db): CardBillUpgrade | null {
+  if (getCardBillMatcherVersion(db) >= CARD_BILL_MATCHER_VERSION) return null;
+  return transaction(db, () => {
+    const handedBack = handBackCardless(db);
+    const stats = applyCardBills(db, { keepMarks: true });
+    setCardBillMatcherVersion(db, CARD_BILL_MATCHER_VERSION);
+    return { ...stats, handedBack };
+  });
+}
+
+/**
+ * A line marked "This pays a card I track" without a card goes back to the
+ * matcher only if the matcher pairs it with a card. Lines the user marked as
+ * spending, excluded or that nothing pairs stay as they are.
+ */
+function handBackCardless(db: Db): number {
+  const cards = loadCards(db);
+  const lines = loadBankLines(db);
+  const cardless = new Set(
+    lines
+      .filter((l) => l.internal_by_user === 1 && l.internal === 1 && l.card_bill_account_id === null && l.excluded === 0)
+      .map((l) => l.id),
+  );
+  const unprotected = lines.map((l) => (cardless.has(l.id) ? { ...l, internal_by_user: 0 as Bit } : l));
+  const trial = planCardBills(cards, loadCardRows(db), unprotected, loadWallet(db));
+  const cardIds = new Set(cards.map((c) => c.id));
+  const paired = [...cardless].filter((id) => cardIds.has(trial.get(id)?.card_bill_account_id ?? 0));
+  db.prepare("UPDATE transactions SET internal_by_user = 0 WHERE id IN (SELECT value FROM json_each(?))").run(
+    JSON.stringify(paired),
+  );
+  return paired.length;
+}
+
+// ---- Why a "card bill?" line did not pair (spec 61) ----
+
+/** A same-amount charge further from its bank line than this is another purchase, not a late one. */
+const FAR_DAYS = 31;
+
+export interface CardBillHint {
+  /** The synced cards the line can pay, nearest first. */
+  candidates: number[];
+  reason: CardBillReason;
+}
+
+interface FlaggedLine {
+  description: string;
+  amount: Agorot;
+  date: IsoDate;
+}
+
+/** For bank lines marked "card bill?": which cards they can pay and why none did. It decides nothing. */
+export function cardBillHintsOf(db: Db): (line: FlaggedLine) => CardBillHint {
+  const cards = loadCards(db);
+  const rowsByCard = groupBy(loadCardRows(db), (r) => r.accountId);
+  const paid = new Set(loadBankLines(db).flatMap((l) => paidRowIds(l, cards, rowsByCard)));
+  // Dropped pending charges too, for the order only: a bank charge often matches one exactly.
+  const charges = db
+    .prepare(
+      `SELECT t.account_id AS accountId, t.amount, COALESCE(t.processed_date, t.date) AS billDate, t.date AS date
+       FROM transactions t JOIN accounts a ON a.id = t.account_id
+       WHERE a.kind = 'card' AND t.trashed_at IS NULL`,
+    )
+    .all() as unknown as Charge[];
+  return (line) => {
+    const info = readCardLine(line.description);
+    const eligible = info ? eligibleCards(info, cards) : [];
+    const perPurchase = info?.direct === true || isTemporaryCardLine(line.description);
+    return {
+      candidates: nearestFirst(eligible, charges, line),
+      reason: reasonFor(line, perPurchase, eligible, rowsByCard, paid),
+    };
+  };
+}
+
+interface Charge {
+  accountId: number;
+  amount: Agorot;
+  billDate: IsoDate;
+  date: IsoDate;
+}
+
+/** A card with a charge of the same amount comes first, the nearest one; then by id. */
+function nearestFirst(cards: CardAccount[], charges: Charge[], line: FlaggedLine): number[] {
+  const nearest = (cardId: number): number =>
+    Math.min(
+      Number.MAX_SAFE_INTEGER,
+      ...charges.filter((c) => c.accountId === cardId && c.amount === line.amount).map((c) => daysFrom(c, line.date)),
+    );
+  return cards.map((c) => c.id).sort((a, b) => nearest(a) - nearest(b) || a - b);
+}
+
+/** Something that could pay a line: one card row, or one card's billing day. */
+interface Payable {
+  accountId: number;
+  amount: Agorot;
+  days: number;
+  /** A bank line already pays it. */
+  taken: boolean;
+}
+
+function reasonFor(
+  line: FlaggedLine,
+  perPurchase: boolean,
+  cards: CardAccount[],
+  rowsByCard: Map<number, CardRow[]>,
+  paid: Set<number>,
+): CardBillReason {
+  if (cards.length === 0) return { code: "no_card" };
+  const rowsOf = (card: CardAccount) => rowsByCard.get(card.id) ?? [];
+  const singles: Payable[] = cards.flatMap((card) =>
+    rowsOf(card).map((r) => ({ accountId: card.id, amount: r.amount, days: daysFrom(r, line.date), taken: paid.has(r.id) })),
+  );
+  // A line for one purchase has no billing day to compare with.
+  const billingDays: Payable[] = perPurchase
+    ? []
+    : cards
+        .filter((card) => card.mode === "credit")
+        .flatMap((card) =>
+          [...groupBy(rowsOf(card).filter((r) => r.billed === 1), (r) => r.billDate)].map(([day, rows]) => ({
+            accountId: card.id,
+            amount: total(rows),
+            days: daysApart(day, line.date),
+            taken: rows.some((r) => paid.has(r.id)),
+          })),
+        );
+
+  const same = [...singles, ...billingDays]
+    .filter((p) => p.amount === line.amount)
+    .sort((a, b) => a.days - b.days || a.accountId - b.accountId);
+  const taken = same.find((p) => p.taken && p.days <= DEBIT_WINDOW_DAYS);
+  if (taken) return { code: "same_amount_taken", accountId: taken.accountId };
+  const far = same.find((p) => !p.taken && p.days <= FAR_DAYS);
+  if (far) return { code: "same_amount_far", accountId: far.accountId, days: far.days };
+
+  const gap = (p: Payable): Agorot => Math.abs(line.amount - p.amount);
+  const off = billingDays
+    .filter((p) => p.days <= BILL_DAY_WINDOW_DAYS && p.amount !== 0 && p.amount !== line.amount && line.amount < 0)
+    .sort((a, b) => a.days - b.days || gap(a) - gap(b) || a.accountId - b.accountId)[0];
+  if (off) return { code: "bill_day_differs", accountId: off.accountId, gap: gap(off) };
+  return { code: "no_purchase" };
+}
+
+export interface CardBillCounts {
+  /** Bank lines CoinLeak paired with a card. */
+  matched: number;
+  /** "Card bill?" lines, by why they did not pair. */
+  flagged: Record<CardBillReason["code"], number>;
+  /** Lines the user marked as card bills. */
+  byHand: number;
+  cards: number;
+}
+
+/** Counts only, for the troubleshooting report. */
+export function cardBillCounts(db: Db): CardBillCounts {
+  const one = (sql: string): number => (db.prepare(sql).get() as { n: number }).n;
+  const flagged = { same_amount_far: 0, same_amount_taken: 0, bill_day_differs: 0, no_purchase: 0, no_card: 0 };
+  const lines = db
+    .prepare(`WITH ledger AS (${LEDGER_SQL}) SELECT description, amount, date FROM ledger WHERE flag_possible_card_bill`)
+    .all() as unknown as FlaggedLine[];
+  const hintFor = cardBillHintsOf(db);
+  for (const line of lines) flagged[hintFor(line).reason.code]++;
+  return {
+    matched: one(
+      `SELECT COUNT(*) AS n FROM transactions t JOIN accounts a ON a.id = t.card_bill_account_id
+       WHERE t.trashed_at IS NULL AND t.gone_at IS NULL AND t.internal = 1 AND t.internal_by_user = 0 AND a.kind = 'card'`,
+    ),
+    flagged,
+    byHand: one(
+      `SELECT COUNT(*) AS n FROM transactions
+       WHERE trashed_at IS NULL AND gone_at IS NULL AND internal = 1 AND internal_by_user = 1`,
+    ),
+    cards: one("SELECT COUNT(*) AS n FROM accounts WHERE kind = 'card'"),
+  };
 }
