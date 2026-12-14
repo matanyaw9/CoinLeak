@@ -243,7 +243,7 @@ migrations are never edited.
 | 20 | `46-owner-test-fixes` | Started 2026-11-28. Owner test fixes: restore parts Transactions, Categories, Rules (F99); Export profile (F97); Add profile asks how (F98); rename in place (F96); category parent by keyboard; drag animation (F100) |
 | 25 | `56-coinleak-files` | Merged 2026-12-12. CoinLeak files replace profiles (F116): open, work on a copy, save back whole, changes from another computer, File menu, file association, the one-time move from profiles |
 | 26 | `57-you-choose-where`, `58-install-uninstall` | Merged 2026-12-13. Data from before saved where the user picks, no automatic folder (owner); AppImage install into the launcher and a clear uninstall; dev and release side by side |
-| 29 | `62-debts` | Planned 2026-12-15. Debts page (F58): what I owe and to whom, interest, monthly cost, if unpaid; owed to me; transactions linked to a debt count as neither spending nor income |
+| 30 | `62-debts` | Planned 2026-12-15. Debts page (F58): what I owe and to whom, interest, monthly cost, if unpaid; owed to me; transactions linked to a debt count as neither spending nor income |
 | later | | Net worth and investments (F67; a design note first), Splitwise shared bills (F95, plan in `docs/research/splitwise.md`, owner decisions first), Hebrew UI, pockets, AI helper (opt-in) |
 
 ## 9. Open questions
