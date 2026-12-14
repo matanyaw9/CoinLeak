@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { ENABLED_PROVIDERS, providerInfo, type EnabledProviderId } from "@shared/providers";
-import { ALLOWED_HOSTS, BlockedCounter, blockedLabel, hostResolverRules, isAllowedUrl, THIRD_PARTY } from "./allowlist";
+import { ALLOWED_HOSTS, BlockedCounter, blockedLabel, hostResolverRules, isAllowedUrl, CAPTCHA_SERVICES, THIRD_PARTY } from "./allowlist";
 
 describe("allowlist: discount", () => {
   it.each([
@@ -207,5 +207,42 @@ describe("host resolver rules", () => {
     expect(hostResolverRules("visaCal")).toBe(
       "MAP * ~NOTFOUND, EXCLUDE cal-online.co.il, EXCLUDE *.cal-online.co.il",
     );
+  });
+});
+
+describe("whole CAPTCHA services (a user report: Max's bot check asks for hCaptcha)", () => {
+  it("is given only to Max", () => {
+    expect(Object.keys(CAPTCHA_SERVICES)).toEqual(["max"]);
+  });
+
+  it("lets Max load hCaptcha and its subdomains over https, on any path", () => {
+    for (const url of [
+      "https://hcaptcha.com/1/api.js?render=explicit",
+      "https://js.hcaptcha.com/1/api.js",
+      "https://newassets.hcaptcha.com/captcha/v1/abc/static/hcaptcha.html",
+      "https://api.hcaptcha.com/checksiteconfig?v=1",
+      "https://imgs3.hcaptcha.com/tip/x.png",
+    ]) {
+      expect(isAllowedUrl("max", url), url).toBe(true);
+    }
+    for (const url of [
+      "http://hcaptcha.com/1/api.js",
+      "https://hcaptcha.com.evil.com/1/api.js",
+      "https://evilhcaptcha.com/1/api.js",
+      "https://hcaptcha.com:8443/1/api.js",
+    ]) {
+      expect(isAllowedUrl("max", url), url).toBe(false);
+    }
+  });
+
+  it("is not given to any other provider", () => {
+    for (const provider of ENABLED_PROVIDERS.filter((p) => p !== "max")) {
+      expect(isAllowedUrl(provider, "https://hcaptcha.com/1/api.js"), provider).toBe(false);
+      expect(hostResolverRules(provider)).not.toContain("hcaptcha");
+    }
+  });
+
+  it("lets hCaptcha's names resolve for Max", () => {
+    expect(hostResolverRules("max")).toContain("EXCLUDE hcaptcha.com, EXCLUDE *.hcaptcha.com");
   });
 });

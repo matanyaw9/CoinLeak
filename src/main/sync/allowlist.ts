@@ -52,6 +52,15 @@ export const THIRD_PARTY: Readonly<Partial<Record<EnabledProviderId, readonly Th
 };
 
 /**
+ * Whole CAPTCHA services a provider's bot check uses: the name and every
+ * subdomain, any path. A service that only serves CAPTCHAs, never ads.
+ * Max's bot check (Radware) asks for hCaptcha (a user report, 0.2.3 log).
+ */
+export const CAPTCHA_SERVICES: Readonly<Partial<Record<EnabledProviderId, readonly string[]>>> = {
+  max: ["hcaptcha.com"],
+};
+
+/**
  * Paths blocked even on the provider's own hosts. Isracard and Amex serve an
  * automation detector the library's own login aborts too
  * (base-isracard-amex.js L335-337, israeli-bank-scrapers 6.12.2).
@@ -80,6 +89,11 @@ function isAllowedThirdParty(provider: EnabledProviderId, url: URL): boolean {
   );
 }
 
+function isCaptchaService(provider: EnabledProviderId, hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (own(CAPTCHA_SERVICES, provider) ?? []).some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
+}
+
 /** True when the sync browser may load this URL for this provider. */
 export function isAllowedUrl(provider: EnabledProviderId, url: string): boolean {
   let parsed: URL;
@@ -91,7 +105,7 @@ export function isAllowedUrl(provider: EnabledProviderId, url: string): boolean 
   if (LOCAL_SCHEMES.has(parsed.protocol)) return true;
   if (parsed.protocol !== "https:" || parsed.port !== "") return false;
   if ((own(BLOCKED_PATHS, provider) ?? []).some((part) => parsed.pathname.toLowerCase().includes(part))) return false;
-  return isAllowedHost(provider, parsed.hostname) || isAllowedThirdParty(provider, parsed);
+  return isAllowedHost(provider, parsed.hostname) || isAllowedThirdParty(provider, parsed) || isCaptchaService(provider, parsed.hostname);
 }
 
 /** What a blocked request is counted under: the host only, never path or query. */
@@ -112,7 +126,8 @@ export function blockedLabel(url: string): string {
 export function hostResolverRules(provider: EnabledProviderId): string {
   const exclusions = ALLOWED_HOSTS[provider].flatMap((s) => [`EXCLUDE ${s}`, `EXCLUDE *.${s}`]);
   const parties = (own(THIRD_PARTY, provider) ?? []).map((party) => `EXCLUDE ${party.host}`);
-  return ["MAP * ~NOTFOUND", ...exclusions, ...parties].join(", ");
+  const captcha = (own(CAPTCHA_SERVICES, provider) ?? []).flatMap((s) => [`EXCLUDE ${s}`, `EXCLUDE *.${s}`]);
+  return ["MAP * ~NOTFOUND", ...exclusions, ...parties, ...captcha].join(", ");
 }
 
 /** Counts blocked requests by label. */

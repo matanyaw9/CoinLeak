@@ -45,6 +45,12 @@ Also allowed, path by path (since 0.2.3, a user report):
 | ``https://www.google.com/recaptcha/`` | Google reCAPTCHA. Max's bot check (Radware) can answer the login page with "Anomaly detected" and a CAPTCHA to solve; without this the page showed only a Submit button. Only these paths. |
 | ``https://www.gstatic.com/recaptcha/`` | reCAPTCHA's own scripts and styles. |
 
+Also allowed since 0.2.4: **hCaptcha** (`hcaptcha.com` and every
+subdomain, any path). The 0.2.3 log of a user report showed that the
+bot-check page asks for hCaptcha, not reCAPTCHA. hCaptcha only serves
+CAPTCHAs. The rest of what that page asked for stays blocked: Google
+Fonts, Google ads and analytics, Facebook, TikTok, Taboola, Outbrain.
+
 If the bot-check page still cannot be solved, a failed sync now writes the
 hosts the window blocked to the log (`sync blocked_host`, host names only),
 so the troubleshooting report shows what else the page asked for.
