@@ -7,8 +7,7 @@ cards and shows them in clear charts. Everything stays on your computer:
 no cloud, no sign-up, no AI, no ads, no tracking. It never asks for your
 bank password: you log in on the bank's own page, as always.
 
-### ⬇ Download for [Windows](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak-Setup.exe) · [Linux (AppImage)](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak.AppImage) · [Mac (beta,
-built on your Mac with one command](#install)).
+### ⬇ Download for [Windows](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak-Setup.exe) · [Linux (AppImage)](https://github.com/matanyaw9/CoinLeak/releases/latest/download/CoinLeak.AppImage) · [Mac (beta)](#install).
 
 Free and open source.
 
