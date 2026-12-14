@@ -756,7 +756,6 @@ export const s = {
   // spec 17
   txTools: {
     filter: {
-      button: "Filter",
       categories: "Category",
       accounts: "Finance account",
       flow: "Kind",
@@ -766,6 +765,22 @@ export const s = {
       clearAll: "Clear all",
       remove: (what: string) => `Remove filter: ${what}`,
       noAccounts: "No accounts yet",
+      search: (text: string) => `Search: ${text}`,
+      // spec 62: the date and amount popovers.
+      days: "Days",
+      daysHint: "Only days inside the period shown. An empty field is no limit.",
+      amount: "Amount",
+      amountFrom: "From",
+      amountTo: "To",
+      amountHint: "Size of the amount, spent or received. Press Enter to apply.",
+      amountBad: "Write an amount like 50 or 12.50.",
+      amountOrder: "From is more than To.",
+      apply: "Apply",
+    },
+    range: {
+      between: (from: string, to: string) => `${from} to ${to}`,
+      from: (from: string) => `From ${from}`,
+      upTo: (to: string) => `Up to ${to}`,
     },
     flows: {
       spending: "Spending",
@@ -1124,8 +1139,13 @@ export const s = {
     date: "Date",
     description: "Description",
     category: "Category",
+    account: "Account",
     amount: "Amount",
     sortBy: (order: string) => `Sort: ${order}`,
+    toolbar: "Sort and filter columns",
+    // spec 62: the funnel next to each header.
+    filterBy: (column: string) => `Filter by ${column.toLowerCase()}`,
+    filterOn: "on",
     order: {
       date: "Newest first",
       date_asc: "Oldest first",

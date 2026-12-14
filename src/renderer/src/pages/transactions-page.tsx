@@ -11,12 +11,13 @@
 // the selection or the focused row, and the Paid back dialogs open here.
 // Spec 55: Paid with (row menu, bulk bar and key P).
 // Spec 59: count a charge the bank dropped (row menu, review prompt).
+// Spec 62: each column header holds its filter; the search box is in Description's.
 // The pieces live in components/transactions; this page wires them together.
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { ArrowLeftRight, CircleCheck, Plus, Search, SearchX } from "lucide-react";
+import { ArrowLeftRight, CircleCheck, Plus, SearchX } from "lucide-react";
 import type { Category, IsoDate, TransactionFilter, TransactionRow as Row } from "@shared/types";
 import { s } from "@/strings";
 import { showFailure } from "@/lib/failure";
@@ -40,7 +41,7 @@ import { shiftMonth } from "@/lib/month";
 import { indexCategories } from "@/lib/categories";
 import { groupByDay } from "@/lib/day-groups";
 import { Page } from "@/components/layout/page";
-import { Input, Skeleton } from "@/components/ui/misc";
+import { Skeleton } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/common/segmented";
 import { EmptyState, QueryError } from "@/components/common/empty-state";
@@ -49,9 +50,19 @@ import { TransactionRow } from "@/components/transactions/transaction-row";
 import { BulkBar } from "@/components/transactions/bulk-bar";
 import { usePaidWith, usePaidWithShot } from "@/components/transactions/paid-with-actions";
 import { SummaryBar } from "@/components/transactions/summary-bar";
-import { FilterChips, FilterMenu } from "@/components/transactions/list-tools";
+import { FilterChips } from "@/components/transactions/list-tools";
 import { ListHeader } from "@/components/transactions/list-header";
-import { chipsFor, clearFilters, groupsByDay, onlyCategory, readView, toFilter, writeView, type ListView } from "@/components/transactions/list-view";
+import {
+  chipsFor,
+  clearFilters,
+  groupsByDay,
+  onlyCategory,
+  readView,
+  toFilter,
+  writeView,
+  type FilterColumn,
+  type ListView,
+} from "@/components/transactions/list-view";
 import { onFind, takeFindRequest } from "@/components/transactions/find";
 import { isMac, keyFor } from "@/lib/shortcuts";
 import { useShortcuts } from "@/lib/use-shortcuts";
@@ -79,14 +90,21 @@ export function TransactionsPage() {
   const query = useDebounced(search.trim(), 200);
   const searchBox = useRef<HTMLInputElement>(null);
   const shotName = useShot();
+  // spec 62: which column's filter is open. `?shot=filter-amount` and so on open one for a screenshot.
+  const [openFilter, setOpenFilter] = useState<FilterColumn | null>(() => shotFilter(shotName));
 
-  // Ctrl+F (spec 17): focus and select the box, now or on arrival.
+  // Ctrl+F (spec 17): open the Description filter on its search box, now or on
+  // arrival. Not over a dialog. A box that is already open is focused again.
   const focusSearch = useCallback(() => {
+    if (document.querySelector('[data-slot="dialog-content"]')) return;
+    setOpenFilter("name");
     searchBox.current?.focus();
     searchBox.current?.select();
   }, []);
   useEffect(() => {
-    if (takeFindRequest()) focusSearch();
+    // Arriving from another page: open once the header is there. Not cleared on
+    // cleanup, because the request is taken only once.
+    if (takeFindRequest()) setTimeout(focusSearch);
     return onFind(focusSearch);
   }, [focusSearch]);
 
@@ -111,7 +129,7 @@ export function TransactionsPage() {
     () => (byDay ? groupByDay(rows, tx.data?.days) : [{ date: "", rows, spent: 0, income: 0 }]),
     [rows, byDay, tx.data],
   );
-  const chips = chipsFor(view, index, accountById, walletId);
+  const chips = chipsFor(view, index, accountById, walletId, search);
   const update = useUpdateTransactions();
   const actions = useReviewActions();
   const kept = useKept();
@@ -246,6 +264,11 @@ export function TransactionsPage() {
   });
 
   const setView = (next: ListView) => setParams((p) => writeView(p, next), { replace: true });
+  // Every filter and the search off; `keep` holds what stays (the Needs review view).
+  const clearAll = (keep?: Partial<ListView>) => {
+    setSearch("");
+    setView({ ...clearFilters(view), ...keep });
+  };
 
   const filtered = Boolean(query) || chips.length > 0;
   const reviewCount = summary.data?.needsReview ?? 0;
@@ -289,7 +312,6 @@ export function TransactionsPage() {
               },
             ]}
           />
-          <FilterMenu view={view} onChange={setView} index={index} accounts={accounts.data ?? []} walletId={walletId} defaultOpen={shotName === "filters"} />
           {(billCount > 0 || showBills) && (
             <Hint label={s.cardBills.hint}>
               <button
@@ -306,51 +328,51 @@ export function TransactionsPage() {
               </button>
             </Hint>
           )}
-          <label className="relative ms-auto w-72">
-            <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              ref={searchBox}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => e.key === "Escape" && setSearch("")}
-              placeholder={s.transactions.searchPlaceholder}
-              className="h-9 rounded-full bg-background ps-9"
-            />
-          </label>
         </div>
-        <FilterChips chips={chips} view={view} onChange={setView} />
+        <FilterChips chips={chips} onChange={setView} onClearSearch={() => setSearch("")} onClearAll={clearAll} />
         {/* spec 20: select every row shown, and add a cash row. Spec 31: the
             column headers below it, both staying in view while the list scrolls. */}
-        {tx.data && (
-          <div className="sticky top-16 z-10 bg-card">
-            <div className="flex h-12 items-center gap-1 border-t border-border pe-4">
-              {rows.length > 0 && (
-                <Hint
-                  label={allState === "all" ? s.selectAll.clear : s.selectAll.all}
-                  keys={keyFor(allState === "all" ? "clearSelection" : "selectAll", mac)}
-                >
-                  <span className="flex items-center gap-1">
-                    <SelectBox
-                      state={allState}
-                      label={allState === "all" ? s.selectAll.clear : s.selectAll.allShown(allIds.length)}
-                      onToggle={() => selection.toggleMany(allIds)}
-                    />
-                    <span className="text-[13px] text-muted-foreground">
-                      {selected.size > 0 ? s.transactions.selected(selected.size) : s.selectAll.all}
-                    </span>
+        <div className="sticky top-16 z-10 bg-card">
+          <div className="flex h-12 items-center gap-1 border-t border-border pe-4">
+            {rows.length > 0 && (
+              <Hint
+                label={allState === "all" ? s.selectAll.clear : s.selectAll.all}
+                keys={keyFor(allState === "all" ? "clearSelection" : "selectAll", mac)}
+              >
+                <span className="flex items-center gap-1">
+                  <SelectBox
+                    state={allState}
+                    label={allState === "all" ? s.selectAll.clear : s.selectAll.allShown(allIds.length)}
+                    onToggle={() => selection.toggleMany(allIds)}
+                  />
+                  <span className="text-[13px] text-muted-foreground">
+                    {selected.size > 0 ? s.transactions.selected(selected.size) : s.selectAll.all}
                   </span>
-                </Hint>
-              )}
-              <Hint label={s.cash.addHint}>
-                <Button variant="ghost" size="sm" className="ms-auto rounded-full" onClick={() => setCashForm({ open: true, row: null, date: null })}>
-                  <Plus />
-                  {s.cash.add}
-                </Button>
+                </span>
               </Hint>
-            </div>
-            {rows.length > 0 && <ListHeader sort={view.sort} onSort={(sort) => setView({ ...view, sort })} />}
+            )}
+            <Hint label={s.cash.addHint}>
+              <Button variant="ghost" size="sm" className="ms-auto rounded-full" onClick={() => setCashForm({ open: true, row: null, date: null })}>
+                <Plus />
+                {s.cash.add}
+              </Button>
+            </Hint>
           </div>
-        )}
+          {/* spec 62: kept when nothing is listed, so a filter can be changed or cleared. */}
+          <ListHeader
+            view={view}
+            onChange={setView}
+            open={openFilter}
+            onOpenChange={setOpenFilter}
+            search={search}
+            onSearch={setSearch}
+            searchRef={searchBox}
+            index={index}
+            accounts={accounts.data ?? []}
+            walletId={walletId}
+            range={range}
+          />
+        </div>
 
         {tx.isError ? (
           <QueryError error={tx.error} className="border-t border-border" />
@@ -373,10 +395,7 @@ export function TransactionsPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => {
-                      setSearch("");
-                      setView({ ...clearFilters(view), review });
-                    }}
+                    onClick={() => clearAll({ review })}
                   >
                     {s.common.clear}
                   </Button>
@@ -525,4 +544,10 @@ function useCashShots(rows: Row[], openCash: () => void, show: (id: number, date
     // Once per load: refreshed rows must not repeat it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shot, ready]);
+}
+
+/** Screenshot aid (spec 62): `?shot=filter-<column>` opens that column's filter. */
+function shotFilter(shot: string | null): FilterColumn | null {
+  const columns: FilterColumn[] = ["date", "name", "category", "account", "amount"];
+  return columns.find((c) => shot === `filter-${c}`) ?? null;
 }
