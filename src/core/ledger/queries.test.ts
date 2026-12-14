@@ -355,6 +355,36 @@ describe("listTransactions", () => {
     ]);
   });
 
+  // spec 62: the range is on the size of a row, whichever way the money went.
+  it("filters by amount size, spending and money in alike, with inclusive ends", () => {
+    const amounts = (filter: Parameters<typeof listTransactions>[1]) =>
+      listTransactions(db, { ...filter, sort: "amount_asc" }).map((t) => t.amount);
+    // 3,000 is the refund: found by its size, and both ends are in.
+    expect(amounts({ amountMin: 3000, amountMax: 10000 })).toEqual([3000, -5000, -8000, -10000]);
+    expect(amounts({ amountMin: 5000, amountMax: 5000 })).toEqual([-5000]);
+    expect(amounts({ amountMin: 3001, amountMax: 4999 })).toEqual([]);
+    expect(amounts({ amountMin: 450000 })).toEqual([-450000, 1400000, 1500000]);
+    expect(amounts({ amountMax: 5000 })).toEqual([3000, -5000]);
+    expect(amounts({ amountMax: 0 })).toEqual([]);
+    expect(amounts({ amountMin: 0 })).toHaveLength(13);
+  });
+
+  it("narrows the amount range by kind", () => {
+    const amounts = (filter: Parameters<typeof listTransactions>[1]) =>
+      listTransactions(db, { amountMin: 3000, amountMax: 10000, sort: "amount_asc", ...filter }).map((t) => t.amount);
+    expect(amounts({ flows: ["refund"] })).toEqual([3000]);
+    expect(amounts({ flows: ["spending"] })).toEqual([-5000, -8000, -10000]);
+    expect(amounts({ flows: ["income"] })).toEqual([]);
+  });
+
+  it("rejects a malformed amount range", () => {
+    for (const bad of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "100", null]) {
+      expect(() => listTransactions(db, { amountMin: bad as never })).toThrow("BAD_REQUEST");
+      expect(() => listTransactions(db, { amountMax: bad as never })).toThrow("BAD_REQUEST");
+    }
+    expect(() => listTransactions(db, { amountMin: 200, amountMax: 100 })).toThrow("BAD_REQUEST");
+  });
+
   it("rejects a malformed filter", () => {
     expect(() => listTransactions(db, { sort: "random" as never })).toThrow("BAD_REQUEST");
     expect(() => listTransactions(db, { pending: "yes" as never })).toThrow("BAD_REQUEST");

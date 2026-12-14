@@ -189,6 +189,10 @@ export interface TransactionFilter {
   pending?: boolean;
   /** spec 55: any of these ways to pay; `null` inside the list means "not set". */
   paidWith?: (PaidWith | null)[];
+  /** spec 62: rows of at least this size, money in or out, inclusive. Zero or more. */
+  amountMin?: Agorot;
+  /** spec 62: rows of at most this size, inclusive. Never below `amountMin`. */
+  amountMax?: Agorot;
   /** spec 17: row order. Defaults to `date`. */
   sort?: TransactionSort;
 }

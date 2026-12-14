@@ -148,6 +148,19 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
     params.push(filter.pending ? 1 : 0);
   }
 
+  // spec 62: by size, so money in and money out of that size both match; flows narrow the direction.
+  const { amountMin, amountMax } = filter;
+  for (const end of [amountMin, amountMax]) check(end === undefined || (Number.isSafeInteger(end) && end >= 0));
+  check(amountMin === undefined || amountMax === undefined || amountMin <= amountMax);
+  if (amountMin !== undefined) {
+    where.push("ABS(ledger.amount) >= ?");
+    params.push(amountMin);
+  }
+  if (amountMax !== undefined) {
+    where.push("ABS(ledger.amount) <= ?");
+    params.push(amountMax);
+  }
+
   // spec 55: any of the chosen ways to pay; `null` is the rows with none set.
   if (filter.paidWith !== undefined) {
     check(Array.isArray(filter.paidWith) && filter.paidWith.every((p) => p === null || isPaidWith(p)));

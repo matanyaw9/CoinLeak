@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { Account, Category } from "@shared/types";
 import { indexCategories } from "@/lib/categories";
-import { chipsFor, clearFilters, clickColumn, columnOf, groupsByDay, hasFilters, onlyCategory, readView, sortArrow, toFilter, writeView } from "./list-view";
+import {
+  chipsFor,
+  clearFilters,
+  clickColumn,
+  columnOf,
+  filteredColumns,
+  groupsByDay,
+  hasFilters,
+  onlyCategory,
+  readAmountRange,
+  readView,
+  sortArrow,
+  toFilter,
+  writeView,
+} from "./list-view";
 
 const cat = (id: number, name: string, parentId: number | null = null): Category => ({
   id,
@@ -204,5 +218,94 @@ describe("paid with filter", () => {
     expect(bit?.remove.paidWith).toEqual([null]);
     expect(hasFilters(view("paid=none"))).toBe(true);
     expect(clearFilters(v).paidWith).toEqual([]);
+  });
+});
+
+// Spec 62: days inside the period and a range of amounts.
+describe("date and amount ranges", () => {
+  const filter = (query: string) => toFilter(view(query), index, { ...month, showBills: false });
+
+  it("reads and writes the address, ignoring junk", () => {
+    expect(view("day_from=2026-11-05&day_to=2026-11-10&min=5000&max=20000")).toMatchObject({
+      dayFrom: "2026-11-05",
+      dayTo: "2026-11-10",
+      amountMin: 5000,
+      amountMax: 20000,
+    });
+    const junk = view("day_from=2026-02-30&day_to=soon&min=-5&max=1.5");
+    expect([junk.dayFrom, junk.dayTo, junk.amountMin, junk.amountMax]).toEqual([undefined, undefined, undefined, undefined]);
+    // A range that runs backwards would be refused by core.
+    expect(view("min=200&max=100")).toMatchObject({ amountMin: undefined, amountMax: undefined });
+    const v = view("day_from=2026-11-05&min=0&sort=name");
+    const out = writeView(new URLSearchParams("shot=x"), v);
+    expect(out.toString()).toBe("shot=x&day_from=2026-11-05&min=0&sort=name");
+    expect(readView(out)).toEqual(v);
+    expect(writeView(out, clearFilters(v)).toString()).toBe("shot=x&sort=name");
+  });
+
+  it("chosen days narrow the shown period and never widen it", () => {
+    expect(filter("day_from=2026-11-05&day_to=2026-11-10")).toMatchObject({ from: "2026-11-05", to: "2026-11-10" });
+    expect(filter("day_from=2026-11-05")).toMatchObject({ from: "2026-11-05", to: "2026-11-30" });
+    expect(filter("day_to=2026-11-10")).toMatchObject({ from: "2026-11-01", to: "2026-11-10" });
+    expect(filter("day_from=2026-10-20&day_to=2026-12-20")).toMatchObject(month);
+    // Days of another month leave an empty range, so nothing is listed.
+    expect(filter("day_from=2026-10-05&day_to=2026-10-10")).toMatchObject({ from: "2026-11-01", to: "2026-10-10" });
+  });
+
+  it("passes the amounts to core in agorot, each end on its own", () => {
+    expect(filter("min=5000&max=20000")).toMatchObject({ amountMin: 5000, amountMax: 20000 });
+    expect(filter("min=5000")).toEqual({ ...month, hideInternal: true, amountMin: 5000 });
+    expect(filter("max=0")).toEqual({ ...month, hideInternal: true, amountMax: 0 });
+  });
+
+  it("reads the amount boxes: shekels with decimals, empty is no limit", () => {
+    expect(readAmountRange("50", "200.5")).toEqual({ min: 5000, max: 20050 });
+    expect(readAmountRange(" ", "1,200")).toEqual({ min: undefined, max: 120000 });
+    expect(readAmountRange("12.34", "")).toEqual({ min: 1234, max: undefined });
+    expect(readAmountRange("", "")).toEqual({ min: undefined, max: undefined });
+    expect(readAmountRange("7", "7")).toEqual({ min: 700, max: 700 });
+    expect(readAmountRange("200", "50")).toEqual({ problem: "order" });
+    expect(readAmountRange("abc", "50")).toEqual({ problem: "amount" });
+    expect(readAmountRange("", "-3")).toEqual({ problem: "amount" });
+    expect(readAmountRange("1.234", "")).toEqual({ problem: "amount" });
+  });
+
+  it("names each range on its chip, which takes only itself off", () => {
+    const texts = (query: string) => chipsFor(view(query), index, new Map()).map((c) => c.text);
+    expect(texts("min=5000&max=20000")).toEqual(["₪50 to ₪200"]);
+    expect(texts("min=5000")).toEqual(["From ₪50"]);
+    expect(texts("max=20050")).toEqual(["Up to ₪200.50"]);
+    expect(texts("day_from=2026-11-05&day_to=2026-11-10")).toEqual(["05-11-2026 to 10-11-2026"]);
+    expect(texts("day_from=2026-11-05")).toEqual(["From 05-11-2026"]);
+    expect(texts("day_to=2026-11-10")).toEqual(["Up to 10-11-2026"]);
+    const v = view("day_from=2026-11-05&min=100&flow=income");
+    const chips = chipsFor(v, index, new Map());
+    expect(chips.map((c) => c.key)).toEqual(["days", "fincome", "amount"]);
+    expect(chips[0]?.remove).toEqual({ ...v, dayFrom: undefined });
+    expect(chips[2]?.remove).toEqual({ ...v, amountMin: undefined });
+  });
+
+  it("has a chip for the search text, which empties the box and keeps the view", () => {
+    const v = view("flow=income");
+    const chip = chipsFor(v, index, new Map(), null, " cafe ").find((c) => c.key === "search");
+    expect(chip).toMatchObject({ text: "Search: cafe", clearsSearch: true, remove: v });
+    expect(chipsFor(v, index, new Map(), null, "  ").map((c) => c.key)).toEqual(["fincome"]);
+  });
+
+  it("marks the columns that have an active filter", () => {
+    const on = (query: string, search = "") =>
+      Object.entries(filteredColumns(view(query), search))
+        .filter(([, yes]) => yes)
+        .map(([column]) => column);
+    expect(on("")).toEqual([]);
+    expect(on("day_to=2026-11-10")).toEqual(["date"]);
+    expect(on("", "cafe")).toEqual(["name"]);
+    expect(on("review=1")).toEqual(["name"]);
+    expect(on("category=none&account=7")).toEqual(["category", "account"]);
+    expect(on("paid=bit")).toEqual(["account"]);
+    expect(on("flow=income")).toEqual(["amount"]);
+    expect(on("max=100")).toEqual(["amount"]);
+    expect(hasFilters(view("min=100"))).toBe(true);
+    expect(hasFilters(view("sort=name"))).toBe(false);
   });
 });
