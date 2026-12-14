@@ -5,7 +5,7 @@ export { recomputeCardBills, restoreInternal, setCardMode, setInternalByUser, ty
 export { flowOf, flagsOf, type FlowFacts, type FlagFacts } from "./flow";
 export { groupFlow, periodFlow } from "./money-flow";
 export { israelToday, periodCurves, periodCurveSum, periodSummary, periodTrend, periodTrendWithAverage, thisMonth } from "./period";
-export { monthlyNet } from "./net";
+export { monthlyNet, monthlyNetWithAverage } from "./net";
 export { deleteGoneRows } from "./pending";
 export { deleteForGood, emptyTrash, restoreTransactions, trashTransactions } from "./trash";
 export { listTransactions, listTransactionsWithDays, monthSummary, trend } from "./queries";

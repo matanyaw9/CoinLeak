@@ -901,6 +901,13 @@ export interface MonthNet {
   partial: boolean;
 }
 
+/** Saved or overspent's bars and their average line (`amount` is the average net). */
+export interface MonthlyNet {
+  months: MonthNet[];
+  /** Null with fewer than 2 full months. */
+  average: MonthAverage | null;
+}
+
 // ---- spec 32: quick sync ----
 
 /** quick: from the last sync minus 60 days. full: as far back as `syncFrom` and the bank allow. */

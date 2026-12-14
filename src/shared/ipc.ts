@@ -61,7 +61,7 @@ import type {
   TransactionList,
   ThisMonth,
   PeriodTrend,
-  MonthNet,
+  MonthlyNet,
   // spec 58
   InstallResult,
   InstallState,
@@ -131,7 +131,7 @@ export interface IpcContract {
    * Saved or overspent (spec 30): income minus spending per calendar month, the
    * same months as the month-by-month bars, from the first transaction's month on.
    */
-  "summary:monthlyNet": { args: DateRange; result: MonthNet[] };
+  "summary:monthlyNet": { args: DateRange; result: MonthlyNet };
   /** `mode` defaults to quick (spec 32). */
   "sync:start": { args: { provider: ProviderId; mode?: SyncMode }; result: SyncResult };
   "sync:cancel": { args: undefined; result: null };

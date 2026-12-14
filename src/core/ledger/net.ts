@@ -2,10 +2,10 @@
 // minus spending, with the same flows as every other total. Money moved to
 // savings is reported next to the net but is not part of it.
 
-import type { DateRange, IsoMonth, MonthNet } from "@shared/types";
+import type { DateRange, IsoMonth, MonthAverage, MonthlyNet, MonthNet } from "@shared/types";
 import type { Db } from "../db";
 import { addMonths, israelMonth, monthBounds } from "./dates";
-import { firstMonth } from "./average";
+import { firstMonth, MIN_AVERAGE_MONTHS } from "./average";
 import { assertRange, totals } from "./period";
 
 /** The month-by-month bars show at least this many months. */
@@ -46,4 +46,26 @@ export function monthlyNet(db: Db, range: DateRange, opts: { now?: Date } = {}):
         partial: month === thisMonth,
       };
     });
+}
+
+/**
+ * The average month's net over the bars' full months (this month, not over
+ * yet, left out), rounded to whole agorot. Null with fewer than 2 full months.
+ */
+export function netAverage(points: MonthNet[]): MonthAverage | null {
+  const full = points.filter((p) => !p.partial);
+  if (full.length < MIN_AVERAGE_MONTHS) return null;
+  const sum = full.reduce((a, p) => a + p.net, 0);
+  return {
+    from: (full[0] as MonthNet).month,
+    to: (full.at(-1) as MonthNet).month,
+    count: full.length,
+    amount: Math.round(sum / full.length),
+  };
+}
+
+/** The bars and their average line, for Home's Saved or overspent card. */
+export function monthlyNetWithAverage(db: Db, range: DateRange, opts: { now?: Date } = {}): MonthlyNet {
+  const months = monthlyNet(db, range, opts);
+  return { months, average: netAverage(months) };
 }

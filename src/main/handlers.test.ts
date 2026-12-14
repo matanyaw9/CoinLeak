@@ -178,9 +178,9 @@ describe("saved or overspent (spec 30)", () => {
     const ask = setup(null);
     documents.startNew(join(folder, "Empty.coinleak"), { from: "empty" });
     ingest(documents.getDb(), [bank([txn({ date: "2026-03-02", amount: -5000, description: "חנות" })])], { now: NOW });
-    expect(await ask("summary:monthlyNet", { from: "2026-03-01", to: "2026-03-31" })).toEqual([
+    expect(await ask("summary:monthlyNet", { from: "2026-03-01", to: "2026-03-31" })).toEqual({ months: [
       { month: "2026-03", income: 0, spending: 5000, transfers: 0, net: -5000, partial: true },
-    ]);
+    ], average: null });
     const bad = [
       { from: "2026-03-31", to: "2026-03-01" },
       { from: "2026-03", to: "2026-03-31" },

@@ -3,7 +3,7 @@ import type { Db } from "../db";
 import { NOW, bank, card, categoryId, charge, idOf, newDb, txn } from "../testing/ledger";
 import { addMonths } from "./dates";
 import { ingest } from "./ingest";
-import { monthlyNet, netMonths } from "./net";
+import { monthlyNet, monthlyNetWithAverage, netAverage, netMonths } from "./net";
 import { periodTrend } from "./period";
 import { updateTransactions } from "./edits";
 import { trashTransactions } from "./trash";
@@ -195,3 +195,28 @@ describe("netMonths", () => {
   });
 });
 
+
+describe("netAverage", () => {
+  it("averages the full months shown, leaving out this month", () => {
+    // Dec 695,000, Jan 200,000, Feb -65,000; March is not over yet.
+    expect(monthlyNetWithAverage(ledger(), MARCH, opts).average).toEqual({
+      from: "2025-12",
+      to: "2026-02",
+      count: 3,
+      amount: 276667,
+    });
+  });
+
+  it("is negative when the months overspent on average", () => {
+    const point = (month: string, net: number) => ({ month, income: 0, spending: 0, transfers: 0, net, partial: false });
+    expect(netAverage([point("2026-01", -1000), point("2026-02", -2000)])?.amount).toBe(-1500);
+  });
+
+  it("is null with fewer than 2 full months", () => {
+    const db = ledger();
+    trashTransactions(db, [idOf(db, "משכורת דצמבר"), idOf(db, "שכר דירה דצמבר"), idOf(db, "קפה")]);
+    const jan = { from: "2026-01-01", to: "2026-01-31" };
+    expect(monthlyNetWithAverage(db, jan, { now: new Date("2026-02-10T09:00:00Z") }).average).toBeNull();
+    expect(monthlyNetWithAverage(newDb(), MARCH, opts)).toEqual({ months: [], average: null });
+  });
+});

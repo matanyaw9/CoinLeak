@@ -1,5 +1,6 @@
 // Saved or overspent (spec 30, F62): one bar per month from a zero line, up
-// and green when income beat spending, down and red when it did not. Core
+// and green when income beat spending, down and red when it did not, with a
+// dashed average line in the same colors. Core
 // works out every number (summary:monthlyNet); this card only draws them.
 // Clicking a month opens that month's transactions.
 
@@ -28,6 +29,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { Money } from "@/components/common/money";
 import { chartAnimation, ChartTooltip } from "@/components/charts/chart-tooltip";
 import { tooltipIndex as hoveredIndex } from "./chart-click";
+import { AverageLabel } from "./trend-card";
 import { useMonthlyNet } from "./period-data";
 
 /** `net` is null for a month that came out even, so it draws no bar. */
@@ -55,7 +57,11 @@ export function NetCard({ range, onMonth }: { range: DateRange; onMonth: (month:
     if (shot?.startsWith("net")) box.current?.scrollIntoView({ block: "center" });
   }, [shot, net.data]);
 
-  const points = net.data ?? [];
+  const points = net.data?.months ?? [];
+  const average = net.data?.average ?? null;
+  const averageColor = average === null || average.amount === 0 ? "var(--muted-foreground)" : colorOf(average.amount);
+  const averageText = average && s.average.line(signed(average.amount));
+  const averageNote = average && s.average.months(average.count, formatMonth(average.from), formatMonth(average.to));
   const data: Row[] = points.map((p) => ({ ...p, label: formatMonthShort(p.month), bar: p.net === 0 ? null : p.net }));
   const hasData = points.some((p) => p.income !== 0 || p.spending !== 0 || p.transfers !== 0);
   const inPeriod = (m: IsoMonth) => m >= monthOf(range.from) && m <= monthOf(range.to);
@@ -154,7 +160,7 @@ export function NetCard({ range, onMonth }: { range: DateRange; onMonth: (month:
                     content={({ active, payload }) => {
                       const row = payload?.[0]?.payload as Row | undefined;
                       if (!active || !row) return null;
-                      return <NetTooltip row={row} />;
+                      return <NetTooltip row={row} average={averageText && averageNote ? `${averageText} · ${averageNote}` : null} />;
                     }}
                   />
                   <Bar
@@ -164,6 +170,18 @@ export function NetCard({ range, onMonth }: { range: DateRange; onMonth: (month:
                       <NetBar {...props} dim={hover != null && data[hover]?.month !== (props.payload as Row).month} label={label} />
                     )}
                   />
+                  {average && (
+                    <ReferenceLine
+                      y={average.amount}
+                      ifOverflow="extendDomain"
+                      stroke={averageColor}
+                      strokeWidth={1.5}
+                      strokeDasharray="6 5"
+                      label={(p: { viewBox?: { x?: number; y?: number; width?: number } }) => (
+                        <AverageLabel viewBox={p.viewBox} text={averageText ?? ""} note={averageNote ?? ""} color={averageColor} />
+                      )}
+                    />
+                  )}
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -219,7 +237,7 @@ function NetBar(props: BarShapeProps & { dim: boolean; label: { width: number; m
   );
 }
 
-function NetTooltip({ row }: { row: Row }) {
+function NetTooltip({ row, average }: { row: Row; average: string | null }) {
   const word = row.net > 0 ? s.net.saved : row.net < 0 ? s.net.overspent : s.net.even;
   const color = row.net === 0 ? "var(--muted-foreground)" : colorOf(row.net);
   const savings =
@@ -235,6 +253,7 @@ function NetTooltip({ row }: { row: Row }) {
       hint={
         <>
           {savings && <div className="mb-1">{savings}</div>}
+          {average && <div className="mb-1">{average}</div>}
           {s.net.clickHint}
         </>
       }

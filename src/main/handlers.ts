@@ -24,7 +24,7 @@ import {
   updateCategory,
   updateTransactions,
 } from "@core/ledger";
-import { groupFlow, monthlyNet, periodCurves, periodCurveSum, periodFlow, periodSummary, periodTrendWithAverage, thisMonth } from "@core/ledger";
+import { groupFlow, monthlyNetWithAverage, periodCurves, periodCurveSum, periodFlow, periodSummary, periodTrendWithAverage, thisMonth } from "@core/ledger";
 import { addManualTransaction, editManualTransaction, getCashWallet } from "@core/ledger";
 import { balanceChecks, restoreInternal } from "@core/ledger";
 import { budgetPlan, budgetStatus, israelToday, setBudget, setBudgetTotal } from "@core/ledger";
@@ -181,7 +181,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     "summary:periodCurves": (args) => periodCurves(getDb(), args),
     "summary:periodCurveSum": (args) => periodCurveSum(getDb(), args),
     "summary:thisMonth": () => thisMonth(getDb()),
-    "summary:monthlyNet": (range) => monthlyNet(getDb(), range, { now: now() }),
+    "summary:monthlyNet": (range) => monthlyNetWithAverage(getDb(), range, { now: now() }),
     "sync:start": async ({ provider, mode }) => {
       // The demo holds made-up data and never talks to a bank.
       if (documents.isDemo()) throw new CodedError("BAD_REQUEST");

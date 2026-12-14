@@ -491,8 +491,18 @@ export function TrendCard({
   );
 }
 
-/** "Avg ₪X" at the line's right end, above it; pointing at it names the months (spec 26). */
-function AverageLabel({ viewBox, text, note }: { viewBox?: { x?: number; y?: number; width?: number }; text: string; note: string }) {
+/** "Avg ₪X" at the line's right end, above it; pointing at it names the months (spec 26). Also on Saved or overspent. */
+export function AverageLabel({
+  viewBox,
+  text,
+  note,
+  color = "var(--foreground)",
+}: {
+  viewBox?: { x?: number; y?: number; width?: number };
+  text: string;
+  note: string;
+  color?: string;
+}) {
   const x = (viewBox?.x ?? 0) + (viewBox?.width ?? 0);
   const y = (viewBox?.y ?? 0) - 6;
   return (
@@ -502,7 +512,7 @@ function AverageLabel({ viewBox, text, note }: { viewBox?: { x?: number; y?: num
       textAnchor="end"
       fontSize={12}
       fontWeight={500}
-      fill="var(--foreground)"
+      fill={color}
       stroke="var(--card)"
       strokeWidth={4}
       paintOrder="stroke"
