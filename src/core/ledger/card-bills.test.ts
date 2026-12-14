@@ -1070,6 +1070,27 @@ describe("why a card bill did not pair, and which cards it can pay (spec 61)", (
     expect(hint(db, CAL_BILL).reason).toEqual({ code: "bill_day_differs", accountId: cal(db, "4321"), gap: 1000 });
   });
 
+  it("bill_day_differs skips a billing day another line paid, for the nearest unpaid one", () => {
+    const db = newDb();
+    cards(db, card("4321", cycle()), card("2222", [purchase("2026-03-03", -5000, "אחר")]));
+    bankLines(db, line("2026-03-10", -20000, CAL_BILL), line("2026-03-11", -21000, "כאל"));
+    expectPaid(db, CAL_BILL, "4321");
+    expect(hint(db, "כאל").reason).toEqual({ code: "bill_day_differs", accountId: cal(db, "2222"), gap: 16000 });
+  });
+
+  it.each([
+    ["by its amount", CAL_BILL, -20000],
+    ["by its number", "כאל חיוב לכרטיס 4321", -19000],
+    ["by hand", "חיוב אחר", -19000],
+  ])("with the only billing day paid %s, the next reason applies", (how, description, amount) => {
+    const db = newDb();
+    cards(db, card("4321", cycle()));
+    bankLines(db, line("2026-03-10", amount, description), line("2026-03-11", -21000, "כאל"));
+    if (how === "by hand") setCardBillByUser(db, idOf(db, description), cal(db, "4321"), NOW);
+    expectPaid(db, description, "4321");
+    expect(hint(db, "כאל").reason).toEqual({ code: "no_purchase" });
+  });
+
   it("a pending card row is no billing day, even with the processed date Cal gives it", () => {
     const db = newDb();
     const pending = txn({ date: "2026-03-09", amount: -500, description: "בדרך", processedDate: "2026-03-09", status: "pending" });

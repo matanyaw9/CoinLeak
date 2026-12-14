@@ -303,6 +303,16 @@ function paidRowIds(line: BankLine, cards: CardAccount[], rowsByCard: Map<number
   return rows.map((r) => r.id);
 }
 
+/** A line the user marked names a card but no day: it paid that card's nearest bill. */
+function handMarkedBillRowIds(line: BankLine, cards: CardAccount[], rowsByCard: Map<number, CardRow[]>): number[] {
+  if (line.internal !== 1 || line.card_bill_style !== null) return [];
+  const card = cards.find((c) => c.id === line.card_bill_account_id);
+  if (!card) return [];
+  const billed = (rowsByCard.get(card.id) ?? []).filter((r) => r.billed === 1);
+  const day = billByNumber(line, card, billed).card_bill_date;
+  return billed.filter((r) => r.billDate === day).map((r) => r.id);
+}
+
 /** How far a numbered bill may be from the card's billing day to point at it. */
 const BILL_DAY_WINDOW_DAYS = 10;
 
@@ -690,7 +700,9 @@ interface FlaggedLine {
 export function cardBillHintsOf(db: Db): (line: FlaggedLine) => CardBillHint {
   const cards = loadCards(db);
   const rowsByCard = groupBy(loadCardRows(db), (r) => r.accountId);
-  const paid = new Set(loadBankLines(db).flatMap((l) => paidRowIds(l, cards, rowsByCard)));
+  const lines = loadBankLines(db);
+  const paid = new Set(lines.flatMap((l) => paidRowIds(l, cards, rowsByCard)));
+  const paidBills = new Set([...paid, ...lines.flatMap((l) => handMarkedBillRowIds(l, cards, rowsByCard))]);
   // Dropped pending charges too, for the order only: a bank charge often matches one exactly.
   const charges = db
     .prepare(
@@ -705,7 +717,7 @@ export function cardBillHintsOf(db: Db): (line: FlaggedLine) => CardBillHint {
     const perPurchase = info?.direct === true || isTemporaryCardLine(line.description);
     return {
       candidates: nearestFirst(eligible, charges, line),
-      reason: reasonFor(line, perPurchase, eligible, rowsByCard, paid),
+      reason: reasonFor(line, perPurchase, eligible, rowsByCard, paid, paidBills),
     };
   };
 }
@@ -732,8 +744,13 @@ interface Payable {
   accountId: number;
   amount: Agorot;
   days: number;
-  /** A bank line already pays it. */
+  /** A bank line already pays one of its rows. */
   taken: boolean;
+}
+
+interface BillingDay extends Payable {
+  /** A bank line already pays the whole bill. */
+  billPaid: boolean;
 }
 
 function reasonFor(
@@ -742,6 +759,7 @@ function reasonFor(
   cards: CardAccount[],
   rowsByCard: Map<number, CardRow[]>,
   paid: Set<number>,
+  paidBills: Set<number>,
 ): CardBillReason {
   if (cards.length === 0) return { code: "no_card" };
   const rowsOf = (card: CardAccount) => rowsByCard.get(card.id) ?? [];
@@ -749,7 +767,7 @@ function reasonFor(
     rowsOf(card).map((r) => ({ accountId: card.id, amount: r.amount, days: daysFrom(r, line.date), taken: paid.has(r.id) })),
   );
   // A line for one purchase has no billing day to compare with.
-  const billingDays: Payable[] = perPurchase
+  const billingDays: BillingDay[] = perPurchase
     ? []
     : cards
         .filter((card) => card.mode === "credit")
@@ -759,6 +777,7 @@ function reasonFor(
             amount: total(rows),
             days: daysApart(day, line.date),
             taken: rows.some((r) => paid.has(r.id)),
+            billPaid: rows.every((r) => paidBills.has(r.id)),
           })),
         );
 
@@ -772,7 +791,7 @@ function reasonFor(
 
   const gap = (p: Payable): Agorot => Math.abs(line.amount - p.amount);
   const off = billingDays
-    .filter((p) => p.days <= BILL_DAY_WINDOW_DAYS && p.amount !== 0 && p.amount !== line.amount && line.amount < 0)
+    .filter((p) => !p.billPaid && p.days <= BILL_DAY_WINDOW_DAYS && p.amount !== 0 && p.amount !== line.amount && line.amount < 0)
     .sort((a, b) => a.days - b.days || gap(a) - gap(b) || a.accountId - b.accountId)[0];
   if (off) return { code: "bill_day_differs", accountId: off.accountId, gap: gap(off) };
   return { code: "no_purchase" };
