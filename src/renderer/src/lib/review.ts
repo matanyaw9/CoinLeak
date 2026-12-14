@@ -1,9 +1,10 @@
 // The review actions a row offers (card bills and dropped rows) and the calls
 // they make. No React here, so the wiring is easy to test on its own.
 
-import type { CardMode, TransactionRow } from "@shared/types";
+import type { CardBillReason, CardMode, TransactionRow } from "@shared/types";
 import { s } from "@/strings";
 import { call } from "./api";
+import { ils } from "./format";
 
 /** The user's word on a card bill: true internal, false spending, null automatic. */
 export type InternalChoice = boolean | null;
@@ -54,6 +55,24 @@ export async function answerCardBill(row: TransactionRow, internal: InternalChoi
   const ids = [row.id];
   const { before } = await call("transactions:setInternal", { ids, internal });
   return () => call("transactions:restoreInternal", { states: before });
+}
+
+/** "This pays a card I track", naming the card (spec 61). Undo as for the other answers. */
+export async function markCardBill(row: TransactionRow, accountId: number): Promise<() => Promise<unknown>> {
+  const { before } = await call("transactions:setCardBill", { id: row.id, accountId });
+  return () => call("transactions:restoreInternal", { states: before });
+}
+
+/** Spec 61: why a "card bill?" line did not pair, in words. `cardName` gives "Cal ··1234". */
+export function cardBillWhy(reason: CardBillReason | undefined, cardName: (accountId: number) => string | undefined): string {
+  const why = s.review.cardBillWhy;
+  if (reason?.code === "no_purchase") return why.noPurchase;
+  if (reason?.code === "no_card") return why.noCard;
+  const card = reason && cardName(reason.accountId);
+  if (!reason || !card) return s.review.cardBillBody;
+  if (reason.code === "same_amount_far") return why.sameAmountFar(card, reason.days);
+  if (reason.code === "same_amount_taken") return why.sameAmountTaken(card);
+  return why.billDayDiffers(card, ils(reason.gap));
 }
 
 export function deleteGone(ids: number[]): Promise<{ deleted: number }> {

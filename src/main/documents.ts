@@ -23,6 +23,7 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BACKUP_MAX_BYTES, checkBackup, openDatabase, trimRestored, writeBackup, type Db } from "@core/db";
 import { createDemoDatabase } from "@core/demo";
+import { upgradeCardBills } from "@core/ledger";
 import { CodedError, toAppError } from "@shared/errors";
 import type { FileNotice, FileState, OldProfile, RestoreCounts, RestoreKeep } from "@shared/types";
 import { logEvent } from "./log";
@@ -240,9 +241,19 @@ export function createDocuments(deps: DocumentsDeps) {
   }
 
   function begin(db: Db, meta: Meta | null, conflict: boolean): void {
+    let seen = totalChanges(db);
+    // spec 61: once per file, before the window reads it.
+    const upgraded = upgradeCardBills(db);
+    if (upgraded) {
+      const { matched, flagged, handedBack, changed } = upgraded;
+      logEvent("card_bills", "upgraded", { matched, flagged, handed_back: handedBack });
+      // Rows that changed count as unsaved and go back to the file. The stored
+      // version alone does not rewrite a file: it goes with the next save.
+      if (changed === 0) seen = totalChanges(db);
+    }
     doc?.db.close();
     const at = now().getTime();
-    doc = { db, meta, conflict, seen: totalChanges(db), changedAt: at, checkedAt: at, failedAt: null };
+    doc = { db, meta, conflict, seen, changedAt: at, checkedAt: at, failedAt: null };
   }
 
   /** Forgets the open file without saving it. */

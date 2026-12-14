@@ -9,7 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { checkBackup, openDatabase, writeBackup } from "@core/db";
 import { ingest } from "@core/ledger";
-import { bank, NOW, txn } from "@core/testing/ledger";
+import { bank, card, NOW, txn } from "@core/testing/ledger";
 import { createDocuments, fileFromArgs, freeName, RECENT_MAX, type Documents } from "./documents";
 
 let root: string;
@@ -655,5 +655,47 @@ describe("logs", () => {
       expect(line).not.toContain(root);
       expect(line).not.toContain("secret");
     }
+  });
+});
+
+describe("card bills already in a file (spec 61)", () => {
+  /** A file as the matcher before spec 61 left it: a Direct line 5 days late, still flagged. */
+  function writeOldFile(): string {
+    const source = openDatabase(join(mkdtempSync(join(root, "old-")), "coinleak.db"));
+    const bought = { date: "2026-03-03", amount: -4500, description: "shop", processedDate: "2026-03-03" };
+    ingest(source, [card("4321", [txn(bought)])], { now: NOW });
+    ingest(source, [bank([txn({ date: "2026-03-08", amount: -4500, description: "דירקט" })])], { now: NOW });
+    source
+      .prepare("UPDATE transactions SET internal = 0, possible_card_bill = 1, card_bill_account_id = NULL, card_bill_style = NULL, card_bill_date = NULL, card_bill_txn_id = NULL")
+      .run();
+    const path = join(folder, "Old.coinleak");
+    writeBackup(source, path);
+    source.close();
+    return path;
+  }
+
+  const internalIn = (db: ReturnType<typeof openDatabase>) =>
+    (db.prepare("SELECT COUNT(*) AS n FROM transactions WHERE internal = 1").get() as { n: number }).n;
+  const upgradeLines = () => lines.filter((l) => l.includes("card_bills upgraded"));
+
+  it("are fixed on open, saved back to the file, once", () => {
+    const path = writeOldFile();
+    const docs = app();
+    docs.open(path);
+    expect(internalIn(docs.getDb())).toBe(1);
+    wait(docs);
+    expect(docs.state().open).toMatchObject({ save: "saved", conflict: false });
+    expect(upgradeLines()).toHaveLength(1);
+    expect(upgradeLines()[0]).toMatch(/card_bills upgraded matched=1 flagged=0 handed_back=0$/);
+    docs.close();
+
+    const saved = readFileSync(path);
+    const next = app();
+    next.open(path);
+    expect(internalIn(next.getDb())).toBe(1);
+    wait(next);
+    next.close();
+    expect(upgradeLines()).toHaveLength(1);
+    expect(readFileSync(path).equals(saved)).toBe(true);
   });
 });

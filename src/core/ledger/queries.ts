@@ -29,7 +29,7 @@ import { monthRange, NEEDS_REVIEW_SQL, periodSummary, trendPoint } from "./perio
 import { FLOWS, assertIds, assertOptionalDate, check, isId } from "./validate";
 import { getCashWallet } from "./cash";
 import { isCashWithdrawal } from "./cash-patterns";
-import { likelyCardOf } from "./card-bills";
+import { cardBillHintsOf } from "./card-bills";
 import { isPaidWith } from "./paid-with";
 
 const WITH_LEDGER = `WITH ledger AS (${LEDGER_SQL})`;
@@ -167,8 +167,8 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
     ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
     ORDER BY ${ORDER_SQL[sort]}`;
   const wallet = getCashWallet(db)?.id ?? null;
-  const likelyCard = likelyCardOf(db);
-  const rows = (db.prepare(sql).all(...params) as unknown as LedgerRow[]).map((r) => toTransactionRow(r, wallet, likelyCard));
+  const cardBillHint = cardBillHintsOf(db);
+  const rows = (db.prepare(sql).all(...params) as unknown as LedgerRow[]).map((r) => toTransactionRow(r, wallet, cardBillHint));
   // SQLite has no Hebrew-aware natural order, so names sort here.
   if (sort === "name") return rows.sort(byName);
   if (sort === "name_desc") return rows.sort(byNameDesc);
@@ -228,11 +228,14 @@ function movedToCash(r: LedgerRow, wallet: number | null): boolean {
   return r.internal_by_user === 1 && r.card_bill_account_id === null && isCashWithdrawal(r.description, r.amount);
 }
 
-function toTransactionRow(r: LedgerRow, wallet: number | null, likelyCard: ReturnType<typeof likelyCardOf>): TransactionRow {
+function toTransactionRow(r: LedgerRow, wallet: number | null, cardBillHint: ReturnType<typeof cardBillHintsOf>): TransactionRow {
   const flags: ReviewFlag[] = [];
   if (r.flag_uncategorized) flags.push("uncategorized");
   if (r.flag_possible_card_bill) flags.push("possible_card_bill");
   if (r.flag_gone) flags.push("gone");
+  // spec 61: a "card bill?" line says which cards it can pay and why none did.
+  const hint = r.flag_possible_card_bill ? cardBillHint(r) : null;
+  const onlyCandidate = hint?.candidates.length === 1 ? (hint.candidates[0] ?? null) : null;
   return {
     id: r.id,
     accountId: r.account_id,
@@ -260,15 +263,10 @@ function toTransactionRow(r: LedgerRow, wallet: number | null, likelyCard: Retur
     movedToCash: movedToCash(r, wallet),
     paidWith: r.paid_with,
     paidWithSource: r.paid_with_source,
-    paysCardAccountId:
-      r.flow === "internal" && r.card_bill_account_id !== wallet
-        ? r.card_bill_account_id
-        : r.flag_possible_card_bill
-          ? likelyCard({ description: r.description, amount: r.amount, date: r.date })
-          : null,
+    paysCardAccountId: r.flow === "internal" && r.card_bill_account_id !== wallet ? r.card_bill_account_id : onlyCandidate,
+    ...(hint && { cardCandidates: hint.candidates, cardBillReason: hint.reason }),
   };
 }
-
 
 // ---- Summaries ----
 // The sums live in period.ts (spec 16); a month is a range of its days.

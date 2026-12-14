@@ -39,6 +39,8 @@ const EVENTS = {
   window: { failed: "error", dropped: "warn" },
   update: { checked: "log", available: "log", downloaded: "log", failed: "warn", blocked: "warn", installing: "log" },
   db: { open_failed: "error" },
+  // spec 61: the one-time rematch of a file's card bills, in counts.
+  card_bills: { upgraded: "log" },
   // spec 56: CoinLeak files. Never a path or a file name.
   file: {
     opened: "log",
@@ -97,6 +99,9 @@ const CHECKS: Record<string, (v: unknown) => boolean> = {
   rows: isCount,
   transactions: isCount,
   n: isCount,
+  matched: isCount,
+  flagged: isCount,
+  handed_back: isCount,
 };
 
 export type LogFields = Partial<Record<string, unknown>>;
@@ -121,7 +126,7 @@ function fieldText(fields: LogFields): string {
   let text = "";
   for (const [key, value] of Object.entries(fields)) {
     // A key we never listed is a mistake in the code, and could be anything.
-    const name = /^[A-Za-z]{1,20}$/.test(key) ? key : "?";
+    const name = /^[A-Za-z_]{1,20}$/.test(key) ? key : "?";
     const check = Object.hasOwn(CHECKS, key) ? CHECKS[key] : undefined;
     const ok = check !== undefined && check(value);
     text += ` ${name}=${ok ? (typeof value === "number" ? Math.round(value) : String(value)) : "?"}`;

@@ -63,6 +63,24 @@ function localToday(): string {
 
 export const SETTING_KEYS = Object.keys(SPECS) as SettingKey[];
 
+// spec 61: which card-bill matcher already fixed this file's rows. Bookkeeping,
+// not a user setting, so it is not in SPECS and the window cannot set it.
+const MATCHER_KEY = "cardBillMatcherVersion";
+
+/** A file that never had an upgrade reads as 1. */
+export function getCardBillMatcherVersion(db: Db): number {
+  const row = db.prepare("SELECT value FROM settings WHERE key = ?").get(MATCHER_KEY) as { value: string } | undefined;
+  const version = Number(row?.value);
+  return Number.isSafeInteger(version) && version > 0 ? version : 1;
+}
+
+export function setCardBillMatcherVersion(db: Db, version: number): void {
+  db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(
+    MATCHER_KEY,
+    String(version),
+  );
+}
+
 function isKey(key: unknown): key is SettingKey {
   return typeof key === "string" && Object.hasOwn(SPECS, key);
 }

@@ -94,6 +94,11 @@ export interface IpcContract {
     args: { ids: number[]; internal: boolean | null };
     result: { updated: number; before: CardBillState[] };
   };
+  /** "This pays a card I track", naming the card (spec 61). Undo is `transactions:restoreInternal`. */
+  "transactions:setCardBill": {
+    args: { id: number; accountId: number };
+    result: { updated: number; before: CardBillState[] };
+  };
   /** Undo of a card-bill answer: puts back each row from `before`, in one step (spec 44 A). */
   "transactions:restoreInternal": { args: { states: CardBillState[] }; result: { updated: number } };
   /** Only rows with status `gone` can be deleted. */
@@ -296,6 +301,7 @@ export const CHANNELS = [
   "transactions:update",
   "transactions:restoreExclusions",
   "transactions:setInternal",
+  "transactions:setCardBill",
   "transactions:restoreInternal",
   "transactions:deleteGone",
   "transactions:trash",

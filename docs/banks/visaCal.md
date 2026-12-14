@@ -89,3 +89,10 @@ sessionStorage.
 The library fetches at most 18 months back plus one month ahead (it clamps
 any earlier start date). Each card is one account; its number is the last
 4 digits.
+
+## Pending rows and the bank's bill
+
+A pending row has no billing day of its own: the library gives it the
+purchase day as its processed date, so only completed rows are summed into a
+billing day. One bank line can pay the shared bill of several Cal cards
+(spec 61).
