@@ -4,6 +4,7 @@
 
 import { useState } from "react";
 import { ChevronDown, TriangleAlert } from "lucide-react";
+import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import type { SharedFile, SharedGroup, SharedImportCounts } from "@shared/types";
 import { s } from "@/strings";
@@ -17,7 +18,7 @@ import { CategoryBubble } from "@/components/common/chips";
 import { DateField } from "@/components/common/date-field";
 import { CategoryPicker } from "@/components/transactions/category-picker";
 import { useImportShared, useSharedPreview } from "./shared-actions";
-import { GROUP_NAME_MAX, inputOf, isBadRate, looksLikeOtherGroup, rateText, startForm, type SharedForm } from "./shared-form";
+import { GROUP_NAME_MAX, inputOf, isBadRate, isRefused, looksLikeOtherGroup, rateText, startForm, type SharedForm } from "./shared-form";
 
 /** A file the user gave, read and checked by core. */
 export interface OpenedFile {
@@ -58,6 +59,7 @@ function Form({ file, groups, index, onDone }: { file: OpenedFile; groups: Share
   const input = inputOf(form, file.info, file.text);
   const preview = useSharedPreview(input, file.key);
   const save = useImportShared();
+  const navigate = useNavigate();
   const known = groups.some((g) => g.name === form.group.trim());
 
   const submit = (e: React.FormEvent) => {
@@ -65,8 +67,9 @@ function Form({ file, groups, index, onDone }: { file: OpenedFile; groups: Share
     if (!input) return;
     save.mutate(input, {
       onSuccess: (done) => {
-        toast.success(s.shared.imported(form.group.trim()), { description: s.shared.importedBody(done.added, done.changed, done.removed, done.matched, done.asking) });
+        toast.success(s.shared.imported(form.group.trim()), { description: s.shared.importedBody(done.added, done.changed, done.removed) });
         onDone();
+        if (done.toMatch > 0) void navigate(`/splitwise?group=${done.accountId}`);
       },
     });
   };
@@ -166,7 +169,7 @@ function Form({ file, groups, index, onDone }: { file: OpenedFile; groups: Share
           <Button type="button" variant="ghost" onClick={onDone}>
             {s.shared.cancel}
           </Button>
-          <Button type="submit" disabled={!input || !preview.data || save.isPending}>
+          <Button type="submit" disabled={!input || !preview.data || isRefused(preview.data) || save.isPending}>
             {s.shared.import}
           </Button>
         </div>
@@ -182,14 +185,15 @@ function Preview({ counts }: { counts: SharedImportCounts }) {
     counts.notInvolving > 0 && w.notInvolving(counts.notInvolving),
     counts.waiting > 0 && w.waiting(counts.waiting),
   ].filter((line) => line !== false);
+  const warning = counts.alreadyIn !== null ? w.alreadyIn(counts.alreadyIn) : counts.older ? w.older : looksLikeOtherGroup(counts) ? w.otherGroup : null;
   return (
     <>
       <p className="font-medium">{w.main(counts.added, counts.changed, counts.removed, counts.same)}</p>
       {left.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{left.join(" ")}</p>}
-      {looksLikeOtherGroup(counts) && (
+      {warning && (
         <p className="mt-2 flex items-start gap-2 rounded-lg bg-status-heads-up/14 px-3 py-2 text-xs">
           <TriangleAlert className="mt-px size-3.5 shrink-0 text-status-heads-up" />
-          {w.otherGroup}
+          {warning}
         </p>
       )}
     </>

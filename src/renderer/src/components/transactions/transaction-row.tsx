@@ -12,7 +12,7 @@
 // Spec 59: a dropped row the user counts anyway looks like any row, plus a chip.
 
 import { useState } from "react";
-import { ArrowLeftRight, Check, CircleDashed, Clock, EyeOff, StickyNote, Users, Wallet, WandSparkles } from "lucide-react";
+import { CalendarDays, ArrowLeftRight, Check, CircleDashed, Clock, EyeOff, StickyNote, Users, Wallet, WandSparkles } from "lucide-react";
 import type { Account, Category, TransactionRow as Row } from "@shared/types";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
@@ -28,7 +28,7 @@ import { useRuleEditor } from "@/components/rules/rule-editor-provider";
 import { Money } from "@/components/common/money";
 import { AccountChip, CategoryBubble, IconBubble, lastDigits } from "@/components/common/chips";
 import { CategoryCell } from "./category-cell";
-import { CardBillPrompt, GonePrompt, InternalMenu, SharedPaymentPrompt } from "./review-prompt";
+import { CardBillPrompt, GonePrompt, InternalMenu } from "./review-prompt";
 import { NoteButton } from "./note-editor";
 import { RowContextMenu, RowMenuButton, type RowMenuModel } from "./row-menu";
 import { rowClickKind } from "./selection";
@@ -57,9 +57,6 @@ export interface RowReview {
   onKeep: (row: Row) => void;
   /** spec 59: count a gone row anyway. */
   onCount: (row: Row) => void;
-  /** spec 65: open the list of payments a Splitwise expense can be, or say it is not in CoinLeak. */
-  onChoosePayment: (row: Row) => void;
-  onOwnPayment: (row: Row) => void;
 }
 
 export function TransactionRow({
@@ -117,8 +114,9 @@ export function TransactionRow({
   const counted = row.flow !== "internal" && row.flow !== "excluded" && !gone;
   const moneyIn = row.amount > 0;
   // Spec 65: a payment matched to a shared expense shows what it counts as; the line below says the whole.
+  // Several people paid it and its payment is not here, so the share is not known.
+  const leftOut = row.shared?.kind === "expense";
   const shownAmount = row.match?.kind === "expense" ? row.counted : row.amount;
-  const askPayment = row.flags.includes("shared_payment");
   const askCardBill = isPossibleCardBill(row);
   const askGone = gone && review.reviewing && !review.kept;
   const abroad = awaitingShekels(row);
@@ -252,6 +250,14 @@ export function TransactionRow({
                   {s.transactions.installment(row.installment.number, row.installment.total)}
                 </span>
               )}
+              {row.originalDate !== null && (
+                <Hint label={s.moveDate.chipHint}>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    <CalendarDays className="size-3" strokeWidth={2.25} />
+                    {s.moveDate.chip(formatDayShort(row.originalDate))}
+                  </span>
+                </Hint>
+              )}
               {chipRule !== null && <RuleChip ruleId={chipRule} />}
             </div>
             <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -275,7 +281,7 @@ export function TransactionRow({
               {row.shared?.kind === "expense" && (
                 <span className="shrink-0">
                   {showDate || row.note ? "· " : ""}
-                  {sharedPart(row.shared)}
+                  {row.amount > 0 ? s.shared.moneyBack : sharedPart(row.shared)}
                 </span>
               )}
               {row.match && (
@@ -306,8 +312,8 @@ export function TransactionRow({
 
           <div className="w-36 shrink-0 xl:w-44">
             {row.flow === "internal" && (row.shared || row.match) ? (
-              <Hint label={askPayment ? s.shared.waitingHint : s.shared.settleUpHint}>
-                <span className="block truncate px-3 text-sm text-muted-foreground">{askPayment ? s.shared.waitingColumn : s.shared.settleUp}</span>
+              <Hint label={leftOut ? s.shared.leftOutHint : s.shared.settleUpHint}>
+                <span className="block truncate px-3 text-sm text-muted-foreground">{leftOut ? s.shared.leftOut : s.shared.settleUp}</span>
               </Hint>
             ) : row.flow === "internal" ? (
               <InternalMenu row={row} paysCard={paysCard} busy={review.busy} onAnswer={(internal) => review.onAnswer(row, internal)} />
@@ -370,16 +376,9 @@ export function TransactionRow({
           <RowMenuButton menu={menu} open={menuState ?? Boolean(menuOpen)} onOpenChange={setMenuState} />
         </div>
 
-        {(askCardBill || askGone || askPayment) && (
+        {(askCardBill || askGone) && (
           <div className="ps-[78px] pe-6 pb-3">
-            {askPayment ? (
-              <SharedPaymentPrompt
-                shareKnown={row.shared?.shareKnown ?? false}
-                busy={review.busy}
-                onChoose={() => review.onChoosePayment(row)}
-                onOwn={() => review.onOwnPayment(row)}
-              />
-            ) : askCardBill ? (
+            {askCardBill ? (
               <CardBillPrompt row={row} paysCard={paysCard} busy={review.busy} onAnswer={(internal) => review.onAnswer(row, internal)} />
             ) : (
               <GonePrompt

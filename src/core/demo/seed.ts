@@ -23,7 +23,7 @@ import {
 } from "../ledger";
 import { addMonths, dayNumber, daysOfMonth, monthBounds, toIsoDate } from "../ledger/dates";
 import { israelToday, spendingUnder } from "../ledger/period";
-import { importShared } from "../import";
+import { importShared, matchShared, sharedItems } from "../import";
 import { createRule } from "../rules";
 import { ACCOUNTS, CARD_SPENDS, RULES, type DemoAccount, type DemoRule } from "./shops";
 
@@ -155,6 +155,14 @@ function addSharedFlat(db: Db, today: IsoDate, now: Date): void {
     const net = [2 * each, -each, -each].map((n) => (n / 100).toFixed(2));
     lines.push(`${insurance.date},ביטוח דירה,Home - Other,${(-insurance.amount / 100).toFixed(2)},ILS,${net.join(",")}`);
   }
+  const [films] = listTransactions(db, { search: "NETFLIX.COM", to: day(1) });
+  if (films) {
+    const each = Math.floor(-films.amount / 3);
+    const net = [2 * each, -each, -each].map((n) => (n / 100).toFixed(2));
+    lines.push(`${films.date},Netflix,TV/Phone/Internet,${(-films.amount / 100).toFixed(2)},ILS,${net.join(",")}`);
+  }
+  // The big room pays more rent, so the other two are owed for it. No money moves.
+  lines.push(`${day(1)},Rent balance,Rent,200.00,ILS,100.00,100.00,-200.00`);
   const total = (currency: string): string => {
     const mine = lines.map((l) => l.split(",")).filter((l) => l[4] === currency);
     return [5, 6, 7].map((i) => (mine.reduce((sum, l) => sum + Math.round(Number(l[i]) * 100), 0) / 100).toFixed(2)).join(",");
@@ -169,8 +177,12 @@ function addSharedFlat(db: Db, today: IsoDate, now: Date): void {
     { name: "TV/Phone/Internet", categoryId: categoryId(db, "Subscriptions") },
     { name: "Dining out", categoryId: categoryId(db, "Restaurants") },
     { name: "Groceries", categoryId: categoryId(db, "Groceries") },
+    { name: "Rent", categoryId: categoryId(db, "Home Rent") },
   ];
   importShared(db, { text, me, group: "Our flat", startDate: null, categories, rates: [] }, now);
+  // The insurance is matched; Netflix stays a suggestion and the internet asks.
+  const insured = sharedItems(db).find((i) => i.description === "ביטוח דירה" && i.payment);
+  if (insured?.payment) matchShared(db, [{ id: insured.id, bankId: insured.payment.id }]);
 }
 
 /**

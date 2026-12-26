@@ -208,11 +208,19 @@ export function DescriptionFilter({
 }
 
 /** The category tree and Uncategorized. Picking one means it and everything under it (spec 34). */
-export function CategoryFilter({ view, onChange, index }: FilterProps & { index: CategoryIndex }) {
+export function CategoryFilter({
+  value,
+  onChange,
+  index,
+}: {
+  value: (number | null)[];
+  onChange: (categories: (number | null)[]) => void;
+  index: CategoryIndex;
+}) {
   const choice = (id: number | null, content: ReactNode, className?: string): Choice => ({
     key: String(id),
-    on: view.categories.includes(id),
-    toggle: () => onChange({ ...view, categories: toggle(view.categories, id) }),
+    on: value.includes(id),
+    toggle: () => onChange(toggle(value, id)),
     content,
     className,
   });

@@ -7,7 +7,7 @@ import { rowMenu, type RowMenuActions } from "./row-menu-entries";
 const groceries = { id: 2, parentId: null, name: "Groceries", kind: "expense", emoji: null, color: null, archived: false } as Category;
 const index = indexCategories([groceries]);
 const row = (id: number, more: Partial<TransactionRow> = {}) =>
-  ({ id, description: " Shop ", amount: -1000, categoryId: null, note: null, source: "sync", excluded: false, ...more }) as TransactionRow;
+  ({ id, description: " Shop ", amount: -1000, originalDate: null, categoryId: null, note: null, source: "sync", excluded: false, ...more }) as TransactionRow;
 
 function actions(): RowMenuActions {
   return {
@@ -15,6 +15,8 @@ function actions(): RowMenuActions {
     addKnownPlace: vi.fn(),
     openNote: vi.fn(),
     editCash: vi.fn(),
+    openDate: vi.fn(),
+    resetDate: vi.fn(),
     setPaidWith: vi.fn(),
     setIgnored: vi.fn(),
     setGoneCounted: vi.fn(),
@@ -34,7 +36,7 @@ describe("row menu entries", () => {
     const act = actions();
     const menu = rowMenu(one, [one], index, act);
     expect(menu.heading).toBeUndefined();
-    expect(keys(menu)).toEqual(["rule", "known", "note", "paidWith", "ignore", "trash"]);
+    expect(keys(menu)).toEqual(["rule", "known", "note", "date", "paidWith", "ignore", "trash"]);
     entry(menu, "known")?.onSelect();
     expect(act.addKnownPlace).toHaveBeenCalledWith(" Shop ", groceries);
     entry(menu, "ignore")?.onSelect();
@@ -53,9 +55,18 @@ describe("row menu entries", () => {
     expect(paid.act.choosePayment).toHaveBeenCalledWith(paid.one);
     expect(keys(open({ shared: { ...shared, kind: "payment", net: -400 } }).menu)[0]).toBe("payment");
     expect(keys(open({ shared: { ...shared, kind: "expense", net: -100 } }).menu)).not.toContain("payment");
-    const matched = open({ match: { group: "Flat", kind: "expense", description: "Dinner", date: "2026-02-01" } });
+    const matched = open({ match: { id: 5, group: "Flat", kind: "expense", description: "Dinner", date: "2026-02-01" } });
     entry(matched.menu, "unmatch")?.onSelect();
     expect(matched.act.unmatch).toHaveBeenCalledWith(matched.one);
+  });
+
+  it("a moved row goes back to its original date in one click", () => {
+    const moved = row(1, { date: "2026-02-03", originalDate: "2026-01-30" });
+    const act = actions();
+    const menu = rowMenu(moved, [moved], index, act);
+    expect(keys(menu)).toContain("date");
+    entry(menu, "date-back")?.onSelect();
+    expect(act.resetDate).toHaveBeenCalledWith(moved);
   });
 
   it("a cash row can be edited", () => {
@@ -129,7 +140,7 @@ describe("dropped rows", () => {
   it("an uncounted one offers Count it anyway, first", () => {
     const act = actions();
     const menu = rowMenu(uncounted, [uncounted], index, act);
-    expect(keys(menu)).toEqual(["dropped", "rule", "note", "paidWith", "ignore", "trash"]);
+    expect(keys(menu)).toEqual(["dropped", "rule", "note", "date", "paidWith", "ignore", "trash"]);
     expect(entry(menu, "dropped")?.label).toBe(s.rowMenu.countAnyway(1));
     entry(menu, "dropped")?.onSelect();
     expect(act.setGoneCounted).toHaveBeenCalledWith([uncounted], true, undefined);

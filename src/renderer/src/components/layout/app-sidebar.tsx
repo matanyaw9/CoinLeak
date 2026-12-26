@@ -11,6 +11,7 @@ import {
   Settings,
   Shapes,
   Trash2,
+  Users,
   WandSparkles,
   type LucideIcon,
 } from "lucide-react";
@@ -22,7 +23,7 @@ import { Logo } from "./logo";
 import { FileMenu } from "@/components/files/file-menu";
 import { UpdateButton } from "./update-button";
 import { formatDayMonth } from "@/lib/format";
-import { useAppInfo } from "@/lib/hooks";
+import { useAppInfo, useSharedGroups } from "@/lib/hooks";
 
 interface NavItem {
   to: string;
@@ -33,6 +34,7 @@ interface NavItem {
 const MAIN: NavItem[] = [
   { to: "/", label: s.nav.home, icon: House },
   { to: "/transactions", label: s.nav.transactions, icon: ArrowLeftRight },
+  { to: "/splitwise", label: s.match.title, icon: Users },
   { to: "/categories", label: s.nav.categories, icon: Shapes },
   { to: "/rules", label: s.rules.nav, icon: WandSparkles },
   { to: "/accounts", label: s.nav.accounts, icon: Landmark },
@@ -47,7 +49,7 @@ export function pageName(to: string): string {
   return [...MAIN, ...MORE].find((item) => item.to === to)?.label ?? to;
 }
 
-function Item({ to, label, icon: Icon }: NavItem) {
+function Item({ to, label, icon: Icon, count = 0 }: NavItem & { count?: number }) {
   const key = PAGE_KEYS.find((k) => k.to === to)?.key;
   return (
     <NavLink
@@ -62,6 +64,11 @@ function Item({ to, label, icon: Icon }: NavItem) {
     >
       <Icon className="size-[18px] shrink-0" strokeWidth={1.75} />
       <span className="flex-1 truncate">{label}</span>
+      {count > 0 && (
+        <span className="rounded-full bg-status-heads-up/20 px-1.5 text-xs text-foreground/80 tabular-nums" title={s.match.waiting(count)}>
+          {count}
+        </span>
+      )}
       {key && <KeyHint keys={key.toUpperCase()} className="border-sidebar-border text-muted-foreground/80" />}
     </NavLink>
   );
@@ -70,6 +77,8 @@ function Item({ to, label, icon: Icon }: NavItem) {
 export function AppSidebar({ onShowKeys }: { onShowKeys: () => void }) {
   const info = useAppInfo().data;
   const version = info?.version;
+  // spec 65
+  const toMatch = (useSharedGroups().data ?? []).reduce((n, g) => n + g.toMatch, 0);
   return (
     <aside className="flex h-full w-60 shrink-0 flex-col border-e border-sidebar-border bg-sidebar text-sidebar-foreground">
       <div className="flex items-center gap-2.5 px-5 pt-6 pb-7">
@@ -84,7 +93,7 @@ export function AppSidebar({ onShowKeys }: { onShowKeys: () => void }) {
 
       <nav className="flex flex-col gap-0.5 px-3">
         {MAIN.map((item) => (
-          <Item key={item.to} {...item} />
+          <Item key={item.to} {...item} count={item.to === "/splitwise" ? toMatch : 0} />
         ))}
         <div className="mx-3 my-3 h-px bg-sidebar-border" />
         {MORE.map((item) => (

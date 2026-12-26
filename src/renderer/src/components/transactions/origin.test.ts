@@ -13,6 +13,7 @@ const row = (patch: Partial<TransactionRow>): TransactionRow => ({
   description: "Shop",
   memo: null,
   status: "completed",
+  originalDate: null,
   dropped: false,
   installment: null,
   categoryId: null,

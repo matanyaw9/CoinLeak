@@ -31,7 +31,7 @@ describe("migration 0022 (shared expenses)", () => {
   it("keeps every account and everything that points at one", () => {
     const db = databaseAt21();
     const read = () =>
-      ["accounts", "transactions", "balance_snapshots", "trash_tombstones", "rule_conditions"].map((t) => db.prepare(`SELECT * FROM ${t}`).all());
+      ["accounts", "transactions", "balance_snapshots", "trash_tombstones", "rule_conditions"].map((t) => db.prepare(`SELECT * FROM ${t}`).all().map(({ moved_to, ...rest }) => (void moved_to, rest))); // 0026 (spec 66)
     const before = read();
     migrate(db);
     expect(read()).toEqual(before);

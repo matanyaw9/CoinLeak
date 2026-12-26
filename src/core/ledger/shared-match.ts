@@ -1,7 +1,7 @@
-// Matches what the user paid on Splitwise to the bank, card or cash row it is
-// (spec 65). A matched row counts as the user's share; a matched settle-up
-// counts as nothing. Runs after every change to the rows, so a match made here
-// can always be made again. What the user decides is in import/shared-links.ts.
+// What a match between a Splitwise expense and the bank, card or cash row that
+// paid it means (spec 65): the row counts as the user's share, or as nothing for
+// a settle-up. `settleShared` runs after every change to the rows. It never makes a match:
+// `suggestedMatches` only offers, and the user decides (import/shared-links.ts).
 
 import type { Agorot } from "@shared/types";
 import type { Db } from "../db";
@@ -16,16 +16,14 @@ const SETTLE_UP_DAYS = { before: 7, after: 7 };
 /** A currency's rate is taken from purchases this close to the group's expenses in it. */
 const RATE_DAYS = 14;
 
-/** A live row of money on a bank, card or cash account that counts and is not matched yet. */
-export const FREE_PAYMENT_SQL = `a.kind IN ('bank', 'card', 'cash') AND b.trashed_at IS NULL
-  AND (b.gone_at IS NULL OR b.gone_counted = 1) AND b.excluded = 0 AND b.internal = 0
-  AND b.id NOT IN (SELECT bank_id FROM shared_links)`;
+/** A live row of money `b` on a bank, card or cash account `a` that counts. */
+export const PAYMENT_SQL = `a.kind IN ('bank', 'card', 'cash') AND b.trashed_at IS NULL
+  AND (b.gone_at IS NULL OR b.gone_counted = 1) AND b.excluded = 0 AND b.internal = 0`;
 
-/** Matches, rates and amounts, from what is stored now. Inside a transaction. */
+/** Matches that ended, rates and amounts, from what is stored now. Inside a transaction. */
 export function settleShared(db: Db): void {
   if (db.prepare("SELECT 1 FROM shared_groups LIMIT 1").get() === undefined) return;
   dropDeadMatches(db);
-  matchClearOnes(db);
   saveCounted(db);
   saveAutoRates(db);
   saveAmounts(db);
@@ -39,8 +37,19 @@ function dropDeadMatches(db: Db): void {
     OR shared_id IN (SELECT transaction_id FROM shared_expenses WHERE kind = 'expense' AND net <= 0)`);
 }
 
-/** Only when the expense fits one payment and that payment fits no other expense. */
-function matchClearOnes(db: Db): void {
+export interface SharedPair {
+  /** The Splitwise row. */
+  id: number;
+  /** The bank, card or cash row that paid it. */
+  bankId: number;
+}
+
+/**
+ * The clear ones: the expense fits one free payment, and that payment fits no
+ * other expense. Not when several people paid: that is often no payment at all.
+ * Saves nothing.
+ */
+export function suggestedMatches(db: Db): SharedPair[] {
   const pairs = db
     .prepare(
       `WITH wanted AS (
@@ -50,29 +59,26 @@ function matchClearOnes(db: Db): void {
            CASE s.kind WHEN 'payment' THEN ${SETTLE_UP_DAYS.after} ELSE ${EXPENSE_DAYS.after} END AS after
          FROM shared_expenses s JOIN transactions t ON t.id = s.transaction_id
          WHERE s.matching = 'auto' AND t.trashed_at IS NULL AND t.gone_at IS NULL
-           AND (s.kind = 'payment' OR (s.net > 0 AND s.paid IS NOT NULL))
+           AND (s.kind = 'payment' OR (s.net > 0 AND s.paid = s.cost))
            AND t.id NOT IN (SELECT shared_id FROM shared_links)
        )
-       SELECT w.id AS sharedId, b.id AS bankId
+       SELECT w.id, b.id AS bankId
        FROM wanted w JOIN transactions b
          ON b.date BETWEEN date(w.date, '-' || w.before || ' days') AND date(w.date, '+' || w.after || ' days')
          AND ((w.currency = '${SHEKEL}' AND b.amount = w.money)
            OR (w.currency <> '${SHEKEL}' AND b.original_currency = w.currency AND b.original_amount = w.money))
          JOIN accounts a ON a.id = b.account_id
-       WHERE ${FREE_PAYMENT_SQL} AND b.possible_card_bill = 0 AND COALESCE(b.installment_total, 1) = 1
+       WHERE ${PAYMENT_SQL} AND b.id NOT IN (SELECT bank_id FROM shared_links) AND b.possible_card_bill = 0 AND COALESCE(b.installment_total, 1) = 1
        ORDER BY w.id, b.id`,
     )
-    .all() as { sharedId: number; bankId: number }[];
+    .all() as unknown as SharedPair[];
   const times = new Map<string, number>();
   const count = (key: string) => times.set(key, (times.get(key) ?? 0) + 1);
   for (const p of pairs) {
-    count(`shared ${p.sharedId}`);
+    count(`shared ${p.id}`);
     count(`bank ${p.bankId}`);
   }
-  const link = db.prepare("INSERT INTO shared_links (bank_id, shared_id, counted) VALUES (?, ?, 0)");
-  for (const p of pairs) {
-    if (times.get(`shared ${p.sharedId}`) === 1 && times.get(`bank ${p.bankId}`) === 1) link.run(p.bankId, p.sharedId);
-  }
+  return pairs.filter((p) => times.get(`shared ${p.id}`) === 1 && times.get(`bank ${p.bankId}`) === 1);
 }
 
 export interface Payment {
@@ -154,15 +160,15 @@ export function autoRate(db: Db, currency: string, first: string, last: string):
 }
 
 /**
- * Each shared row's amount: minus the user's share, or the money that moved
- * for a settle-up. A foreign row without a rate is 0 with its own currency
+ * Each shared row's amount: minus the user's share, the money that moved for a
+ * settle-up, or what the user is owed when it is money back. A foreign row without a rate is 0 with its own currency
  * beside it, as a card's foreign purchase is before the bank knows the
- * shekels. Settle-ups and expenses waiting for their payment do not count.
+ * shekels. Settle-ups do not count, nor what waits for its payment or has no known share.
  */
 function saveAmounts(db: Db): void {
   const rows = db
     .prepare(
-      `SELECT t.id, t.amount, t.original_amount, t.original_currency, t.internal, s.kind, s.net, s.paid, s.matching, s.currency,
+      `SELECT t.id, t.amount, t.original_amount, t.original_currency, t.internal, s.kind, s.net, s.paid, s.matching, s.money_back AS moneyBack, s.currency,
          COALESCE(c.rate, c.auto_rate) AS rate
        FROM shared_expenses s JOIN transactions t ON t.id = s.transaction_id
          LEFT JOIN shared_currencies c ON c.account_id = t.account_id AND c.currency = s.currency`,
@@ -177,6 +183,7 @@ function saveAmounts(db: Db): void {
     net: number;
     paid: number | null;
     matching: string;
+    moneyBack: number;
     currency: string;
     rate: number | null;
   }[];
@@ -187,16 +194,16 @@ function saveAmounts(db: Db): void {
     const amount = foreign ? toShekels(mine, r.rate) : mine;
     const original = foreign ? mine : null;
     const currency = foreign ? r.currency : null;
-    const internal = r.kind === "payment" || (r.net > 0 && r.matching !== "own") ? 1 : 0;
+    const internal = r.kind === "payment" || (r.net > 0 && (r.matching !== "own" || (r.paid === null && !r.moneyBack))) ? 1 : 0;
     if (r.amount === amount && r.original_amount === original && r.original_currency === currency && r.internal === internal) continue;
     save.run(amount, original, currency, internal, r.id);
   }
 }
 
 /** In the expense's own currency. With several payers the user's share is not known, so 0. */
-function ownAmount({ kind, net, paid }: Pick<PaidExpense, "kind" | "net" | "paid">): number {
+function ownAmount({ kind, net, paid, moneyBack }: Pick<PaidExpense, "kind" | "net" | "paid"> & { moneyBack: number }): number {
   if (kind === "payment") return -net;
-  if (net <= 0) return net;
+  if (net <= 0 || moneyBack) return net;
   return paid === null ? 0 : Math.min(0, net - paid);
 }
 

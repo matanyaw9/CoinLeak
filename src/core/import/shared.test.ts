@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { SharedImportInput } from "@shared/types";
 import type { Db } from "../db";
-import { trimRestored } from "../db/restore";
 import {
   deleteCategory,
   emptyTrash,
   exportTransactionsCsv,
   ingest,
   listAccounts,
+  listCategories,
   listTransactions,
   periodSummary,
   setCardMode,
@@ -17,6 +17,7 @@ import {
 import { applyRules, createRule, deleteRule } from "../rules";
 import { bank, categoryId, idOf, idsOf, newDb, NOW, snapshot, txn } from "../testing/ledger";
 import { SPLITWISE_CSV, SPLITWISE_TRIP_CSV } from "../testing/splitwise";
+import { matchShared, sharedItems } from "./shared-links";
 import { importShared, listSharedGroups, previewSharedImport, readSharedFile, removeSharedGroup, setSharedRate } from "./shared";
 
 const YEAR = { from: "2026-01-01", to: "2026-12-31" };
@@ -66,12 +67,23 @@ const row = (db: Db, description: string) => {
   return found;
 };
 
+/** The sample as exported later, with one more expense. */
+const nextMonth = (day: string): string =>
+  SPLITWISE_CSV.replace(
+    "2026-01-31,Total balance, , ,ILS,390.00,365.01,-755.01",
+    `2026-02-10,Gas,Gas,90.00,ILS,-30.00,60.00,-30.00\n\n${day},Total balance, , ,ILS,360.00,425.01,-785.01`,
+  );
+
 describe("importing a group (spec 65)", () => {
   it("matches what I paid to its bank row, which then counts as my share", () => {
     const db = dbWithBank();
     updateTransactions(db, [idOf(db, "ELECTRIC CO")], { categoryId: categoryId(db, "Home & Bills") });
     const before = periodSummary(db, YEAR);
     importShared(db, input(db), NOW);
+    // Only suggested: what others paid is added, and nothing else changes yet.
+    expect(periodSummary(db, YEAR).spending).toBe(before.spending + 33_000);
+    const [electricity] = sharedItems(db).filter((i) => i.payment);
+    matchShared(db, [{ id: electricity?.id as number, bankId: electricity?.payment?.id as number }]);
     const after = periodSummary(db, YEAR);
 
     // One purchase, one row: the bank's own, with its own category.
@@ -85,7 +97,7 @@ describe("importing a group (spec 65)", () => {
     expect(row(db, "Water")).toMatchObject({ amount: -10_000, flow: "spending" });
     const home = (s: typeof after) => s.byParent.find((c) => c.categoryId === categoryId(db, "Home & Bills"))?.amount;
     expect(home(before)).toBe(60_000);
-    // Water has no choice of its own, so it is under "Shared expenses".
+    // Water has no choice of its own, so it has no category.
     expect(home(after)).toBe(20_000);
     expect(after.income).toBe(before.income);
     // 400 less on electricity, and my share of what others paid: 100 + 30 + 200.
@@ -113,13 +125,15 @@ describe("importing a group (spec 65)", () => {
       notInvolving: 1,
       waiting: 0,
       startDate: "2026-01-04",
+      alreadyIn: null,
+      older: false,
     });
     expect(snapshot(db)).toEqual(before);
     expect(listSharedGroups(db)).toEqual([]);
     const done = importShared(db, input(db), NOW);
     expect(done).toMatchObject(counts);
     // Two coffees, the sofa and what I paid for Rona have no payment in the bank.
-    expect(done).toMatchObject({ matched: 0, asking: 4 });
+    expect(done).toMatchObject({ matched: 0, toMatch: 4 });
   });
 
   it("asks for a first day only when there is no bank history", () => {
@@ -129,13 +143,38 @@ describe("importing a group (spec 65)", () => {
     expect(previewSharedImport(db, input(db, { startDate: "2026-01-10" }))).toMatchObject({ added: 3, beforeStart: 5 });
   });
 
-  it("stores no other person's name", () => {
+  it("keeps the others' names only for the Splitwise page", () => {
     const db = dbWithBank();
     importShared(db, input(db, { text: SPLITWISE_TRIP_CSV }), NOW);
     const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[];
-    const everything = tables.map((t) => JSON.stringify(db.prepare(`SELECT * FROM "${t.name}"`).all())).join();
-    expect(everything).toContain("Dana Test");
-    expect(everything).not.toMatch(/Omer/);
+    const naming = tables.filter((t) => /Omer/.test(JSON.stringify(db.prepare(`SELECT * FROM "${t.name}"`).all())));
+    expect(naming.map((t) => t.name)).toEqual(["shared_expenses"]);
+    expect(exportTransactionsCsv(db).text).not.toMatch(/Omer/);
+  });
+
+  it("next month's file has all of the past again: only what is new is added", () => {
+    const db = dbWithBank();
+    importShared(db, input(db), NOW);
+    const before = listTransactions(db).length;
+    const next = nextMonth("2026-02-28");
+    // Under any file name it is known as the group it is.
+    expect(readSharedFile(db, next).known).toEqual({ name: "Flat", me: "Dana Test" });
+    expect(importShared(db, input(db, { text: next }), NOW)).toMatchObject({ added: 1, changed: 0, removed: 0 });
+    expect(listTransactions(db)).toHaveLength(before + 1);
+  });
+
+  it("refuses the same expenses as a second group, and an older file over a newer one", () => {
+    const db = dbWithBank();
+    importShared(db, input(db, { text: nextMonth("2026-02-28") }), NOW);
+    const total = periodSummary(db, YEAR).spending;
+    expect(previewSharedImport(db, input(db, { group: "Flat 2", text: nextMonth("2026-03-31") }))).toMatchObject({ alreadyIn: "Flat", older: false });
+    expect(() => importShared(db, input(db, { group: "Flat 2", text: nextMonth("2026-03-31") }), NOW)).toThrow();
+    expect(previewSharedImport(db, input(db))).toMatchObject({ alreadyIn: null, older: true });
+    expect(() => importShared(db, input(db), NOW)).toThrow();
+    expect(periodSummary(db, YEAR).spending).toBe(total);
+    // Another group with the same people is fine.
+    expect(readSharedFile(db, SPLITWISE_TRIP_CSV).known).toBeNull();
+    importShared(db, input(db, { group: "Trip", text: SPLITWISE_TRIP_CSV }), NOW);
   });
 
   it("is not a bank account anywhere", () => {
@@ -218,11 +257,11 @@ describe("importing the group again", () => {
 });
 
 describe("categories of shared rows", () => {
-  it("always have one, whatever reruns the rules", () => {
+  it("are the one chosen for the Splitwise category, whatever reruns the rules", () => {
     const db = dbWithBank();
-    importShared(db, input(db, { categories: [] }), NOW);
+    importShared(db, input(db, { categories: [{ name: "Water", categoryId: categoryId(db, "Food") }] }), NOW);
     const water = () => row(db, "Water");
-    const shared = categoryId(db, "Shared expenses");
+    const shared = categoryId(db, "Food");
     expect(water()).toMatchObject({ flow: "spending", categoryId: shared, categorySource: null });
 
     const rule = createRule(db, {
@@ -269,14 +308,12 @@ describe("categories of shared rows", () => {
     expect(readSharedFile(db, SPLITWISE_CSV).categories.find((c) => c.name === "Groceries")?.categoryId).toBe(food);
   });
 
-  it("keeps one after a restore with the default categories", () => {
+  it("with no choice there is none, as for any new transaction", () => {
     const db = dbWithBank();
-    importShared(db, input(db), NOW);
-    trimRestored(db, { transactions: true, rules: false, categories: false });
-    const shared = listTransactions(db).filter((r) => r.shared?.kind === "expense");
-    // Eight, and the electricity is on its bank row.
-    expect(shared).toHaveLength(7);
-    expect(shared.every((r) => r.categoryId !== null && r.flow !== "income")).toBe(true);
+    const before = listCategories(db).length;
+    importShared(db, input(db, { categories: [{ name: "Water", categoryId: null }] }), NOW);
+    expect(row(db, "Water")).toMatchObject({ categoryId: null, flags: ["uncategorized"] });
+    expect(listCategories(db)).toHaveLength(before);
   });
 });
 
@@ -323,12 +360,11 @@ describe("other currencies and settle-ups", () => {
     expect(row(db, "Dinner").amount).toBe(-16_800);
   });
 
-  it("a settle-up counts as neither spending nor income", () => {
+  it("a settle-up is no transaction of its own", () => {
     const db = dbWithBank();
     importShared(db, trip(db, [{ currency: "CHF", rate: 42_000 }]), NOW);
-    expect(row(db, "Settle-up")).toMatchObject({ flow: "internal", amount: 42_000, categoryId: null, flags: [] });
-    applyRules(db, "all");
-    expect(row(db, "Settle-up")).toMatchObject({ flow: "internal", categoryId: null });
+    expect(listTransactions(db).map((r) => r.description)).toEqual(["Dinner", "ELECTRIC CO", "FEE"]);
+    expect(sharedItems(db).map((i) => [i.kind, i.money, i.share])).toEqual([["expense", -20_000, 10_000], ["payment", 10_000, null]]);
   });
 });
 

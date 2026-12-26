@@ -3,7 +3,7 @@
 // card, and a Sync button that shows each stage as it happens. Accounts can be
 // removed from syncing (spec 15): they move to a Removed group, rows intact.
 // Spec 20: the cash wallet, which never syncs, under the providers.
-// Spec 65: shared expenses from Splitwise, above the cash wallet.
+// Spec 65: Splitwise and its groups, above the cash wallet.
 // Spec 24: each bank account's balance and whether its rows add up to it.
 // Look adapted from Spent (github.com/Shaya16/Spent), settings bank accounts screen.
 

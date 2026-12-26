@@ -43,7 +43,23 @@ import {
   suggestRule,
   updateRule,
 } from "@core/rules";
-import { importShared, linkShared, listSharedGroups, previewSharedImport, readSharedFile, removeSharedGroup, setSharedOwn, setSharedRate, sharedCandidates, unlinkShared } from "@core/import";
+import {
+  addSharedCash,
+  endBackRule,
+  importShared,
+  listSharedGroups,
+  matchShared,
+  previewSharedImport,
+  readSharedFile,
+  removeSharedGroup,
+  restoreSharedMatches,
+  setSharedBack,
+  setSharedOwn,
+  setSharedRate,
+  sharedCandidates,
+  sharedItems,
+  unmatchShared,
+} from "@core/import";
 import { getSetting, setSetting } from "@core/settings";
 import { CodedError } from "@shared/errors";
 import type { DevBuild } from "@shared/types";
@@ -257,10 +273,15 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     "shared:preview": (input) => previewSharedImport(getDb(), input),
     "shared:import": (input) => importShared(getDb(), input),
     "shared:setRate": ({ accountId, currency, rate }) => setSharedRate(getDb(), accountId, currency, rate),
-    "shared:candidates": ({ id }) => sharedCandidates(getDb(), id),
-    "shared:link": ({ id, bankId }) => linkShared(getDb(), id, bankId),
-    "shared:unlink": ({ bankId }) => unlinkShared(getDb(), bankId),
+    "shared:items": () => sharedItems(getDb()),
+    "shared:candidates": ({ id, ...ask }) => sharedCandidates(getDb(), id, ask),
+    "shared:match": ({ pairs }) => matchShared(getDb(), pairs),
+    "shared:unmatch": ({ id }) => unmatchShared(getDb(), id),
     "shared:setOwn": ({ id, own }) => setSharedOwn(getDb(), id, own),
+    "shared:setBack": ({ id, categoryId, all }) => setSharedBack(getDb(), id, categoryId, all),
+    "shared:endBackRule": ({ id }) => endBackRule(getDb(), id),
+    "shared:addCash": ({ id }) => addSharedCash(getDb(), id),
+    "shared:restore": ({ states, added }) => restoreSharedMatches(getDb(), states, added),
     "shared:remove": ({ accountId }) => removeSharedGroup(getDb(), accountId),
     // spec 24
     "accounts:balanceChecks": () => balanceChecks(getDb()),

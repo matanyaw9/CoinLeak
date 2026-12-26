@@ -24,7 +24,7 @@ describe("readSplitwise (spec 65)", () => {
       cost: 60_000,
       currency: "ILS",
       net: 40_000,
-      paid: 60_000,
+      paid: 60_000, people: [{ name: "Omer Sample", net: -20_000 }, { name: "Rona Example Demo", net: -20_000 }],
     });
     expect(mine[1]).toMatchObject({ net: -10_000, paid: null });
     expect(mine[2]).toMatchObject({ description: 'סופר, ירקות "טרי"', cost: 9001, net: -3000 });
@@ -34,7 +34,7 @@ describe("readSplitwise (spec 65)", () => {
     expect(mine.find((e) => e.description === "Sofa")).toMatchObject({ net: 20_000, paid: null });
   });
 
-  it("reads two currencies, and a settle-up without its names", () => {
+  it("reads two currencies, and a settle-up without its text", () => {
     const trip = readSplitwise(SPLITWISE_TRIP_CSV);
     expect(trip.balanceOf("Dana Test")).toEqual(new Map([["CHF", 0], ["EUR", -4000]]));
     const expenses = trip.expensesOf("Dana Test");
@@ -43,7 +43,8 @@ describe("readSplitwise (spec 65)", () => {
       ["expense", "EUR", -4000],
       ["payment", "CHF", -10_000],
     ]);
-    expect(JSON.stringify(expenses)).not.toMatch(/Omer|Dana/);
+    expect(expenses[2]).toMatchObject({ description: "", people: [{ name: "Omer Sample", net: 10_000 }] });
+    expect(trip.exportedOn).toBe("2026-02-28");
   });
 
   it.each([

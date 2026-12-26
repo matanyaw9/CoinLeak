@@ -7,6 +7,7 @@
 export type ShortcutId =
   | "home"
   | "transactions"
+  | "splitwise"
   | "categories"
   | "rules"
   | "accounts"
@@ -23,6 +24,8 @@ export type ShortcutId =
   | "listMove"
   | "listJump"
   | "listTab"
+  | "matchPanes"
+  | "matchEnter"
   | "selectAll"
   | "clearSelection"
   | "rangeClick"
@@ -84,6 +87,7 @@ export interface Shortcut {
 export const SHORTCUTS: readonly Shortcut[] = [
   { id: "home", group: "anywhere", key: "h", to: "/" },
   { id: "transactions", group: "anywhere", key: "t", to: "/transactions" },
+  { id: "splitwise", group: "anywhere", key: "w", to: "/splitwise" },
   { id: "categories", group: "anywhere", key: "c", to: "/categories" },
   { id: "rules", group: "anywhere", key: "r", to: "/rules" },
   { id: "accounts", group: "anywhere", key: "a", to: "/accounts" },
@@ -102,6 +106,9 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "listMove", group: "lists", listed: true, label: "↑ ↓ ← →" },
   { id: "listJump", group: "lists", listed: true, label: "Home / End" },
   { id: "listTab", group: "lists", listed: true, label: "Tab" },
+  // spec 65: the two lists of Match Splitwise.
+  { id: "matchPanes", group: "lists", listed: true, label: "← →" },
+  { id: "matchEnter", group: "lists", listed: true, label: "Enter" },
   // spec 56: the recent files on the start screen and in Open recent.
   { id: "recentRemove", group: "lists", listed: true, label: "Delete" },
   { id: "selectAll", group: "rows", key: "a", mod: true },

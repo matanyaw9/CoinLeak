@@ -2,7 +2,7 @@
 // each returning its Undo. Plus when to offer a rule after a hand
 // categorization, and when a row shows its rule chip. No React here.
 
-import type { Category, RuleInput, TransactionRow } from "@shared/types";
+import type { IsoDate, Category, RuleInput, TransactionRow } from "@shared/types";
 import { call } from "./api";
 
 /** The clicked row, or the whole selection when the clicked row is in it. */
@@ -55,12 +55,22 @@ const offered = new Set<string>();
 
 const merchantKey = (description: string): string => description.replace(/\s+/g, " ").trim().toLowerCase();
 
+/** Spec 66: puts a row on another day, or back on the bank's with null. Resolves to its undo. */
+export async function moveToDay(row: TransactionRow, date: IsoDate | null): Promise<{ updated: number; undo: () => Promise<unknown> }> {
+  const put = (day: IsoDate | null) => call("transactions:update", { ids: [row.id], patch: { date: day } });
+  const { updated } = await put(date);
+  return { updated, undo: () => put(row.originalDate === null ? null : row.date) };
+}
+
+/** What sorting a row by hand needs to know of it. */
+export type SortedRow = Pick<TransactionRow, "id" | "description" | "categoryId" | "categorySource">;
+
 /**
  * True once per merchant per window session, and only for a row the user
  * sorted by hand into a category: not when a rule had sorted it, and not
  * when the category was cleared. Remembers the merchant when it says yes.
  */
-export function shouldOfferRule(row: TransactionRow, category: Category | null): boolean {
+export function shouldOfferRule(row: SortedRow, category: Category | null): boolean {
   if (!category || row.categorySource === "rule" || row.categoryId === category.id) return false;
   const key = merchantKey(row.description);
   if (!key || offered.has(key)) return false;

@@ -14,6 +14,7 @@ describe("routeNameOf", () => {
     ["/categories", "categories"],
     ["/rules", "rules"],
     ["/accounts", "accounts"],
+    ["/splitwise", "splitwise"],
     ["/trash", "trash"],
     ["/settings", "settings"],
     ["/settings?shot=report", "settings"],

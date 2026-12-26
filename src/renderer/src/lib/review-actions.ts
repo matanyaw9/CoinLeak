@@ -7,13 +7,14 @@
 import { useSyncExternalStore } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { Account, CardMode, TransactionRow } from "@shared/types";
+import type { IsoDate, Account, CardMode, TransactionRow } from "@shared/types";
 import { s } from "@/strings";
 import { showFailure } from "@/lib/failure";
 import { call } from "./api";
+import { formatDateNumeric } from "./format";
 import { refreshLedger } from "./query-keys";
 import { answerCardBill, deleteGone, setGoneCounted, switchCardMode, type InternalChoice } from "./review";
-import { restoreRows, setIgnored, trashRows } from "./review-rows";
+import { moveToDay, restoreRows, setIgnored, trashRows } from "./review-rows";
 
 const failed = (e: unknown) => showFailure(e, s.errors.failed.update);
 
@@ -154,6 +155,11 @@ export function useRowActions() {
         { act: () => setIgnored(rows, excluded), title: excluded ? s.rowMenu.ignored : s.rowMenu.counted },
         { onSuccess: after },
       ),
+    // spec 66: the bank's own date is kept, so a sync does not bring the row again.
+    moveToDay: (row: TransactionRow, date: IsoDate | null) => {
+      const day = formatDateNumeric(date ?? row.originalDate ?? row.date);
+      run.mutate({ act: () => moveToDay(row, date), title: () => s.moveDate.moved(day) });
+    },
     // spec 59: rows the bank dropped, counted anyway or not.
     setGoneCounted: (rows: TransactionRow[], counted: boolean, after?: () => void) =>
       run.mutate(

@@ -4,9 +4,9 @@
 // toast first asks the preview how many other rows the rule would sort.
 
 import { toast } from "sonner";
-import type { Category, RulePreview, TransactionRow } from "@shared/types";
+import type { Category, RulePreview } from "@shared/types";
 import { call } from "@/lib/api";
-import { suggestFor } from "@/lib/review-rows";
+import { suggestFor, type SortedRow } from "@/lib/review-rows";
 import { s } from "@/strings";
 
 // The offer's X sits inside the top right corner, not on sonner's outer edge.
@@ -39,7 +39,7 @@ export function offerBody(preview: RulePreview | null, rowId: number): string {
 }
 
 /** The preview of the rule the offer would make, or null when it cannot be had. */
-async function previewOffer(row: TransactionRow, category: Category): Promise<RulePreview | null> {
+async function previewOffer(row: SortedRow, category: Category): Promise<RulePreview | null> {
   try {
     return await call("rules:preview", await suggestFor([row.id], category));
   } catch {
@@ -49,7 +49,7 @@ async function previewOffer(row: TransactionRow, category: Category): Promise<Ru
 
 /** `still` keeps it up without transitions, for screenshot runs. */
 export async function offerRule(
-  row: TransactionRow,
+  row: SortedRow,
   category: Category,
   answers: { addKnownPlace(): void; makeRule(): void },
   still = false,

@@ -39,10 +39,11 @@ export interface SharedForm {
 
 /** The form for a file just read: what was chosen last time for this group is filled in. */
 export function startForm(file: SharedFile, fileName: string, groups: SharedGroup[]): SharedForm {
-  const group = groupNameOf(fileName);
+  // A group already here keeps its name, whatever this file is called.
+  const group = file.known?.name ?? groupNameOf(fileName);
   const known = groups.find((g) => g.name === group);
   const others = groups.map((g) => g.me);
-  const me = file.people.find((p) => p === known?.me) ?? file.people.find((p) => others.includes(p)) ?? null;
+  const me = file.people.find((p) => p === (file.known?.me ?? known?.me)) ?? file.people.find((p) => others.includes(p)) ?? null;
   const rateOf = (currency: string) => known?.currencies.find((c) => c.currency === currency)?.rate ?? null;
   return {
     me,
@@ -70,6 +71,9 @@ export function inputOf(form: SharedForm, file: SharedFile, text: string): Share
 }
 
 export const isBadRate = (text: string): boolean => text.trim() !== "" && parseRate(text) === null;
+
+/** Core refuses these two. */
+export const isRefused = (c: SharedImportCounts): boolean => c.alreadyIn !== null || c.older;
 
 /** Nothing in the file is known here, and everything here would go: most likely another group's file. */
 export const looksLikeOtherGroup = (c: SharedImportCounts): boolean => c.same === 0 && c.changed === 0 && c.removed > 0;

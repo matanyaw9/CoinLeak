@@ -42,8 +42,7 @@ export type CategorySource = "user" | "rule";
 export type Flow = "spending" | "income" | "refund" | "internal" | "excluded" | "gone" | "trashed" | "transfer";
 
 /** Why a row needs a human look. */
-/** `shared_payment`: an expense the user paid on Splitwise, whose payment is not known yet (spec 65). */
-export type ReviewFlag = "uncategorized" | "possible_card_bill" | "gone" | "shared_payment";
+export type ReviewFlag = "uncategorized" | "possible_card_bill" | "gone";
 
 /** Why a "card bill?" line paired with no card row (spec 61). `accountId` is the card it speaks of. */
 export type CardBillReason =
@@ -110,7 +109,10 @@ export interface Category {
 export interface TransactionRow {
   id: number;
   accountId: number;
+  /** The day it is on: the one the user moved it to, else the bank's. */
   date: IsoDate;
+  /** The bank's own date, when the user moved the row (spec 66). */
+  originalDate: IsoDate | null;
   processedDate: IsoDate | null;
   /** 0 on a pending foreign row means the shekel amount is not known yet; `originalAmount` holds the real one. */
   amount: Agorot;
@@ -215,6 +217,8 @@ export type TransactionSort = "date" | "date_asc" | "amount_desc" | "amount_asc"
 export interface TransactionPatch {
   categoryId?: number | null;
   note?: string | null;
+  /** spec 66: puts the row on another day; null puts it back on the bank's. Not for cash rows, whose date is the user's own. */
+  date?: IsoDate | null;
   excluded?: boolean;
   /** spec 59: count rows the bank dropped anyway. Only on dropped rows. */
   goneCounted?: boolean;
@@ -1120,7 +1124,7 @@ export interface FileState {
 // ---- spec 47: troubleshooting log and report (F101) ----
 
 /** The pages a window failure can name in the log. Anything else is logged as "other". */
-export const ROUTE_NAMES = ["home", "transactions", "categories", "rules", "accounts", "trash", "settings", "welcome", "other"] as const;
+export const ROUTE_NAMES = ["home", "transactions", "categories", "rules", "accounts", "splitwise", "trash", "settings", "welcome", "other"] as const;
 export type RouteName = (typeof ROUTE_NAMES)[number];
 
 /** How the window failed: a screen crashed while drawing, an uncaught error, a promise nobody caught. */
@@ -1201,6 +1205,8 @@ export interface SharedRowInfo {
 }
 
 export interface SharedMatchInfo {
+  /** The Splitwise row, for undoing the match. */
+  id: number;
   group: string;
   kind: "expense" | "payment";
   description: string;
@@ -1208,7 +1214,15 @@ export interface SharedMatchInfo {
 }
 
 /** What is in a Splitwise export, before the user said which person they are. */
+/** Someone else in a Splitwise expense; `net` is what they paid minus their share, in hundredths. */
+export interface SharedPerson {
+  name: string;
+  net: number;
+}
+
 export interface SharedFile {
+  /** The group already here that the file is of, whatever the file is called. */
+  known: { name: string; me: string } | null;
   people: string[];
   /** Splitwise's categories in it, each with the category chosen before, or one of the same name. */
   categories: { name: string; categoryId: number | null }[];
@@ -1231,7 +1245,7 @@ export interface SharedImportInput {
   group: string;
   /** Used only when there is no bank history. */
   startDate: IsoDate | null;
-  /** Null: "Shared expenses". Only spending categories. */
+  /** Null: none, as for any new transaction. Only spending categories. */
   categories: { name: string; categoryId: number | null }[];
   /** Shekels for one unit, in ten-thousandths (4.2 is 42000). Null: not known yet. */
   rates: { currency: string; rate: number | null }[];
@@ -1248,13 +1262,17 @@ export interface SharedImportCounts {
   /** Foreign expenses others paid, that count as nothing until their currency has a rate. */
   waiting: number;
   startDate: IsoDate;
+  /** The same expenses are already here in another group, by this name. The import is refused. */
+  alreadyIn: string | null;
+  /** The file was made before the last one imported. The import is refused. */
+  older: boolean;
 }
 
 export interface SharedImportResult extends SharedImportCounts {
   accountId: number;
-  /** Of the expenses the user paid: matched to their payment, or asking for it. */
+  /** Of the user's own payments and settle-ups: matched, or waiting on the Match Splitwise screen. */
   matched: number;
-  asking: number;
+  toMatch: number;
 }
 
 export interface SharedGroup {
@@ -1266,9 +1284,9 @@ export interface SharedGroup {
   /** ISO UTC. */
   importedAt: string;
   rowCount: number;
-  /** Of the expenses the user paid: matched to their payment, or asking for it. */
+  /** Of the user's own payments and settle-ups: matched, or waiting on the Match Splitwise screen. */
   matched: number;
-  asking: number;
+  toMatch: number;
   currencies: {
     currency: string;
     /** Above zero: others owe the user. Hundredths of `currency`. */
@@ -1280,4 +1298,72 @@ export interface SharedGroup {
     /** Expenses that wait for a rate. */
     waiting: number;
   }[];
+}
+
+/** A line on the Match Splitwise screen: an expense the user paid, or a settle-up. */
+export interface SharedItem {
+  id: number;
+  accountId: number;
+  group: string;
+  kind: "expense" | "payment";
+  date: IsoDate;
+  description: string;
+  /** Splitwise's own category. */
+  category: string;
+  /** The others in it. Empty for a group last imported before they were kept. */
+  people: SharedPerson[];
+  currency: string;
+  /** What the user paid, or got for a settle-up (above zero is money in); null when several people paid. */
+  money: number | null;
+  /** The whole bill. */
+  cost: number;
+  /** The user's share; null for a settle-up, and when several people paid. */
+  share: number | null;
+  /** What the others owe the user for it; null for a settle-up. */
+  owed: number | null;
+  /** The amount of the cash transaction Add as cash would make; null when that cannot be known, or it is matched. */
+  cash: Agorot | null;
+  /** It counts as less spending, by what the user is owed. */
+  moneyBack: boolean;
+  /** The user said every one of this name in the group is money back, new ones too. */
+  backRule: boolean;
+  /** How many open ones of its name there are, itself too; 0 when it cannot be money back. */
+  alike: number;
+  categoryId: number | null;
+  /** `open` waits for the user, `out` has no payment in CoinLeak. */
+  state: "open" | "matched" | "out";
+  /** Its payment when matched, else the one clear suggestion, if there is one. */
+  payment: SharedPayment | null;
+}
+
+/** A bank, card or cash row that is, or could be, the payment of a `SharedItem`. */
+export interface SharedPayment {
+  id: number;
+  accountId: number;
+  date: IsoDate;
+  description: string;
+  amount: Agorot;
+  originalAmount: number | null;
+  originalCurrency: string | null;
+  /** The day it is on in Transactions (spec 66); `date` is the bank's. */
+  shownOn: IsoDate;
+  categoryId: number | null;
+  categorySource: TransactionRow["categorySource"];
+  /** The same money as the expense, to the agora. */
+  exact: boolean;
+  /** The expense it is matched to now. */
+  matchedTo: { id: number; description: string } | null;
+}
+
+/** The orders of the payments an expense can be. `closest`: the nearest date to the expense. */
+export const PAYMENT_SORTS = ["match", "closest", "newest", "oldest", "largest", "name"] as const;
+export type PaymentSort = (typeof PAYMENT_SORTS)[number];
+
+/** Everything the user decided about one Splitwise row, for Undo. */
+export interface SharedMatchState {
+  id: number;
+  bankId: number | null;
+  matching: "auto" | "ask" | "own";
+  moneyBack: boolean;
+  backRule: boolean;
 }

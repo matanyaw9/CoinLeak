@@ -1,60 +1,34 @@
-// Shared expenses on the Finance accounts page (spec 65): drop a Splitwise
-// export or choose one, and a line per group with what the user owes or is
-// owed, its exchange rates, and Remove. The file is read here; its path never
-// leaves the window.
+// Splitwise on the Finance accounts page (spec 65), an account like the banks:
+// drop an export or choose one, and a line per group with what the user owes or
+// is owed, what waits to be matched, its exchange rates, and Remove.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FileUp, Users } from "lucide-react";
+import { Link } from "react-router";
 import { toast } from "sonner";
 import type { SharedGroup } from "@shared/types";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
-import { call } from "@/lib/api";
-import { indexCategories } from "@/lib/categories";
 import { useCategories } from "@/lib/hooks";
-import { showFailure } from "@/lib/failure";
 import { formatForeign, formatRelative } from "@/lib/format";
 import { useShot } from "@/lib/shot";
 import { Card } from "@/components/common/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useRemoveShared, useSetSharedRate, useSharedGroups } from "./shared-actions";
-import { FILE_MAX_BYTES, isBadRate, parseRate, rateText } from "./shared-form";
-import { RateInput, SharedImportDialog, type OpenedFile } from "./shared-import";
+import { isBadRate, parseRate, rateText } from "./shared-form";
+import { useSharedFile } from "./shared-file";
+import { RateInput } from "./shared-import";
 import { SHOT_FILE } from "./shared-shot";
 
 export function SharedCard() {
   const groups = useSharedGroups();
   const categories = useCategories();
-  const chooser = useRef<HTMLInputElement>(null);
   const card = useRef<HTMLDivElement>(null);
-  const [file, setFile] = useState<OpenedFile | null>(null);
-  const [open, setOpen] = useState(false);
-  const [over, setOver] = useState(false);
+  const picker = useSharedFile();
+  const { openText, over } = picker;
   const [removing, setRemoving] = useState<SharedGroup | null>(null);
   const [removeOpen, setRemoveOpen] = useState(false);
-
-  const openText = useCallback(async (name: string, text: string) => {
-    try {
-      const info = await call("shared:read", { text });
-      setFile((last) => ({ key: (last?.key ?? 0) + 1, name, text, info }));
-      setOpen(true);
-    } catch (e) {
-      showFailure(e, s.shared.failed.read);
-    }
-  }, []);
-  const openFile = async (chosen: File | undefined) => {
-    if (!chosen) return;
-    if (chosen.size > FILE_MAX_BYTES) {
-      toast.error(s.shared.failed.tooBig);
-      return;
-    }
-    try {
-      await openText(chosen.name, await chosen.text());
-    } catch (e) {
-      showFailure(e, s.shared.failed.read);
-    }
-  };
 
   const shot = useShot();
   const ready = groups.isSuccess && categories.isSuccess;
@@ -71,19 +45,7 @@ export function SharedCard() {
   return (
     <div
       ref={card}
-      onDragOver={(e) => {
-        if (!e.dataTransfer.types.includes("Files")) return;
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
-      }}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOver(false);
-        void openFile(e.dataTransfer.files[0]);
-      }}
+      {...picker.dropArea}
     >
       <Card className={cn("p-0 transition-colors", over && "border-primary bg-primary/[0.06]")}>
         <div className="flex items-center gap-4 p-6">
@@ -94,23 +56,10 @@ export function SharedCard() {
             <p className="text-[17px] font-medium">{s.shared.title}</p>
             <p className="text-sm text-muted-foreground">{over ? s.shared.drop : s.shared.body}</p>
           </div>
-          <Button variant="outline" className="shrink-0" onClick={() => chooser.current?.click()}>
+          <Button variant="outline" className="shrink-0" onClick={picker.choose}>
             <FileUp />
             {s.shared.choose}
           </Button>
-          <input
-            ref={chooser}
-            type="file"
-            accept=".csv,text/csv"
-            tabIndex={-1}
-            aria-hidden
-            className="hidden"
-            onChange={(e) => {
-              void openFile(e.target.files?.[0]);
-              // Choosing the same file again must ask again.
-              e.target.value = "";
-            }}
-          />
         </div>
         {groups.data.length > 0 ? (
           <>
@@ -132,7 +81,7 @@ export function SharedCard() {
           <p className="border-t border-border px-6 py-3 text-sm text-muted-foreground">{s.shared.howTo}</p>
         )}
       </Card>
-      <SharedImportDialog file={file} groups={groups.data} index={indexCategories(categories.data)} open={open} onOpenChange={setOpen} />
+      {picker.parts}
       {removing && <RemoveDialog group={removing} open={removeOpen} onOpenChange={setRemoveOpen} />}
     </div>
   );
@@ -150,10 +99,13 @@ function GroupLine({ group, onRemove }: { group: SharedGroup; onRemove: () => vo
           <p className="text-xs text-muted-foreground">
             {s.shared.groupLine(group.rowCount, formatRelative(group.importedAt))}
           </p>
-          {group.matched + group.asking > 0 && (
-            <p className="text-xs text-muted-foreground">{s.shared.matchLine(group.matched, group.asking)}</p>
-          )}
         </div>
+        <Link
+          to={`/splitwise?group=${group.accountId}${group.toMatch > 0 ? "" : "&tab=matched"}`}
+          className={buttonVariants({ variant: group.toMatch > 0 ? "default" : "outline", size: "sm" })}
+        >
+          {group.toMatch > 0 ? s.shared.toMatch(group.toMatch) : s.shared.matched(group.matched)}
+        </Link>
         <div className="shrink-0 text-end text-sm">
           {group.currencies.map((c) => (
             <p key={c.currency} className={cn(c.balance > 0 ? "text-status-on-track" : c.balance === 0 && "text-muted-foreground")}>
@@ -168,9 +120,14 @@ function GroupLine({ group, onRemove }: { group: SharedGroup; onRemove: () => vo
             <GroupRate key={`${c.currency}-${c.rate}`} accountId={group.accountId} currency={c.currency} rate={c.rate} autoRate={c.autoRate} waiting={c.waiting} />
           ))}
         </div>
-        <Button variant="ghost" size="xs" className="-me-2 shrink-0 text-muted-foreground" onClick={onRemove}>
-          {s.shared.remove}
-        </Button>
+        <div className="flex shrink-0 items-center gap-1">
+          <Link to={`/transactions?account=${group.accountId}`} className={buttonVariants({ variant: "ghost", size: "xs" })}>
+            {s.shared.showRows}
+          </Link>
+          <Button variant="ghost" size="xs" className="-me-2 text-muted-foreground" onClick={onRemove}>
+            {s.shared.remove}
+          </Button>
+        </div>
       </div>
     </li>
   );

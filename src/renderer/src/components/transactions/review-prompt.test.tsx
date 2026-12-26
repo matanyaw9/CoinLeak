@@ -31,6 +31,7 @@ const flagged = (candidates: number[], reason: CardBillReason): TransactionRow =
   description: "כאל חיוב",
   memo: null,
   status: "completed",
+  originalDate: null,
   dropped: false,
   installment: null,
   categoryId: null,

@@ -182,7 +182,7 @@ export function ListHeader(props: ColumnFilters) {
       </div>
       <div className="flex w-36 shrink-0 items-center gap-0.5 px-3 xl:w-44">
         <SortButton {...sortProps("category")} label={h.category} />
-        {funnel("category", h.category, { className: "w-72" }, <CategoryFilter view={view} onChange={onChange} index={index} />)}
+        {funnel("category", h.category, { className: "w-72" }, <CategoryFilter value={view.categories} onChange={(categories) => onChange({ ...view, categories })} index={index} />)}
       </div>
       <div className="hidden w-32 shrink-0 items-center gap-1 lg:flex">
         <span className={cn(LABEL, filtered.account && "text-foreground")}>{h.account}</span>

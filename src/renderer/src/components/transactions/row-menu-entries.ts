@@ -6,6 +6,7 @@
 
 import {
   Banknote,
+  CalendarDays,
   CircleCheck,
   CircleDashed,
   CircleEllipsis,
@@ -23,6 +24,7 @@ import {
   StickyNote,
   Trash2,
   CircleOff,
+  Undo2,
   WalletCards,
   WandSparkles,
   type LucideIcon,
@@ -30,6 +32,7 @@ import {
 import { PAID_WITH, type Category, type PaidWith, type TransactionRow } from "@shared/types";
 import { s } from "@/strings";
 import type { CategoryIndex } from "@/lib/categories";
+import { formatDateNumeric } from "@/lib/format";
 import { isCountedDropped } from "@/lib/review";
 import { allIgnored } from "@/lib/review-rows";
 import type { MenuEntry, RowMenuModel } from "./row-menu";
@@ -40,13 +43,17 @@ export interface RowMenuActions {
   addKnownPlace(description: string, category: Category): void;
   openNote(id: number): void;
   editCash(row: TransactionRow): void;
+  /** Spec 66: a synced row on another day. */
+  openDate(row: TransactionRow): void;
+  /** Spec 66: back on its original date. */
+  resetDate(row: TransactionRow): void;
   /** Spec 55: how it was paid; null is Not set. */
   setPaidWith(targets: TransactionRow[], paidWith: PaidWith | null, after?: () => void): void;
   setIgnored(targets: TransactionRow[], excluded: boolean, after?: () => void): void;
   /** Spec 59: rows the bank dropped, counted anyway or not. */
   setGoneCounted(targets: TransactionRow[], counted: boolean, after?: () => void): void;
   trash(targets: TransactionRow[], after: () => void): void;
-  /** Spec 65: which payment a Splitwise expense or settle-up was, and undoing that. */
+  /** Spec 65: opens Match Splitwise for a row with no payment, or undoes a match. */
   choosePayment(row: TransactionRow): void;
   unmatch(row: TransactionRow): void;
   clearSelection(): void;
@@ -77,6 +84,10 @@ export function rowMenu(row: TransactionRow, targets: TransactionRow[], index: C
   if (!many) {
     entries.push({ key: "note", label: row.note ? s.note.edit : s.note.add, icon: StickyNote, onSelect: () => act.openNote(row.id) });
     if (row.source === "manual") entries.push({ key: "edit", label: s.cash.edit, icon: Pencil, onSelect: () => act.editCash(row) });
+    else entries.push({ key: "date", label: s.moveDate.menu, hint: s.moveDate.menuHint, icon: CalendarDays, onSelect: () => act.openDate(row) });
+    if (row.originalDate !== null) {
+      entries.push({ key: "date-back", label: s.moveDate.back(formatDateNumeric(row.originalDate)), hint: s.moveDate.backHint, icon: Undo2, onSelect: () => act.resetDate(row) });
+    }
   }
   entries.push(paidWithEntry(targets, act));
   entries.push(
@@ -104,7 +115,7 @@ export function rowMenu(row: TransactionRow, targets: TransactionRow[], index: C
   return { heading: many ? s.rowMenu.forSelection(targets.length) : undefined, entries };
 }
 
-/** Spec 65: a matched payment can be let go; an expense the user paid, or a settle-up, can be given its payment. */
+/** Spec 65: a matched payment can be let go; a Splitwise row marked as not in CoinLeak can still get its payment. */
 function sharedEntry(row: TransactionRow, act: RowMenuActions): MenuEntry | undefined {
   if (row.match) {
     return { key: "unmatch", label: s.shared.unmatch, hint: s.shared.unmatchHint, icon: Link2Off, onSelect: () => act.unmatch(row) };

@@ -1,7 +1,7 @@
 # Spec 65: Shared expenses from Splitwise (F95)
 
-Status: parts A and B built 2026-12-26 on `spec/splitwise`, owner to test. Part C
-is not built.
+Status: parts A and B built 2026-12-26 on `spec/splitwise`. Part B was rebuilt the
+same day around the Match Splitwise screen; owner to test. Part C is not built.
 
 People who share bills see wrong numbers: the one who paid sees the whole
 bill as spending, the others see nothing, and being paid back looks like
@@ -14,10 +14,14 @@ income. CoinLeak should count **my share**.
    transaction, with my share. That is the whole feature.
 2. A matched transaction counts as **my share**, not its full amount. So a
    settle-up counts as neither spending nor income, whichever way it goes.
-3. CoinLeak matches by itself only when there is one clear match; otherwise it
-   asks. Every match shows and can be undone.
+3. The user makes every match, on a screen of its own. CoinLeak only suggests the
+   clear ones, and nothing counts differently until the user accepts them.
+   (Matching by itself was built first and dropped: it hid which payment went
+   where.) Every match shows and can be undone.
 4. Only expenses from the first day of the user's bank history count.
-5. Foreign money is no big deal: what I paid already has shekels from my card.
+5. Splitwise is a finance account like the others, with its groups inside. There
+   is no "Shared expenses" category.
+6. Foreign money is no big deal: what I paid already has shekels from my card.
    For the rest, one rate per currency and group, taken from my own purchases,
    and the user can type another. Nothing is looked up online.
 
@@ -52,7 +56,7 @@ expense I am part of is one row in it, and its amount is minus my share.
 
 | What happened | Bank, card or cash row | Splitwise row | Counts as |
 |---|---|---|---|
-| I paid 600 for dinner, my share is 200 | -600, counts as -200 | hidden: it is the same purchase | 200 |
+| I paid 600 for dinner, my share is 200 | -600, counts as -200 once matched | hidden: it is the same purchase | 200 |
 | Someone else paid 200, my share is 100 | none | -100 | 100 |
 | We settle up: I get 300 | +300, counts as nothing | hidden | neither |
 
@@ -67,15 +71,16 @@ send the difference after netting what I owe them, so the total ends up too high
 of what I paid. So a tip on top is split the same way, and so is a card's
 own price for francs.
 
-**An expense I paid with no match yet** counts as nothing and asks, in Needs
-review, "Which payment was this?": Choose payment, or Not in CoinLeak, which
-counts my share on the Splitwise row. Its payment, if it is here, still counts
-in full, so no spending is hidden.
+**An expense I paid, or a settle-up, is never a transaction of its own.** Until it is
+matched its payment counts in full, as any bank row does, and the expense waits
+on the Match Splitwise screen. The exception is one the user marks **Not in
+CoinLeak** (`matching = 'own'`): it becomes a transaction with my share. A
+settle-up, or an expense with an unknown share, then counts as nothing.
+`HIDDEN_SHARED_SQL` is that rule.
 
-A shared row always gets a category, in this order: set by hand, a saved rule,
-the one chosen for that Splitwise category at import, "Shared expenses". The last
-two run right after the rules, in the same transaction. A matched row keeps the
-category of the bank row.
+A row others paid gets its category from the user, else a saved rule, else the
+one chosen for that Splitwise category at import, else none, like any bank row.
+A matched row keeps the category of the bank row.
 
 ## Part A: import a file
 
@@ -134,7 +139,7 @@ ten-thousandths and each row is rounded to the agora once.
 
 ### Importing
 
-1. Finance accounts, **Shared expenses**: drop the file or press Choose file.
+1. The Splitwise page, or Finance accounts, **Splitwise**: drop the file or press Choose file.
    The window reads the text it was given and sends that to core; no path is
    used anywhere.
 2. "Which one is you?" lists the person columns. "Which group is this?" picks
@@ -158,6 +163,15 @@ An export is always the whole group, so it is compared with what is here:
   place; its note, hand-set category and match stay.
 - Here but not in the file: gone (`gone_at`), in Needs review, as for a
   dropped card charge. Never deleted silently.
+- **Files overlap by design.** An export holds all of the group's past (one real file
+  went back 28 months), so next month's has everything from this month's too. Same
+  rows are recognised one by one and only the new ones are added.
+- The group is known by its rows, not by the file's name: when at least half of a
+  group's rows are in the file, its name and the user's column are filled in
+  (`SharedFile.known`). Importing it under another name is refused, since every
+  expense would count twice (`alreadyIn`).
+- A file made before the last one imported is refused (`older`,
+  `shared_groups.exported_on`), since it would take newer expenses out.
 - A row the user emptied from Trash does not come back.
 
 ### Data
@@ -171,17 +185,19 @@ free number):
 - `shared_groups (account_id, me, start_date, imported_at)`: `me` is the name
   of my own column.
 - `shared_currencies (account_id, currency, balance, rate, auto_rate)`.
-- `shared_categories (name, category_id)`; the name `''` is "Shared expenses".
+- `shared_categories (name, category_id)`.
 - `shared_expenses (transaction_id, kind, category, currency, cost, net, paid, matching)`.
 - `shared_links (bank_id, shared_id, counted)`, each side at most once.
 
-A row filled by the last two steps has a category and no `category_source`, so a
+A row filled from `shared_categories` has a category and no `category_source`, so a
 rule may still take it over (`ledger/shared-categories.ts`, called at the end
 of every rules run). A waiting foreign row has amount 0 and its own currency
 beside it, like a foreign card purchase before the bank knows the shekels.
 
-**Other people's names are not stored**: not the columns, not a settle-up's
-text. An expense's own description is kept as written. Logs get counts only.
+**Other people's names** are kept with each expense (`shared_expenses.people`, migration
+0024), because without them the user cannot tell what an expense was. Only the
+Splitwise page shows them. They are in no log, report or CSV export; those get counts
+only. A settle-up's own text is still not stored.
 
 Every place that reads `accounts.kind` or says `kind <> 'cash'` is checked:
 the accounts list, balances, restore, CSV export, card bills, the sync panel,
@@ -193,7 +209,10 @@ the troubleshooting report. A `shared` account never shows a Sync button.
   "You owe ₪120", when it was last imported, Import again, Remove.
 - A matched row shows my share, "your share of ₪600.00" under it, and the
   expense's name on Splitwise. A row others paid says "Your share: ₪100 of ₪200".
-- The group's card says how many of my payments are matched and how many ask.
+- The group's line has a **Match 35** button (or "12 matched") that opens the screen
+  for that group, and Show transactions, which lists what others paid and the
+  payments matched to the group.
+- Transactions has one line, "35 Splitwise expenses to match", that opens it too.
 - The exported CSV has "Counts as" when that is not the amount.
 - A foreign row without a rate says "Needs an exchange rate"; the group's card
   says how many wait.
@@ -202,12 +221,77 @@ the troubleshooting report. A `shared` account never shows a Sync button.
 
 ## Part B: matching
 
-`ledger/shared-match.ts` runs after every change to the rows (at the end of the
-card bill pass). `import/shared-links.ts` holds what the user decides.
+### The screen (`/splitwise`)
 
-By itself it matches a row of money the right way on a bank, card or cash
-account, not trashed, dropped, ignored, internal, a possible card bill, an installment
-or matched already:
+In the sidebar as **Splitwise**, under Transactions, with the number that wait (key
+`W`). It opens on To match. **Add spreadsheet**, or dropping the file anywhere on the
+page, imports a group; with none yet, the page says how to get the file.
+
+Left: what I paid on Splitwise and the settle-ups, filtered by To match (the default),
+Matched, Not in CoinLeak or All. Each line says for whom it was, who else paid, the
+category and the group; the chosen one lists every amount. Right: the payments it can
+be, within 45 days, or any date with a search by name or amount.
+
+- The sides are titled **Splitwise transactions** and **Existing transactions** ("Possible
+  matches for ..."). Both have a search and a sort. The right also shows
+  each payment's category and filters by it (a category means everything under it, on
+  any date), and
+  can sort by the closest date. A category can be set right there, with the same
+  "Always put X in Y?" offer as on Transactions, and **Show in Transactions** opens
+  that page on the payment. Splitwise reopens on the same line. By default the left is newest
+  first and the right best match first: the same amount, then the nearest in amount
+  and days together (`scoreOf`).
+- The user can stop at any point: each answer is saved at once, a line says how many
+  are done, and the page opens again on the line they were on (`match-place.ts`).
+- An expense that was not for me at all, with no suggested payment, says "Less
+  spending?".
+- Settle-ups I received are here too, though I paid nothing: without a match the
+  money coming in would count as income.
+- Payments matched to another expense are hidden, with a line saying how many and
+  whether one has this same amount. **Show** lists them, "Matched to ...", and **Move the
+  match here** takes one. The other expense waits again.
+- "Same amount" and "₪4.87 apart" say how close each is. The suggestion, or a
+  free payment of the same amount, is chosen to start with.
+- **Match**, **Not in CoinLeak** and **Undo match** go on to the next expense. Each can
+  be undone from its toast.
+- **Look at all 12** opens the clear suggestions side by side, each Splitwise line and
+  the payment beside it, all ticked. The user clears the wrong ones and presses
+  Match. Nothing can be accepted unseen.
+- The chosen Splitwise line is shown large on top of its list, with who paid and for
+  whom. An arrow between the panes says which way it goes: new from Splitwise, into
+  what is already in CoinLeak.
+- **Add as cash**: when no payment fits, one press adds a cash transaction of what was
+  paid that day and matches it (`addSharedCash`), so it counts as my share. One Undo
+  takes both back. Not offered when the file cannot say what I paid.
+- After an import with something to match, the screen opens by itself.
+- Keys: arrow keys choose an expense, Enter or Right goes to the payments, arrow
+  keys choose there, Enter matches, Left goes back.
+
+### Less spending
+
+Some lines have no payment behind them: roommates who do not pay the same rent write
+"Rent balance, 200" each month, paid by the two with small rooms, owed in full by the
+third. Nobody pays anything; the debt is a discount on their rent.
+
+- Offered when the file says I am owed all I put in, or when several people paid and
+  it cannot say (`CAN_BE_BACK_SQL`). The user picks the category, such as rent, and
+  the Splitwise row becomes money back in it: plus what I am owed, flow `refund`.
+- A dialog then asks whether every line of that name is like this: **Only this one**,
+  or all of them and new ones. Only the second makes a rule (`back_rule`, migration
+  0025) that later imports follow (`copyMoneyBack`). **Ask me again for new ones** ends
+  it, and Undo takes it back too.
+- The later settle-up of that debt counts as neither, as always, so it is not
+  counted twice.
+- Stored as `matching = 'own'` with `money_back = 1` (migration 0023). Listed under
+  Not in CoinLeak, where each can be put back.
+
+Example: 6,000 rent paid every three months, and 100 owed each month: 1,900 a month.
+
+### Suggestions (`suggestedMatches`, never stored)
+
+A row of money the right way on a bank, card or cash account, not trashed,
+dropped, ignored, internal, a possible card bill, an installment or matched
+already:
 
 - **An expense I paid**: the same amount, from 14 days before its date to 3
   days after (people write expenses down late).
@@ -215,12 +299,13 @@ or matched already:
 - Foreign: the same amount in the same currency (`original_amount`).
 - Only when the expense fits one row and that row fits no other expense.
 
-By hand, from the strip or the row's menu: a list of free rows within 45 days, the
-nearest amount first. Undo Splitwise match is in the menu of the matched row; that
-pair, and that expense, is never matched by itself again (`matching = 'ask'`).
+An undone match is not suggested again (`matching = 'ask'`).
 
-- A settle-up with no match is not a question (it may be cash): it shows as not
-  counted, and its menu can choose the payment.
+`import/shared-links.ts` holds the screen's data and the user's decisions; each
+returns the states before it, and `shared:restore` puts them back.
+`ledger/shared-match.ts` runs after every change to the rows and works out what
+each match counts as.
+
 - With several payers the file does not say what I paid. The payment does, so
   such an expense only counts once matched by hand.
 - An expense that leaves the group gives its payment back in full. A dropped
@@ -234,11 +319,14 @@ pair, and that expense, is never matched by itself again (`matching = 'ask'`).
   duplicated expense; two payers; dollars; before the start date; a file with
   a broken row changes nothing.
 - A settle-up is internal and stores no name; two currencies, each with a total.
-- A category after each thing that reruns rules.
-- Links: one match, two matches, two expenses competing for one row, undo
+- The chosen category after each thing that reruns rules, and none without a choice.
+- Less spending: the rent example, a later import, Undo.
+- Matching: nothing counts before Match, one match, two matches, two expenses
+  competing for one row, moving a payment and its Undo, all or none, undo
   then import again, a settle-up and a card bill of the same amount.
 - Removing a group puts every total back exactly.
-- No person's column name or settle-up text in the database or the log.
+- The others' names are in `shared_expenses` only, and never in the CSV export.
+- Next month's overlapping file, the same group under another name, an older file.
 
 ## Not here
 

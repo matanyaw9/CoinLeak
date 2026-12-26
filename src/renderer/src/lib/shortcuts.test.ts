@@ -18,6 +18,7 @@ describe("keys on the window", () => {
     expect(PAGE_KEYS.map((k) => [k.key, k.to])).toEqual([
       ["h", "/"],
       ["t", "/transactions"],
+      ["w", "/splitwise"],
       ["c", "/categories"],
       ["r", "/rules"],
       ["a", "/accounts"],
@@ -162,7 +163,7 @@ describe("keys on rows", () => {
 
   it("lists every row key, with the same Delete for Trash", () => {
     const listed = SHORTCUTS.filter((k) => k.listed).map((k) => k.id);
-    expect(listed).toEqual(["listMove", "listJump", "listTab", "recentRemove", "rowToggle", "rowExtend", "pickerNew", "rowMenu", "deleteForGood", "chartMonth", "chooserTick", "chooserApply", "chooserRemove", "flowNames", "chartJump", "chartBack", "budgetMove", "budgetSave", "budgetRevert", "budgetRaise", "budgetCancel", "reportRead", "reportClose"]);
+    expect(listed).toEqual(["listMove", "listJump", "listTab", "matchPanes", "matchEnter", "recentRemove", "rowToggle", "rowExtend", "pickerNew", "rowMenu", "deleteForGood", "chartMonth", "chooserTick", "chooserApply", "chooserRemove", "flowNames", "chartJump", "chartBack", "budgetMove", "budgetSave", "budgetRevert", "budgetRaise", "budgetCancel", "reportRead", "reportClose"]);
     expect(keyFor("deleteRows", false)).toBe("Delete");
     expect(keyFor("deleteForGood", true)).toBe("Delete");
     expect(keyFor("ignoreRows", false)).toBe("I");

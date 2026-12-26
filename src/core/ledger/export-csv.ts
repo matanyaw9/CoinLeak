@@ -45,11 +45,11 @@ export function exportTransactionsCsv(db: Db): { text: string; rows: number } {
   const rows = db
     .prepare(
       `WITH ledger AS (${LEDGER_SQL})
-       SELECT date, processed_date, account_id, description, amount, category_id, note,
+       SELECT day AS date, processed_date, account_id, description, amount, category_id, note,
          CASE WHEN gone_at IS NULL THEN status ELSE 'dropped' END AS status,
          excluded, internal, counted
        FROM ledger WHERE flow NOT IN ('trashed', 'gone')
-       ORDER BY date DESC, id DESC`,
+       ORDER BY day DESC, id DESC`,
     )
     .all() as unknown as Row[];
   const lines = rows.map((r) => [

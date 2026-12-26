@@ -18,9 +18,10 @@ import { isIsoDate } from "../ledger/dates";
 import { normalizeDescription, SequenceCounter } from "../ledger/dedup";
 import { setSharedCategories } from "../ledger/shared-categories";
 import { autoRate, RATE_ONE, settleShared } from "../ledger/shared-match";
+import { copyMoneyBack, MINE_SQL } from "./shared-links";
 import { check, isId } from "../ledger/validate";
 import { applyRulesInTransaction } from "../rules/engine";
-import { readSplitwise, type SharedExpense } from "./splitwise";
+import { readSplitwise, type SharedExpense, type SplitwiseFile } from "./splitwise";
 
 /** Real exports are far below this; a bigger file is a mistake. */
 export const SHARED_FILE_MAX = 5_000_000;
@@ -36,6 +37,7 @@ const RATE_MAX = 1_000 * RATE_ONE;
 /** What the import dialog asks about. */
 export function readSharedFile(db: Db, text: string): SharedFile {
   const file = parse(text);
+  const known = groupOfFile(db, file);
   const all = file.people.flatMap((p) => file.expensesOf(p));
   const names = new Set(all.filter((e) => e.kind === "expense").map((e) => e.category));
   const chosen = new Map(
@@ -44,6 +46,7 @@ export function readSharedFile(db: Db, text: string): SharedFile {
     ),
   );
   return {
+    known,
     people: file.people,
     categories: [...names].sort().map((name) => ({ name, categoryId: chosen.get(name) ?? sameNameCategory(db, name) })),
     currencies: [...new Set(all.map((e) => e.currency))]
@@ -86,6 +89,25 @@ function bankStart(db: Db): IsoDate | null {
   return row.day;
 }
 
+/**
+ * The group here that this file is of, whatever either is called: at least half
+ * of its rows are in the file. A newer export of a group has all of its past.
+ */
+function groupOfFile(db: Db, file: SplitwiseFile): { name: string; me: string } | null {
+  const groups = db.prepare("SELECT a.id, a.name, g.me FROM shared_groups g JOIN accounts a ON a.id = g.account_id ORDER BY a.id").all() as {
+    id: number;
+    name: string;
+    me: string;
+  }[];
+  for (const { id, name, me } of groups) {
+    if (!file.people.includes(me)) continue;
+    const inFile = new Set(file.expensesOf(me).map((e) => hashOf({ ...e, description: storedDescription(e) })));
+    const here = storedRows(db, id).filter((r) => r.gone_at === null);
+    if (here.length > 0 && here.filter((r) => inFile.has(r.dedup_hash)).length * 2 >= here.length) return { name, me };
+  }
+  return null;
+}
+
 // ---- Importing ----
 
 interface FileRow extends SharedExpense {
@@ -113,6 +135,7 @@ interface Plan {
   change: { id: number; row: FileRow }[];
   remove: number[];
   counts: SharedImportCounts;
+  exportedOn: IsoDate | null;
   balances: Map<string, number>;
 }
 
@@ -126,11 +149,14 @@ export function importShared(db: Db, raw: SharedImportInput, now = new Date()): 
   const at = now.toISOString();
   return transaction(db, () => {
     const p = plan(db, input);
+    // The same expenses twice, or an old file over a newer one: both would make the totals wrong.
+    check(p.counts.alreadyIn === null && !p.counts.older);
     const accountId = p.accountId ?? createAccount(db, input.group, at);
     db.prepare(
-      `INSERT INTO shared_groups (account_id, me, start_date, imported_at) VALUES (?, ?, ?, ?)
-       ON CONFLICT (account_id) DO UPDATE SET me = excluded.me, start_date = excluded.start_date, imported_at = excluded.imported_at`,
-    ).run(accountId, input.me, p.start, at);
+      `INSERT INTO shared_groups (account_id, me, start_date, imported_at, exported_on) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (account_id) DO UPDATE SET me = excluded.me, start_date = excluded.start_date, imported_at = excluded.imported_at,
+         exported_on = COALESCE(excluded.exported_on, exported_on)`,
+    ).run(accountId, input.me, p.start, at, p.exportedOn);
     saveCurrencies(db, accountId, p.balances, input.rates);
     saveRows(db, accountId, p, at);
     settleShared(db);
@@ -167,6 +193,8 @@ function plan(db: Db, input: SharedImportInput): Plan {
     | undefined;
   const accountId = account?.id ?? null;
   const start = startDate(db, accountId, input.startDate);
+  const known = groupOfFile(db, file);
+  const last = (db.prepare("SELECT exported_on AS day FROM shared_groups WHERE account_id = ?").get(accountId) as { day: IsoDate | null } | undefined)?.day;
 
   const mine = file.expensesOf(input.me);
   const counted = mine.filter((e) => e.date >= start);
@@ -219,6 +247,7 @@ function plan(db: Db, input: SharedImportInput): Plan {
     same,
     change,
     remove,
+    exportedOn: file.exportedOn,
     balances: file.balanceOf(input.me),
     counts: {
       added: left.length,
@@ -229,6 +258,8 @@ function plan(db: Db, input: SharedImportInput): Plan {
       notInvolving: file.notInvolving(input.me),
       waiting: rows.filter((r) => needsRate(r) && !(rates.get(r.currency) ?? rateFor(db, r.currency, rows))).length,
       startDate: start,
+      alreadyIn: known !== null && known.name !== input.group ? known.name : null,
+      older: last != null && file.exportedOn !== null && file.exportedOn < last,
     },
   };
 }
@@ -252,7 +283,7 @@ function storedDescription(e: SharedExpense): string {
   return (normalizeDescription(e.description) || e.category || "Splitwise").slice(0, DESCRIPTION_MAX);
 }
 
-function hashOf(e: SharedExpense): string {
+function hashOf(e: Omit<SharedExpense, "people">): string {
   return createHash("sha256")
     .update(JSON.stringify(["splitwise", e.kind, e.date, e.description, e.currency, e.cost, e.net]))
     .digest("hex");
@@ -318,11 +349,11 @@ function saveRows(db: Db, accountId: number, p: Plan, at: string): void {
   for (const id of p.remove) gone.run(at, at, id);
 
   const facts = db.prepare(
-    `INSERT INTO shared_expenses (transaction_id, kind, category, currency, cost, net, paid) VALUES (?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO shared_expenses (transaction_id, kind, category, currency, cost, net, paid, people) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (transaction_id) DO UPDATE SET category = excluded.category, cost = excluded.cost, net = excluded.net,
-       currency = excluded.currency, paid = excluded.paid`,
+       currency = excluded.currency, paid = excluded.paid, people = excluded.people`,
   );
-  const saveFacts = (id: number, r: FileRow) => facts.run(id, r.kind, r.category, r.currency, r.cost, r.net, r.paid);
+  const saveFacts = (id: number, r: FileRow) => facts.run(id, r.kind, r.category, r.currency, r.cost, r.net, r.paid, JSON.stringify(r.people));
   const back = db.prepare("UPDATE transactions SET status = 'completed', gone_at = NULL, gone_counted = 0, updated_at = ? WHERE id = ?");
   for (const { id, row, gone: wasGone } of p.same) {
     if (wasGone) back.run(at, id);
@@ -349,6 +380,7 @@ function saveRows(db: Db, accountId: number, p: Plan, at: string): void {
   for (const row of p.add) {
     const { lastInsertRowid } = insert.run(accountId, row.date, row.description, row.hash, row.seq, at, at);
     saveFacts(Number(lastInsertRowid), row);
+    copyMoneyBack(db, Number(lastInsertRowid));
   }
 }
 
@@ -387,15 +419,15 @@ export function listSharedGroups(db: Db): SharedGroup[] {
   }));
 }
 
-/** Of the expenses the user paid: how many have their payment, and how many ask for it. */
-function matchCounts(db: Db, accountId: number): { matched: number; asking: number } {
+/** Of the user's own payments and settle-ups: how many are matched, and how many wait on the Match Splitwise screen. */
+function matchCounts(db: Db, accountId: number): { matched: number; toMatch: number } {
   return db
     .prepare(
-      `SELECT COUNT(l.bank_id) AS matched, COUNT(*) FILTER (WHERE l.bank_id IS NULL AND s.matching <> 'own') AS asking
+      `SELECT COUNT(l.bank_id) AS matched, COUNT(*) FILTER (WHERE l.bank_id IS NULL AND s.matching <> 'own') AS toMatch
        FROM shared_expenses s JOIN transactions t ON t.id = s.transaction_id LEFT JOIN shared_links l ON l.shared_id = t.id
-       WHERE t.account_id = ? AND s.kind = 'expense' AND s.net > 0 AND t.trashed_at IS NULL AND t.gone_at IS NULL AND t.excluded = 0`,
+       WHERE t.account_id = ? AND ${MINE_SQL}`,
     )
-    .get(accountId) as { matched: number; asking: number };
+    .get(accountId) as { matched: number; toMatch: number };
 }
 
 /** Shekels for one unit of a group's currency; null goes back to the rate of the user's own purchases, if any. */

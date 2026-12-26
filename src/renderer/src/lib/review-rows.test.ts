@@ -26,6 +26,7 @@ const row = (patch: Partial<TransactionRow>): TransactionRow => ({
   description: "שופרסל דיל",
   memo: null,
   status: "completed",
+  originalDate: null,
   dropped: false,
   installment: null,
   categoryId: null,

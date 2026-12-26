@@ -41,6 +41,8 @@ interface LedgerRow {
   id: number;
   account_id: number;
   date: IsoDate;
+  day: IsoDate;
+  moved_to: IsoDate | null;
   processed_date: IsoDate | null;
   amount: Agorot;
   original_amount: Agorot | null;
@@ -75,7 +77,7 @@ interface LedgerRow {
   match_group: string;
   match_description: string;
   match_date: IsoDate;
-  flag_shared_payment: number;
+  matched_shared_id: number | null;
   paid_with_source: PaidWithSource | null;
 }
 
@@ -95,18 +97,22 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
   assertOptionalDate(filter.from);
   assertOptionalDate(filter.to);
   if (filter.from) {
-    where.push("ledger.date >= ?");
+    where.push("ledger.day >= ?");
     params.push(filter.from);
   }
   if (filter.to) {
-    where.push("ledger.date <= ?");
+    where.push("ledger.day <= ?");
     params.push(filter.to);
   }
 
   if (filter.accountIds !== undefined) assertIds(filter.accountIds);
   if (filter.accountIds?.length) {
-    where.push(`ledger.account_id IN (${marks(filter.accountIds.length)})`);
-    params.push(...filter.accountIds);
+    // A payment matched to a Splitwise group belongs to it too (spec 65).
+    const list = marks(filter.accountIds.length);
+    where.push(
+      `(ledger.account_id IN (${list}) OR ledger.matched_shared_id IN (SELECT id FROM transactions WHERE account_id IN (${list})))`,
+    );
+    params.push(...filter.accountIds, ...filter.accountIds);
   }
 
   if (filter.categoryIds !== undefined) {
@@ -136,8 +142,7 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
   if (!filter.flows?.includes("trashed")) where.push("ledger.flow <> 'trashed'");
 
   check(filter.hideInternal === undefined || typeof filter.hideInternal === "boolean");
-  // An expense waiting for its payment asks the user something, so it stays (spec 65).
-  if (filter.hideInternal) where.push("(ledger.flow <> 'internal' OR ledger.flag_shared_payment)");
+  if (filter.hideInternal) where.push("ledger.flow <> 'internal'");
 
   check(filter.search === undefined || typeof filter.search === "string");
   const search = filter.search?.trim();
@@ -233,15 +238,15 @@ const SORTS: readonly TransactionSort[] = ["date", "date_asc", "amount_desc", "a
 // Ties fall back to the newest id first in every order, so a day's rows keep
 // the same order whichever way the days go.
 const ORDER_SQL: Record<TransactionSort, string> = {
-  date: "ledger.date DESC, ledger.id DESC",
-  date_asc: "ledger.date ASC, ledger.id DESC",
+  date: "ledger.day DESC, ledger.id DESC",
+  date_asc: "ledger.day ASC, ledger.id DESC",
   amount_desc: "ABS(ledger.amount) DESC, ledger.id DESC",
   amount_asc: "ABS(ledger.amount) ASC, ledger.id DESC",
   name: "ledger.id DESC",
   name_desc: "ledger.id DESC",
   // Newest first here; the category order is applied after, keeping it within a category.
-  category: "ledger.date DESC, ledger.id DESC",
-  category_desc: "ledger.date DESC, ledger.id DESC",
+  category: "ledger.day DESC, ledger.id DESC",
+  category_desc: "ledger.day DESC, ledger.id DESC",
 };
 const NAMES = new Intl.Collator(["he", "en"], { numeric: true, sensitivity: "base" });
 
@@ -268,14 +273,14 @@ function toTransactionRow(r: LedgerRow, wallet: number | null, cardBillHint: Ret
   if (r.flag_uncategorized) flags.push("uncategorized");
   if (r.flag_possible_card_bill) flags.push("possible_card_bill");
   if (r.flag_gone) flags.push("gone");
-  if (r.flag_shared_payment) flags.push("shared_payment");
   // spec 61: a "card bill?" line says which cards it can pay and why none did.
   const hint = r.flag_possible_card_bill ? cardBillHint(r) : null;
   const onlyCandidate = hint?.candidates.length === 1 ? (hint.candidates[0] ?? null) : null;
   return {
     id: r.id,
     accountId: r.account_id,
-    date: r.date,
+    date: r.day,
+    originalDate: r.moved_to === null ? null : r.date,
     processedDate: r.processed_date,
     amount: r.amount,
     counted: r.counted,
@@ -305,7 +310,7 @@ function toTransactionRow(r: LedgerRow, wallet: number | null, cardBillHint: Ret
       shared: { group: r.shared_group, kind: r.shared_kind, currency: r.shared_currency, cost: r.shared_cost, net: r.shared_net, shareKnown: r.shared_net < 0 || r.shared_paid !== null },
     }),
     ...(r.match_kind !== null && {
-      match: { group: r.match_group, kind: r.match_kind, description: r.match_description, date: r.match_date },
+      match: { id: r.matched_shared_id as number, group: r.match_group, kind: r.match_kind, description: r.match_description, date: r.match_date },
     }),
     ...(hint && { cardCandidates: hint.candidates, cardBillReason: hint.reason }),
   };

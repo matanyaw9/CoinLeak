@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { SharedFile, SharedGroup } from "@shared/types";
-import { groupNameOf, inputOf, isBadRate, looksLikeOtherGroup, parseRate, rateText, startForm } from "./shared-form";
+import { groupNameOf, inputOf, isBadRate, isRefused, looksLikeOtherGroup, parseRate, rateText, startForm } from "./shared-form";
 
 const FILE: SharedFile = {
+  known: null,
   people: ["Dana Test", "Omer Sample"],
   categories: [{ name: "Hotel", categoryId: 4 }, { name: "Taxi", categoryId: null }],
   currencies: [{ currency: "CHF", autoRate: null }],
@@ -16,10 +17,10 @@ const GROUP: SharedGroup = {
   importedAt: "2026-02-01T00:00:00Z",
   rowCount: 3,
   matched: 1,
-  asking: 0,
+  toMatch: 0,
   currencies: [{ currency: "CHF", balance: 0, rate: 42_500, autoRate: null, waiting: 0 }],
 };
-const COUNTS = { added: 0, changed: 0, removed: 0, same: 0, beforeStart: 0, notInvolving: 0, waiting: 0, startDate: "2026-01-01" };
+const COUNTS = { added: 0, changed: 0, removed: 0, same: 0, beforeStart: 0, notInvolving: 0, waiting: 0, startDate: "2026-01-01", alreadyIn: null, older: false };
 
 describe("the import form (spec 65)", () => {
   it("names the group after the file", () => {
@@ -44,6 +45,14 @@ describe("the import form (spec 65)", () => {
     // A new group: the same person, no rate.
     expect(startForm(FILE, "other.csv", [GROUP])).toMatchObject({ me: "Dana Test", rates: { CHF: "" } });
     expect(startForm(FILE, "other.csv", []).me).toBeNull();
+  });
+
+  it("knows a group again under another file name", () => {
+    const known = { ...FILE, known: { name: "trip", me: "Dana Test" } };
+    expect(startForm(known, "2_2027-01-26_export.csv", [GROUP])).toMatchObject({ me: "Dana Test", group: "trip", rates: { CHF: "4.25" } });
+    expect(isRefused(COUNTS)).toBe(false);
+    expect(isRefused({ ...COUNTS, alreadyIn: "trip" })).toBe(true);
+    expect(isRefused({ ...COUNTS, older: true })).toBe(true);
   });
 
   it("waits until it knows who, which group and from when", () => {

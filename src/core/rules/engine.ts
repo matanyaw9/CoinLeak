@@ -8,6 +8,7 @@
 import type { CategorySource, Rule } from "@shared/types";
 import { transaction, type Db } from "../db";
 import { applyCardBills } from "../ledger/card-bills";
+import { HIDDEN_SHARED_SQL } from "../ledger/flow";
 import { fillSharedCategories } from "../ledger/shared-categories";
 import { assertIds, check, isId } from "../ledger/validate";
 import { compileMatcher, prepareRow, type Matcher } from "./match";
@@ -102,7 +103,7 @@ export function runRules(db: Db, scope: RuleScope, now = new Date()): RuleRunDet
     changed++;
     if (row.excluded !== next.excluded) exclusionChanged = true;
   }
-  // Shared rows no rule sorts keep a category (spec 65).
+  // Shared rows no rule sorts get the one chosen for their Splitwise category (spec 65).
   fillSharedCategories(db);
   // Excluded bank lines are frozen for the card-bill matcher, so rematch.
   if (exclusionChanged) applyCardBills(db);
@@ -215,7 +216,7 @@ function pickFields(row: StoredRow): RuleFields {
 export function loadRows(db: Db, scope: RuleScope): StoredRow[] {
   const select = `SELECT id, account_id, amount, description, memo, category_id, category_source, excluded,
     excluded_source, rule_id FROM transactions WHERE trashed_at IS NULL
-    AND id NOT IN (SELECT shared_id FROM shared_links)`;
+    AND id NOT IN (${HIDDEN_SHARED_SQL})`;
   if (scope === "all") return db.prepare(`${select} ORDER BY id`).all() as unknown as StoredRow[];
   if ("runId" in scope) {
     return db.prepare(`${select} AND sync_run_id = ? ORDER BY id`).all(scope.runId) as unknown as StoredRow[];

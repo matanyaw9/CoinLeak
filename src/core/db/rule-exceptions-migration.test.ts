@@ -33,7 +33,7 @@ function databaseBefore16(): DatabaseSync {
 const everything = (db: DatabaseSync) => ({
   // Later columns (spec 55, spec 59) are left out; every column before them must hold.
   transactions: (db.prepare("SELECT * FROM transactions ORDER BY id").all() as Record<string, unknown>[]).map(
-    ({ paid_with, paid_with_source, gone_counted, ...rest }) => (void paid_with, void paid_with_source, void gone_counted, rest),
+    ({ paid_with, paid_with_source, gone_counted, moved_to, ...rest }) => (void paid_with, void paid_with_source, void gone_counted, void moved_to, rest),
   ),
   rules: db.prepare("SELECT * FROM rules ORDER BY id").all(),
   conditions: db.prepare("SELECT * FROM rule_conditions ORDER BY id").all(),

@@ -1,4 +1,4 @@
-// What the user changes by hand on rows: category, note, exclusion, paid with,
+// What the user changes by hand on rows: category, note, day, exclusion, paid with,
 // and counting a charge the bank dropped. Rules and syncs leave these alone.
 
 import type { SQLInputValue } from "node:sqlite";
@@ -6,6 +6,7 @@ import type { ExcludedSource, ExclusionState, PaidWith, PaidWithSource, PaidWith
 import { transaction, type Db } from "../db";
 import { applyRulesInTransaction } from "../rules/engine";
 import { applyCardBills } from "./card-bills";
+import { isIsoDate, israelMonth } from "./dates";
 import { isPaidWith } from "./paid-with";
 import { assertIds, check, cleanNote, isId } from "./validate";
 
@@ -18,7 +19,9 @@ import { assertIds, check, cleanNote, isId } from "./validate";
  * back to the rules, which run on it at once (spec 13). Setting `paidWith` (spec 55)
  * is the user's choice too; null clears it. Each row's value and source as they
  * were come back in `paidWithBefore`, for Undo. `goneCounted` (spec 59) is only
- * for rows the bank dropped: any other id rejects the whole call.
+ * for rows the bank dropped: any other id rejects the whole call. `date` (spec 66)
+ * is the day the row is shown and counted on, never in a month still to come,
+ * which no list shows. The bank's date stays, so the next sync knows the row.
  */
 export function updateTransactions(
   db: Db,
@@ -42,6 +45,12 @@ export function updateTransactions(
   if (patch.note !== undefined) {
     sets.push("note = ?");
     params.push(cleanNote(patch.note));
+  }
+  if (patch.date !== undefined) {
+    check(patch.date === null || (isIsoDate(patch.date) && patch.date.slice(0, 7) <= israelMonth(now)));
+    // The bank's own day is not a move.
+    sets.push("moved_to = NULLIF(?, date)");
+    params.push(patch.date);
   }
   const source = patch.excludedSource === undefined ? "user" : patch.excludedSource;
   check(patch.excludedSource === undefined || patch.excluded !== undefined);
@@ -72,6 +81,7 @@ export function updateTransactions(
   return transaction(db, () => {
     const unique = [...new Set(ids)];
     if (patch.goneCounted !== undefined) checkDropped(db, unique);
+    if (patch.date !== undefined) checkSynced(db, unique);
     const before = patch.excluded === undefined ? undefined : exclusionsOf(db, unique);
     const paidWithBefore = patch.paidWith === undefined ? undefined : paidWithOf(db, unique);
     const stmt = db.prepare(`UPDATE transactions SET ${sets.join(", ")}, updated_at = ? WHERE id = ?`);
@@ -82,6 +92,12 @@ export function updateTransactions(
     if (patch.excluded !== undefined) applyCardBills(db);
     return { updated, ...(before && { before }), ...(paidWithBefore && { paidWithBefore }) };
   });
+}
+
+/** A cash row's date is changed in its own form (`editManualTransaction`). */
+function checkSynced(db: Db, ids: number[]): void {
+  const cash = db.prepare("SELECT 1 FROM transactions WHERE id IN (SELECT value FROM json_each(?)) AND source = 'manual'");
+  check(cash.get(JSON.stringify(ids)) === undefined);
 }
 
 /** Every id is a row the bank no longer reports (`gone_at` is set). */

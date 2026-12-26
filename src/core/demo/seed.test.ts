@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { TransactionRow } from "@shared/types";
 import { openDatabase, type Db } from "../db";
 import { balanceChecks, budgetPlan, budgetStatus, getCashWallet, listAccounts, listCategories, listTransactions, monthSummary } from "../ledger";
-import { listSharedGroups } from "../import";
+import { listSharedGroups, sharedItems } from "../import";
 import { listRules } from "../rules";
 import { seedDemo } from "./seed";
 
@@ -22,14 +22,14 @@ const visible = (rows: TransactionRow[]) => rows.map(({ id, description, amount,
 }));
 
 describe("seedDemo", () => {
-  it("has a Splitwise group with a match, a question, a settle-up and a row waiting for a rate (spec 65)", () => {
+  it("has a Splitwise group with a match, a suggestion, two open ones and a row waiting for a rate (spec 65)", () => {
     const db = seeded();
     const [group] = listSharedGroups(db);
     expect(group?.currencies.map((c) => [c.currency, c.waiting])).toEqual([["ILS", 0], ["EUR", 1]]);
     const rows = listTransactions(db, { accountIds: [group?.accountId as number] });
-    expect(rows.map((r) => r.flow)).toEqual(["spending", "spending", "spending", "internal", "internal"]);
-    expect(group).toMatchObject({ matched: 1, asking: 1 });
-    expect(listTransactions(db).filter((r) => r.match)).toHaveLength(1);
+    expect(rows.map((r) => r.flow)).toEqual(["spending", "spending", "spending", "spending"]);
+    expect(group).toMatchObject({ matched: 1, toMatch: 4 });
+    expect(sharedItems(db).filter((i) => i.state === "open" && i.payment)).toHaveLength(1);
   });
 
   it("gives the same rows for the same date", () => {

@@ -35,7 +35,7 @@ describe("flowOf", () => {
     expect(flowOf({ ...counted, excluded: true })).toBe("excluded");
     expect(flowOf({ ...counted, internal: true })).toBe("internal");
     expect(flowOf({ ...counted, trashed: true })).toBe("trashed");
-    const flags = { ...counted, categoryId: null, categorySource: null, possibleCardBill: false, needsPayment: false };
+    const flags = { ...counted, categoryId: null, categorySource: null, possibleCardBill: false };
     expect(flagsOf(flags)).toEqual(["uncategorized"]);
     expect(flagsOf({ ...flags, categoryId: 1 })).toEqual([]);
   });
@@ -49,7 +49,7 @@ describe("flowOf", () => {
     expect(flowOf({ ...out, gone: true })).toBe("gone");
     expect(flowOf({ ...out, excluded: true })).toBe("excluded");
     expect(flowOf({ ...out, internal: true })).toBe("internal");
-    expect(flagsOf({ ...out, categoryId: 1, categorySource: "rule", possibleCardBill: true, needsPayment: false })).toEqual([]);
+    expect(flagsOf({ ...out, categoryId: 1, categorySource: "rule", possibleCardBill: true })).toEqual([]);
   });
 });
 
@@ -114,7 +114,6 @@ describe("TS and SQL", () => {
                       possibleCardBill,
                       // Rows of a Splitwise group: shared-match.test.ts.
                       settleUp: false,
-                      needsPayment: false,
                     };
                     expected.set(key, { flow: flowOf(facts), flags: flagsOf(facts) });
                   }

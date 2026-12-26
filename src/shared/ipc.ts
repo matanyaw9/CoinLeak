@@ -58,7 +58,6 @@ import type {
   SyncMode,
   TransactionFilter,
   TransactionPatch,
-  TransactionRow,
   TransactionList,
   ThisMonth,
   PeriodTrend,
@@ -68,6 +67,10 @@ import type {
   SharedImportCounts,
   SharedImportInput,
   SharedImportResult,
+  SharedItem,
+  PaymentSort,
+  SharedMatchState,
+  SharedPayment,
   // spec 58
   InstallResult,
   InstallState,
@@ -272,13 +275,24 @@ export interface IpcContract {
   "shared:import": { args: SharedImportInput; result: SharedImportResult };
   /** `rate` in ten-thousandths of a shekel for one unit, or null to unset it. */
   "shared:setRate": { args: { accountId: number; currency: string; rate: number | null }; result: null };
-  /** Payments an expense the user paid, or a settle-up, can be: the likeliest first. */
-  "shared:candidates": { args: { id: number }; result: TransactionRow[] };
-  "shared:link": { args: { id: number; bankId: number }; result: null };
-  /** Undoes a match, named by its payment. */
-  "shared:unlink": { args: { bankId: number }; result: { sharedId: number } };
-  /** The payment is not in CoinLeak, so the share counts on the Splitwise row. False asks again. */
-  "shared:setOwn": { args: { id: number; own: boolean }; result: null };
+  /** The Match Splitwise screen: every expense the user paid and every settle-up, the best matches first. */
+  "shared:items": { args: undefined; result: SharedItem[] };
+  /** Payments one of them can be, matched ones too: the likeliest first. A search looks at every date. */
+  "shared:candidates": { args: { id: number; search: string; categoryIds: (number | null)[]; sort: PaymentSort }; result: SharedPayment[] };
+  /** Matches each pair, all or none. A payment matched to another expense moves. `before` is for `shared:restore`. */
+  "shared:match": { args: { pairs: { id: number; bankId: number }[] }; result: { before: SharedMatchState[] } };
+  /** The payment counts in full again, and the expense waits. */
+  "shared:unmatch": { args: { id: number }; result: { before: SharedMatchState[] } };
+  /** The payment is not in CoinLeak, so the share counts on the Splitwise row. False: it waits again. */
+  "shared:setOwn": { args: { id: number; own: boolean }; result: { before: SharedMatchState[] } };
+  /** No payment is behind it: what the user is owed is less spending. `all`: also every open one of its name, and later ones. */
+  "shared:setBack": { args: { id: number; categoryId: number; all: boolean }; result: { before: SharedMatchState[] } };
+  /** Later ones of its name wait for the user again. */
+  "shared:endBackRule": { args: { id: number }; result: { before: SharedMatchState[] } };
+  /** Paid in cash: adds a cash transaction of what was paid that day and matches it. `added` is its id. */
+  "shared:addCash": { args: { id: number }; result: { before: SharedMatchState[]; added: number } };
+  /** Undo of the six above. `added`: the cash transaction to take out again. */
+  "shared:restore": { args: { states: SharedMatchState[]; added: number | null }; result: null };
   /** Deletes the group and its rows. The window asks first. */
   "shared:remove": { args: { accountId: number }; result: { deleted: number } };
   // ---- spec 51: in-app updates (F108). Nothing downloads or installs without a click. ----
@@ -399,10 +413,15 @@ export const CHANNELS = [
   "shared:preview",
   "shared:import",
   "shared:setRate",
+  "shared:items",
   "shared:candidates",
-  "shared:link",
-  "shared:unlink",
+  "shared:match",
+  "shared:unmatch",
   "shared:setOwn",
+  "shared:setBack",
+  "shared:endBackRule",
+  "shared:addCash",
+  "shared:restore",
   "shared:remove",
   "diag:report",
   "diag:copy",

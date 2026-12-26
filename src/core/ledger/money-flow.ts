@@ -31,7 +31,7 @@ function byTopLevel(db: Db, flow: "income" | "transfer", sign: 1 | -1, from: str
     .prepare(
       `WITH ledger AS (${LEDGER_SQL})
        SELECT ledger.category_root_id AS categoryId, ? * SUM(ledger.counted) AS amount
-       FROM ledger WHERE ledger.date >= ? AND ledger.date < ? AND ledger.flow = ?
+       FROM ledger WHERE ledger.day >= ? AND ledger.day < ? AND ledger.flow = ?
        GROUP BY 1 ORDER BY amount DESC, categoryId IS NULL, categoryId`,
     )
     .all(sign, from, end, flow) as unknown as Part[];

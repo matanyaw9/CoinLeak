@@ -24,35 +24,38 @@ export function getCashWallet(db: Db): CashWallet | null {
 
 /** Adds a row to the wallet, making the wallet first if there is none. */
 export function addManualTransaction(db: Db, input: ManualTransactionInput, now = new Date()): { id: number } {
+  return transaction(db, () => addManualInTransaction(db, input, now));
+}
+
+/** For a caller that is already inside a transaction. */
+export function addManualInTransaction(db: Db, input: ManualTransactionInput, now: Date): { id: number } {
   const row = checkInput(db, input);
   const at = now.toISOString();
-  return transaction(db, () => {
-    const wallet = getCashWallet(db)?.id ?? createWallet(db, at);
-    const id = Number(
-      db
-        .prepare(
-          `INSERT INTO transactions (account_id, date, amount, description, status, category_id, category_source, note,
-             source, dedup_hash, dedup_seq, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 'completed', ?, ?, ?, 'manual', ?, 0, ?, ?)`,
-        )
-        .run(
-          wallet,
-          row.date,
-          row.amount,
-          row.description,
-          row.categoryId,
-          row.categoryId === null ? null : "user",
-          row.note,
-          `manual:${randomUUID()}`,
-          at,
-          at,
-        ).lastInsertRowid,
-    );
-    // A row with no category may fit a rule; the wallet's start may move.
-    applyRulesInTransaction(db, { ids: [id] }, now);
-    applyCardBills(db);
-    return { id };
-  });
+  const wallet = getCashWallet(db)?.id ?? createWallet(db, at);
+  const id = Number(
+    db
+      .prepare(
+        `INSERT INTO transactions (account_id, date, amount, description, status, category_id, category_source, note,
+           source, dedup_hash, dedup_seq, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'completed', ?, ?, ?, 'manual', ?, 0, ?, ?)`,
+      )
+      .run(
+        wallet,
+        row.date,
+        row.amount,
+        row.description,
+        row.categoryId,
+        row.categoryId === null ? null : "user",
+        row.note,
+        `manual:${randomUUID()}`,
+        at,
+        at,
+      ).lastInsertRowid,
+  );
+  // A row with no category may fit a rule; the wallet's start may move.
+  applyRulesInTransaction(db, { ids: [id] }, now);
+  applyCardBills(db);
+  return { id };
 }
 
 /**

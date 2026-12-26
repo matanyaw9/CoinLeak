@@ -7,8 +7,8 @@
 -- 2. A shared row is an ordinary transaction whose amount is the user's share.
 --    What Splitwise said about it sits beside it.
 --
--- 3. An expense the user paid is matched to the bank, card or cash row it is.
---    That row then counts as the user's share, and the shared row is hidden.
+-- 3. The user matches an expense they paid to the bank, card or cash row it is.
+--    That row then counts as the user's share. The shared row is never listed.
 
 PRAGMA defer_foreign_keys = ON;
 
@@ -41,7 +41,7 @@ DROP TABLE saved_accounts;
 
 CREATE UNIQUE INDEX accounts_one_cash_wallet ON accounts (kind) WHERE kind = 'cash';
 
--- `me` is the name of the user's own column in the export. Nobody else's is kept.
+-- `me` is the name of the user's own column in the export.
 CREATE TABLE shared_groups (
   account_id  INTEGER PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,
   me          TEXT NOT NULL,
@@ -63,8 +63,7 @@ CREATE TABLE shared_currencies (
   PRIMARY KEY (account_id, currency)
 ) STRICT;
 
--- The CoinLeak category for each of Splitwise's own. The name '' is where
--- the ones nobody chose for go.
+-- The CoinLeak category for each of Splitwise's own.
 CREATE TABLE shared_categories (
   name        TEXT PRIMARY KEY,
   category_id INTEGER REFERENCES categories (id) ON DELETE SET NULL
@@ -81,8 +80,8 @@ CREATE TABLE shared_expenses (
   cost           INTEGER NOT NULL,
   net            INTEGER NOT NULL,
   paid           INTEGER,
-  -- 'auto': CoinLeak may match it. 'ask': the user undid a match, so only they
-  -- match it. 'own': the user said its payment is not in CoinLeak.
+  -- 'auto': CoinLeak may suggest its payment. 'ask': the user undid a match, so
+  -- it is not suggested again. 'own': its payment is not in CoinLeak.
   matching       TEXT NOT NULL DEFAULT 'auto' CHECK (matching IN ('auto', 'ask', 'own'))
 ) STRICT;
 

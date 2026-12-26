@@ -1,9 +1,9 @@
 // Reads a Splitwise group export (spec 65): what one person paid minus their
-// share, per expense. A file that does not add up is refused whole. The other
-// people's names and numbers are used for that check and go no further.
+// share, per expense, and who else was in it. A file that does not add up is
+// refused whole.
 
 import { CodedError } from "@shared/errors";
-import type { Agorot, IsoDate } from "@shared/types";
+import type { Agorot, IsoDate, SharedPerson } from "@shared/types";
 import { isIsoDate } from "../ledger/dates";
 import { readCsv } from "./csv";
 
@@ -22,9 +22,13 @@ export interface SharedExpense {
   net: number;
   /** What I paid; null when the file cannot say. */
   paid: number | null;
+  /** The others in it. */
+  people: SharedPerson[];
 }
 
 export interface SplitwiseFile {
+  /** The day the file was made, from its last lines. */
+  exportedOn: IsoDate | null;
   /** The person columns, for "Which one is you?". */
   people: string[];
   /** Every expense `person` is part of. */
@@ -68,6 +72,7 @@ export function readSplitwise(text: string): SplitwiseFile {
 
   const rows: Row[] = [];
   const totals = new Map<string, number[]>();
+  let exportedOn: IsoDate | null = null;
   for (const line of lines) {
     if (line.length !== header.length) return refuse();
     const [date = "", description = "", category = "", cost = "", currency = ""] = line;
@@ -77,6 +82,7 @@ export function readSplitwise(text: string): SplitwiseFile {
     if (cost.trim() === "") {
       if (totals.has(currency)) return refuse();
       totals.set(currency, nets);
+      if (isIsoDate(date)) exportedOn = date;
       continue;
     }
     if (!isIsoDate(date)) return refuse();
@@ -91,10 +97,11 @@ export function readSplitwise(text: string): SplitwiseFile {
   // Zero is also someone who paid exactly their share; the file cannot tell, and either way nothing changes hands.
   const involves = (row: Row, me: number) => row.nets[me] !== 0;
   return {
+    exportedOn,
     people,
     expensesOf(person) {
       const me = column(person);
-      return rows.filter((r) => involves(r, me)).map((r) => expenseFor(r, me));
+      return rows.filter((r) => involves(r, me)).map((r) => expenseFor(r, me, people));
     },
     notInvolving(person) {
       const me = column(person);
@@ -116,11 +123,13 @@ function checkAddsUp(rows: Row[], totals: Map<string, number[]>, people: number)
   }
 }
 
-function expenseFor(row: Row, me: number): SharedExpense {
+function expenseFor(row: Row, me: number, people: string[]): SharedExpense {
   const net = row.nets[me] ?? 0;
   const payment = row.category === "Payment";
-  // The only one owed money paid the whole bill.
-  const onlyPayer = net > 0 && row.nets.filter((n) => n > 0).length === 1;
+  const owed = row.nets.filter((n) => n > 0);
+  // The only one owed money paid the whole bill. When several are owed all of
+  // it together, none of them has a share, so each paid what they are owed.
+  const paid = net <= 0 ? null : owed.length === 1 ? row.cost : sum(owed) === row.cost ? net : null;
   return {
     kind: payment ? "payment" : "expense",
     date: row.date,
@@ -129,6 +138,7 @@ function expenseFor(row: Row, me: number): SharedExpense {
     cost: row.cost,
     currency: row.currency,
     net,
-    paid: onlyPayer ? row.cost : null,
+    paid,
+    people: people.flatMap((name, i) => (i !== me && row.nets[i] ? [{ name, net: row.nets[i] }] : [])),
   };
 }

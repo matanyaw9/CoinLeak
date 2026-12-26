@@ -1,5 +1,5 @@
-// The calls behind shared expenses (spec 65). Every change refreshes the
-// money views; an import may also make the "Shared expenses" category.
+// The calls behind Splitwise groups (spec 65): import, rates, Remove. Every
+// change refreshes the money views.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SharedImportInput } from "@shared/types";

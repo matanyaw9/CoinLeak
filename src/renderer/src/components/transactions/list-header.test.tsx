@@ -95,7 +95,7 @@ describe("each column's filter holds its choices", () => {
   });
 
   it("Category: Uncategorized and the tree", () => {
-    const markup = html(<CategoryFilter view={view("category=2")} onChange={nothing} index={index} />);
+    const markup = html(<CategoryFilter value={view("category=2").categories} onChange={nothing} index={index} />);
     expect(boxes(markup)).toEqual(["Uncategorized", "Food", "x Shopping"]);
     expect(tabStops(markup)).toBe(1);
   });

@@ -15,12 +15,10 @@
 // The pieces live in components/transactions; this page wires them together.
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
-import { toast } from "sonner";
-import { ArrowLeftRight, CircleCheck, Plus, SearchX } from "lucide-react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { ArrowLeftRight, ArrowRight, CircleCheck, Plus, SearchX, Users } from "lucide-react";
 import type { Category, IsoDate, TransactionFilter, TransactionRow as Row } from "@shared/types";
 import { s } from "@/strings";
-import { showFailure } from "@/lib/failure";
 import { cn } from "@/lib/utils";
 import {
   useAccounts,
@@ -33,7 +31,7 @@ import {
 } from "@/lib/hooks";
 import { useKept, useReviewActions, useRowActions } from "@/lib/review-actions";
 import { useAddKnownPlace } from "@/lib/rule-actions";
-import { allIgnored, menuTargets, shouldOfferRule, suggestFor } from "@/lib/review-rows";
+import { allIgnored, menuTargets } from "@/lib/review-rows";
 import { useShot } from "@/lib/shot";
 import { usePeriod } from "@/lib/month-context";
 import { usePeriodSummary } from "@/components/home/period-data";
@@ -70,21 +68,20 @@ import { useShortcuts } from "@/lib/use-shortcuts";
 import { useDebounced } from "@/lib/use-debounced";
 import { useRoving } from "@/lib/roving";
 import { Hint } from "@/components/ui/tooltip";
-import { useRuleEditor } from "@/components/rules/rule-editor-provider";
 import { checkState, keyTargets } from "@/components/transactions/selection";
 import { focusedRowId, useSelection } from "@/components/transactions/use-selection";
 import { DayHeader, SelectBox } from "@/components/transactions/day-header";
 import { rowMenu, sharedPaidWith, type RowMenuActions } from "@/components/transactions/row-menu-entries";
-import { offerRule } from "@/components/transactions/rule-offer";
+import { useCategorize } from "@/components/transactions/use-categorize";
 import { useDemoShot } from "@/components/transactions/demo-shot";
-import { SharedPaymentDialog, useSharedPayment } from "@/components/transactions/shared-payment";
+import { DateDialog } from "@/components/transactions/date-dialog";
+import { useMatchActions } from "@/components/splitwise/match-actions";
 import { ManualDialog, announceCash } from "@/components/transactions/manual-dialog";
-
-const failed = (e: unknown) => showFailure(e, s.errors.failed.update);
 
 export function TransactionsPage() {
   const { choice, range, showMonth } = usePeriod();
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const view = useMemo(() => readView(params), [params]);
   const review = view.review;
   const [search, setSearch] = useState("");
@@ -117,6 +114,7 @@ export function TransactionsPage() {
   const walletId = useCashWallet().data?.id ?? null;
   const sharedGroups = useSharedGroups().data;
   const groupNames = useMemo(() => new Map((sharedGroups ?? []).map((g) => [g.accountId, g.name])), [sharedGroups]);
+  const toMatch = (sharedGroups ?? []).reduce((n, g) => n + g.toMatch, 0);
   const summary = usePeriodSummary(range);
 
   // Card bills never count, so they stay out of the way unless asked for.
@@ -126,9 +124,8 @@ export function TransactionsPage() {
   );
   const tx = useTransactions(filter);
   const bills = useTransactions({ ...filter, hideInternal: undefined, sort: undefined, flows: ["internal"] });
-  const hasSettleUps = bills.data?.rows.some((row) => row.shared) ?? false;
-  // A Splitwise expense that asks for its payment always shows, so it is not one of the hidden.
-  const billCount = view.flows.length ? 0 : (bills.data?.rows.filter((row) => row.flags.length === 0).length ?? 0);
+  const hasSettleUps = bills.data?.rows.some((row) => row.shared || row.match) ?? false;
+  const billCount = view.flows.length ? 0 : (bills.data?.rows.length ?? 0);
   const rows = useMemo(() => tx.data?.rows ?? [], [tx.data]);
   const byDay = groupsByDay(view.sort);
   const groups = useMemo(
@@ -144,7 +141,6 @@ export function TransactionsPage() {
   const paidWith = usePaidWith();
   // spec 55: the bulk bar's Paid with list, open from its button or the P key.
   const [paidWithOpen, setPaidWithOpen] = useState(false);
-  const { openEditor } = useRuleEditor();
   const addKnownPlace = useAddKnownPlace();
 
   // Selection belongs to one filter; changing month or filters starts fresh.
@@ -168,12 +164,16 @@ export function TransactionsPage() {
 
   // spec 20: the note box of one row, and the cash form (a row to edit, or null to add).
   const [noteRow, setNoteRow] = useState<number | null>(null);
+  // spec 66: the row whose date is being changed.
+  const [dateRow, setDateRow] = useState<Row | null>(null);
   const [cashForm, setCashForm] = useState<{ open: boolean; row: Row | null; date: IsoDate | null }>({ open: false, row: null, date: null });
   // spec 54 (F112): Add cash on one day; null starts on today.
   const addCashOn = (date: IsoDate | null) => setCashForm({ open: true, row: null, date });
   // spec 54 (F114): Show it. The month changes, whatever hides the row is cleared, and the
   // row is found once the list has loaded (see the effect below).
-  const [jump, setJump] = useState<{ id: number } | null>(null);
+  // A link from another page can ask for a row too (`state.show`, spec 65); it sets the month itself.
+  const asked = (useLocation().state as { show?: number } | null)?.show;
+  const [jump, setJump] = useState<{ id: number } | null>(asked === undefined ? null : { id: asked });
   const shown = useRef<object | null>(null);
   const showCash = (id: number, date: IsoDate) => {
     setSearch("");
@@ -218,45 +218,23 @@ export function TransactionsPage() {
   usePaidWithShot(rows, selection.set, setPaidWithOpen);
   useCashShots(rows, () => addCashOn(null), showCash);
 
-  const makeRule = (targets: Row[], category?: Category) =>
-    suggestFor(targets.map((r) => r.id), category).then((draft) => openEditor({ draft, optIn: true }), failed);
-
-  const offer = (row: Row, category: Category, still = false) =>
-    offerRule(
-      row,
-      category,
-      { addKnownPlace: () => addKnownPlace(row.description, category), makeRule: () => void makeRule([row], category) },
-      still,
-    );
-
-  const categorize = (ids: number[], category: Category | null, one?: Row) => {
-    const offered = one !== undefined && shouldOfferRule(one, category);
-    update.mutate(
-      { ids, patch: { categoryId: category?.id ?? null } },
-      {
-        onSuccess: ({ updated }) => {
-          if (offered && one && category) void offer(one, category);
-          else toast.success(category ? s.transactions.categorized(category.name, updated) : s.transactions.uncategorizedDone(updated));
-          selection.clear();
-        },
-        onError: failed,
-      },
-    );
-  };
+  const { makeRule, offer, categorize } = useCategorize(selection.clear);
   const onRowCategory = (row: Row, c: Category | null) => categorize([row.id], c, row);
 
-  const payment = useSharedPayment();
+  const matching = useMatchActions();
   const menuActions: RowMenuActions = {
     makeRule: (targets) => void makeRule(targets),
     addKnownPlace,
     openNote: setNoteRow,
+    openDate: setDateRow,
+    resetDate: (row) => rowActions.moveToDay(row, null),
     editCash: (row) => setCashForm({ open: true, row, date: null }),
     setPaidWith: paidWith.set,
     setIgnored: rowActions.setIgnored,
     setGoneCounted: rowActions.setGoneCounted,
     trash: rowActions.trash,
-    choosePayment: payment.ask,
-    unmatch: payment.unmatch,
+    choosePayment: () => void navigate("/splitwise?tab=out"),
+    unmatch: (row) => row.match && matching.unmatch(row.match.id),
     clearSelection: selection.clear,
   };
   const menuFor = (row: Row) => rowMenu(row, menuTargets(row, selected, rows), index, menuActions);
@@ -270,7 +248,6 @@ export function TransactionsPage() {
     openNote: setNoteRow,
     openCash: () => setCashForm({ open: true, row: null, date: null }),
     countDropped: (row) => rowActions.setGoneCounted([row], true),
-    choosePayment: payment.ask,
   });
 
   const setView = (next: ListView) => setParams((p) => writeView(p, next), { replace: true });
@@ -345,6 +322,17 @@ export function TransactionsPage() {
             </Hint>
           )}
         </div>
+        {/* spec 65: expenses paid on Splitwise wait on their own screen, not in this list. */}
+        {toMatch > 0 && (
+          <Link
+            to="/splitwise"
+            className="flex items-center gap-2.5 border-t border-border bg-primary/[0.05] px-6 py-2.5 text-sm transition-colors outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+          >
+            <Users className="size-4 text-primary" strokeWidth={2} />
+            <span className="flex-1">{s.match.waiting(toMatch)}</span>
+            <ArrowRight className="size-4 text-muted-foreground" />
+          </Link>
+        )}
         <FilterChips chips={chips} onChange={setView} onClearSearch={() => setSearch("")} onClearAll={clearAll} />
         {/* spec 20: select every row shown, and add a cash row. Spec 31: the
             column headers below it, both staying in view while the list scrolls. */}
@@ -450,13 +438,11 @@ export function TransactionsPage() {
                       review={{
                         reviewing: review,
                         kept: kept.has(row.id),
-                        busy: actions.busy(row) || (row.dropped && rowActions.busy) || (row.shared !== undefined && payment.busy),
+                        busy: actions.busy(row) || (row.dropped && rowActions.busy),
                         onCount: (r) => rowActions.setGoneCounted([r], true),
                         onAnswer: actions.answer,
                         onDelete: actions.remove,
                         onKeep: actions.keep,
-                        onChoosePayment: payment.ask,
-                        onOwnPayment: payment.own,
                       }}
                       roving={item(position.get(row.id) ?? 0)}
                     />
@@ -497,7 +483,7 @@ export function TransactionsPage() {
         onShow={showCash}
         index={index}
       />
-      <SharedPaymentDialog payment={payment} accountById={accountById} />
+      {dateRow && <DateDialog row={dateRow} onClose={() => setDateRow(null)} onMove={(date) => rowActions.moveToDay(dateRow, date)} />}
     </Page>
   );
 }
@@ -528,8 +514,9 @@ function useRowKeysShot(rows: Row[], select: (ids: Set<number>) => void): void {
 }
 
 /**
- * Show it (spec 54, F114): focus the row, scroll it to the middle and let it
- * glow for about two seconds (see `data-flash` in globals.css). `hold` keeps
+ * Show it (spec 54, F114): focus the row, put it in the middle and let it glow
+ * for about two seconds (see `data-flash` in globals.css). Not a smooth scroll:
+ * one can stop halfway when the list above it is still loading. `hold` keeps
  * the glow still for a screenshot.
  */
 function showRow(id: number, hold = false): void {

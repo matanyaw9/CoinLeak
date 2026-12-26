@@ -3,7 +3,6 @@
 // in use. Budgets travel with categories.
 
 import type { RestoreCounts, RestoreKeep } from "@shared/types";
-import { fillSharedCategories } from "../ledger/shared-categories";
 import { openDatabase, transaction, type Db } from "./index";
 
 /**
@@ -87,7 +86,6 @@ function useDefaultCategories(db: Db): number {
 
   const place = db.prepare("UPDATE transactions SET category_id = ? WHERE id = ?");
   const clear = db.prepare("UPDATE transactions SET category_source = NULL WHERE id = ?");
-  const isShared = db.prepare("SELECT 1 FROM shared_expenses WHERE transaction_id = ? AND kind = 'expense'");
   let lost = 0;
   for (const row of rows) {
     const found = sameCategory(own.get(row.category_id) as Category, own, defaults);
@@ -95,11 +93,9 @@ function useDefaultCategories(db: Db): number {
       place.run(found, row.id);
     } else {
       clear.run(row.id);
-      // A shared row gets "Shared expenses" below, so it is not left without one.
-      if (row.trashed_at === null && !isShared.get(row.id)) lost++;
+      if (row.trashed_at === null) lost++;
     }
   }
-  fillSharedCategories(db);
   return lost;
 }
 
