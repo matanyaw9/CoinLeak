@@ -95,6 +95,16 @@ export function createHandlers(deps: HandlerDeps): Handlers {
   const now = deps.now ?? (() => new Date());
   const dialogs = deps.dialogs ?? electronDialogs;
   const writeClipboard = deps.writeClipboard ?? ((text: string) => clipboard.writeText(text));
+  function checkCanSync(): void {
+    // The demo holds made-up data and never talks to a bank.
+    if (documents.isDemo()) throw new CodedError("BAD_REQUEST");
+    // No sync on a file that waits for a choice (spec 56), found out here if not before.
+    const reloaded = documents.check();
+    if (documents.hasConflict()) throw new CodedError("FILE_CONFLICT");
+    // The window is reloading with the other computer's version: the user presses Sync again on that.
+    if (reloaded) throw new CodedError("FILE_UPDATED");
+  }
+
   return {
     // spec 56: CoinLeak files, and CSV export
     ...fileHandlers({
@@ -184,13 +194,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     "summary:thisMonth": () => thisMonth(getDb()),
     "summary:monthlyNet": (range) => monthlyNetWithAverage(getDb(), range, { now: now() }),
     "sync:start": async ({ provider, mode }) => {
-      // The demo holds made-up data and never talks to a bank.
-      if (documents.isDemo()) throw new CodedError("BAD_REQUEST");
-      // No sync on a file that waits for a choice (spec 56), found out here if not before.
-      const reloaded = documents.check();
-      if (documents.hasConflict()) throw new CodedError("FILE_CONFLICT");
-      // The window is reloading with the other computer's version: the user presses Sync again on that.
-      if (reloaded) throw new CodedError("FILE_UPDATED");
+      checkCanSync();
       try {
         return await sync.start(provider, mode);
       } finally {
@@ -198,8 +202,12 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         documents.flush();
       }
     },
-    "sync:cancel": () => {
-      sync.cancel();
+    "sync:check": () => {
+      checkCanSync();
+      return null;
+    },
+    "sync:cancel": ({ provider }) => {
+      sync.cancel(provider);
       return null;
     },
     "rules:list": () => listRules(getDb()),

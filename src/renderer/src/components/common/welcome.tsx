@@ -6,6 +6,7 @@
 import { ChartPie, Coins, LoaderCircle, Lock, Plus, RefreshCw, ShieldCheck, type LucideIcon } from "lucide-react";
 import { s } from "@/strings";
 import { useSync } from "@/lib/sync";
+import { busyText } from "@/components/sync/sync-runs";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/layout/logo";
 import { openFile } from "@/components/files/file-actions";
@@ -16,7 +17,7 @@ const ICONS: LucideIcon[] = [RefreshCw, Coins, ChartPie];
 /** `onAddCash`: on Transactions, cash can be added before any bank is synced. */
 export function Welcome({ onAddCash }: { onAddCash?: () => void }) {
   const sync = useSync();
-  const busy = sync.provider != null && sync.stage != null;
+  const busy = busyText(sync.runs);
 
   return (
     <Card className="mx-auto max-w-4xl px-12 pt-11 pb-10">
@@ -37,7 +38,7 @@ export function Welcome({ onAddCash }: { onAddCash?: () => void }) {
           onClick={() => (sync.added.length > 0 ? sync.setPanelOpen(true) : sync.setPickerOpen(true))}
         >
           {busy ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
-          {busy && sync.stage ? s.sync.stageShort[sync.stage] : s.welcome.start}
+          {busy ?? s.welcome.start}
         </Button>
         {onAddCash && (
           <Button variant="outline" size="lg" className="h-11 rounded-xl px-5 text-[15px]" onClick={onAddCash}>

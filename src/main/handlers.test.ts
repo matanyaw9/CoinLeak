@@ -96,6 +96,7 @@ describe("the open file", () => {
     const ask = setup(null);
     await ask("file:tryDemo", undefined);
     expect(await code(ask("sync:start", { provider: "discount" }))).toBe("BAD_REQUEST");
+    expect(await code(ask("sync:check", undefined))).toBe("BAD_REQUEST");
     expect(sync.start).not.toHaveBeenCalled();
   });
 
@@ -122,6 +123,17 @@ describe("the open file", () => {
     expect(await code(ask("sync:start", { provider: "discount" }))).toBe("FILE_UPDATED");
     expect(sync.start).not.toHaveBeenCalled();
     expect((await ask("transactions:list", {})).rows.map((r) => r.description)).toEqual(["from the laptop"]);
+  });
+
+  it("sync:check finds another computer's version before Sync all opens any bank (spec 63)", async () => {
+    const path = makeFile("Home");
+    const ask = setup(path);
+    expect(await ask("sync:check", undefined)).toBeNull();
+    makeFile("Home", "from the laptop");
+    utimesSync(path, new Date(2030, 0, 1), new Date(2030, 0, 1));
+    expect(await code(ask("sync:check", undefined))).toBe("FILE_UPDATED");
+    expect(await ask("sync:check", undefined)).toBeNull();
+    expect(sync.start).not.toHaveBeenCalled();
   });
 
   it("saves back once when a sync ends, also one that failed", async () => {

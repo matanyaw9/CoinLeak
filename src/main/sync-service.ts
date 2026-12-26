@@ -1,5 +1,6 @@
-// One Sync button press: download with self-login, save to the ledger, and
-// report each stage to the window. Holds the cancel switch for the running sync.
+// Syncing a provider: download with self-login, save to the ledger, and report
+// each stage to the window. Different providers can sync at the same time
+// (spec 63); saving is one synchronous transaction, so two never mix.
 
 import { CodedError } from "@shared/errors";
 import { isEnabledProvider } from "@shared/providers";
@@ -22,16 +23,18 @@ export interface SyncServiceDeps {
 export interface SyncService {
   /** `mode` defaults to quick (spec 32); anything else but full is refused. */
   start(provider: ProviderId, mode?: SyncMode): Promise<SyncResult>;
-  cancel(): void;
-  /** True while a sync downloads or saves; opening another file waits for it. */
+  /** Stops one provider's sync; the others go on. */
+  cancel(provider: ProviderId): void;
+  /** True while any sync downloads or saves; opening another file waits for them all. */
   isRunning(): boolean;
 }
 
 /** What quitting the app needs from the sync service. */
 export interface StoppableSync {
   isRunning(): boolean;
-  cancel(): void;
-  /** Resolves once the running sync has ended and cleaned up; at once when none runs. */
+  /** Stops every running sync. */
+  cancelAll(): void;
+  /** Resolves once every running sync has ended and cleaned up; at once when none runs. */
   whenStopped(): Promise<void>;
 }
 
@@ -54,22 +57,21 @@ export function quitAfterSync(
     if (waiting || !sync.isRunning()) return;
     waiting = true;
     event.preventDefault();
-    sync.cancel();
+    sync.cancelAll();
     const tooLong = new Promise<void>((resolve) => setTimeout(resolve, maxWaitMs));
     void Promise.race([sync.whenStopped(), tooLong]).then(quit);
   };
 }
 
 export function createSyncService(deps: SyncServiceDeps): SyncService & StoppableSync {
-  let current: AbortController | undefined;
-  let ended: Promise<void> = Promise.resolve();
+  const running = new Map<ProviderId, { controller: AbortController; ended: Promise<void> }>();
   const now = deps.now ?? (() => new Date());
 
   return {
     async start(provider, mode = "quick") {
       // Only providers self-login can sync (spec 08); anything else from the window is refused.
       if (!isEnabledProvider(provider)) throw new CodedError("BAD_REQUEST");
-      if (current) throw new CodedError("SYNC_IN_PROGRESS");
+      if (running.has(provider)) throw new CodedError("SYNC_IN_PROGRESS");
       // How far back to go: the open file's syncFrom (spec 23), quick or full (spec 32).
       const { startDate, scope } = planSync(deps.getDb(), provider, mode, now());
       let lastStage: SyncStage | undefined;
@@ -79,11 +81,11 @@ export function createSyncService(deps: SyncServiceDeps): SyncService & Stoppabl
         deps.emit({ provider, stage: s, scope });
       };
       const controller = new AbortController();
-      current = controller;
       let markEnded = (): void => {};
-      ended = new Promise((resolve) => {
+      const ended = new Promise<void>((resolve) => {
         markEnded = resolve;
       });
+      running.set(provider, { controller, ended });
       try {
         const download = await deps.runSync(provider, {
           signal: controller.signal,
@@ -117,18 +119,21 @@ export function createSyncService(deps: SyncServiceDeps): SyncService & Stoppabl
         stage("failed");
         throw e instanceof CodedError ? e : new CodedError("DATABASE");
       } finally {
-        current = undefined;
+        running.delete(provider);
         markEnded();
       }
     },
-    cancel() {
-      current?.abort();
+    cancel(provider) {
+      running.get(provider)?.controller.abort();
+    },
+    cancelAll() {
+      for (const { controller } of running.values()) controller.abort();
     },
     isRunning() {
-      return current !== undefined;
+      return running.size > 0;
     },
-    whenStopped() {
-      return ended;
+    async whenStopped() {
+      await Promise.all([...running.values()].map((r) => r.ended));
     },
   };
 }

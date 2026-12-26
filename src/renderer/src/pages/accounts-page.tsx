@@ -23,7 +23,7 @@ import { Segmented } from "@/components/common/segmented";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { accountLabel, lastDigits } from "@/components/common/chips";
-import { ProviderSyncRow } from "@/components/sync/sync-parts";
+import { ProviderSyncRow, SyncAll } from "@/components/sync/sync-parts";
 import { removedAccounts, syncingAccounts, visibleProviders } from "@/components/accounts/provider-groups";
 import { RemoveSyncDialog, RemovedGroup, type RemoveTarget } from "@/components/accounts/remove-sync";
 import { syncedText } from "@/components/accounts/sync-time";
@@ -57,8 +57,9 @@ export function AccountsPage() {
           </div>
         </div>
 
-        <div className="mt-8 flex justify-end">
-          <Button variant="outline" onClick={() => sync.setPickerOpen(true)}>
+        <div className="mt-8 flex items-start justify-between gap-6">
+          <SyncAll providers={shown} className="min-w-0 flex-1" />
+          <Button variant="outline" className="ms-auto shrink-0" onClick={() => sync.setPickerOpen(true)}>
             <Plus />
             {s.money.add}
           </Button>
@@ -133,7 +134,7 @@ function ProviderCard({
   onRemove: (target: RemoveTarget) => void;
 }) {
   const sync = useSync();
-  const removable = accounts.length === 0 && sync.provider !== provider;
+  const removable = accounts.length === 0 && !sync.runs[provider];
   const remove = () => {
     sync.removeProvider(provider);
     toast(s.money.removed(s.providers[provider].name));
@@ -154,7 +155,7 @@ function ProviderCard({
                 variant="ghost"
                 size="sm"
                 className="text-muted-foreground"
-                disabled={sync.provider === provider}
+                disabled={sync.runs[provider] !== undefined}
                 onClick={() => onRemove({ provider, accounts })}
               >
                 {s.removeSync.removeAll}

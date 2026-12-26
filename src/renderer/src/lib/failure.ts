@@ -6,7 +6,9 @@ import { toast } from "sonner";
 import { s } from "@/strings";
 import { ApiError } from "./api";
 
-export function showFailure(error: unknown, what: string): void {
-  if (error instanceof ApiError) toast.error(error.message);
-  else toast.error(what, { description: s.errors.tryAgain });
+/** `about` names what failed when several run at once: "Cal: Login timed out." */
+export function showFailure(error: unknown, what: string, about?: string): void {
+  const prefix = about ? `${about}: ` : "";
+  if (error instanceof ApiError) toast.error(prefix + error.message);
+  else toast.error(prefix + what, { description: s.errors.tryAgain });
 }

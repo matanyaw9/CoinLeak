@@ -85,20 +85,68 @@ describe("sync service", () => {
     expect(String((err as Error).message)).not.toContain("secret");
   });
 
-  it("refuses a second sync while one runs, and cancel aborts it", async () => {
-    let seen: AbortSignal | undefined;
-    const { service } = setup(
-      (_p, o) =>
-        new Promise((_, reject) => {
-          seen = o.signal;
-          o.signal?.addEventListener("abort", () => reject(new CodedError("LOGIN_CANCELLED")));
-        }),
+  // ---- spec 63: different providers side by side ----
+
+  /** A bank that waits: each provider ends when the test lets it, or on cancel. */
+  function waitingBanks() {
+    const finish = new Map<ProviderId, () => void>();
+    const run = (provider: ProviderId, o: SyncOptions) =>
+      new Promise<SyncDownload>((resolve, reject) => {
+        finish.set(provider, () => resolve({ accounts: accounts(provider, [row("קפה")]), since: SINCE, timings: TIMINGS }));
+        o.signal?.addEventListener("abort", () => reject(new CodedError("LOGIN_CANCELLED")));
+      });
+    return { ...setup(run), finish };
+  }
+
+  it("syncs two providers at once and saves both", async () => {
+    const { db, events, service, finish } = waitingBanks();
+    const cal = service.start("visaCal");
+    const discount = service.start("discount");
+    expect([...finish.keys()]).toEqual(["visaCal", "discount"]);
+
+    finish.get("discount")?.();
+    await expect(discount).resolves.toMatchObject({ provider: "discount", newRows: 1 });
+    expect(service.isRunning()).toBe(true);
+    finish.get("visaCal")?.();
+    await expect(cal).resolves.toMatchObject({ provider: "visaCal", newRows: 1 });
+    expect(service.isRunning()).toBe(false);
+    expect(listTransactions(db)).toHaveLength(2);
+    expect(events.filter((e) => e.stage === "done").map((e) => e.provider)).toEqual(["discount", "visaCal"]);
+  });
+
+  it("refuses the same provider twice, and cancel stops only that one", async () => {
+    const { service, finish } = waitingBanks();
+    const cal = service.start("visaCal");
+    const discount = service.start("discount");
+    await expect(service.start("visaCal")).rejects.toMatchObject({ code: "SYNC_IN_PROGRESS" });
+
+    service.cancel("visaCal");
+    await expect(cal).rejects.toMatchObject({ code: "LOGIN_CANCELLED" });
+    expect(service.isRunning()).toBe(true);
+    finish.get("discount")?.();
+    await expect(discount).resolves.toMatchObject({ newRows: 1 });
+  });
+
+  it("one provider failing leaves the other running", async () => {
+    let finish = (): void => {};
+    const { service } = setup((provider) =>
+      provider === "discount"
+        ? Promise.reject(new CodedError("LOGIN_TIMEOUT"))
+        : new Promise((resolve) => (finish = () => resolve(download))),
     );
-    const first = service.start("visaCal");
-    await expect(service.start("discount")).rejects.toMatchObject({ code: "SYNC_IN_PROGRESS" });
-    service.cancel();
-    await expect(first).rejects.toMatchObject({ code: "LOGIN_CANCELLED" });
-    expect(seen?.aborted).toBe(true);
+    const cal = service.start("visaCal");
+    await expect(service.start("discount")).rejects.toMatchObject({ code: "LOGIN_TIMEOUT" });
+    finish();
+    await expect(cal).resolves.toMatchObject({ newRows: 1 });
+  });
+
+  it("cancelAll stops every sync, and whenStopped waits for them all", async () => {
+    const { service } = waitingBanks();
+    const all = Promise.allSettled([service.start("visaCal"), service.start("discount")]);
+    service.cancelAll();
+    await service.whenStopped();
+    expect(service.isRunning()).toBe(false);
+    expect((await all).map((r) => r.status)).toEqual(["rejected", "rejected"]);
   });
 
   it("passes the download's first day to the ledger as since", async () => {
@@ -269,7 +317,7 @@ function fakeSync(running = true) {
   });
   const sync: StoppableSync = {
     isRunning: () => running,
-    cancel: vi.fn(),
+    cancelAll: vi.fn(),
     whenStopped: () => ended,
   };
   return { sync, end };
@@ -284,7 +332,7 @@ describe("quitAfterSync", () => {
     const event = { preventDefault: vi.fn() };
     quitAfterSync(sync, quit)(event);
     expect(event.preventDefault).not.toHaveBeenCalled();
-    expect(sync.cancel).not.toHaveBeenCalled();
+    expect(sync.cancelAll).not.toHaveBeenCalled();
     expect(quit).not.toHaveBeenCalled();
   });
 
@@ -295,7 +343,7 @@ describe("quitAfterSync", () => {
     const event = { preventDefault: vi.fn() };
     quitAfterSync(sync, quit)(event);
     expect(event.preventDefault).toHaveBeenCalledOnce();
-    expect(sync.cancel).toHaveBeenCalledOnce();
+    expect(sync.cancelAll).toHaveBeenCalledOnce();
 
     await vi.advanceTimersByTimeAsync(QUIT_WAIT_MS - 1);
     expect(quit).not.toHaveBeenCalled();
@@ -322,7 +370,7 @@ describe("quitAfterSync", () => {
     const second = { preventDefault: vi.fn() };
     listener(second);
     expect(second.preventDefault).not.toHaveBeenCalled();
-    expect(sync.cancel).toHaveBeenCalledOnce();
+    expect(sync.cancelAll).toHaveBeenCalledOnce();
   });
 });
 
@@ -348,7 +396,7 @@ describe("whenStopped", () => {
     const waiting = service.whenStopped().then(() => {
       stopped = true;
     });
-    service.cancel();
+    service.cancelAll();
     await new Promise((r) => setTimeout(r, 10));
     expect(stopped).toBe(false);
 

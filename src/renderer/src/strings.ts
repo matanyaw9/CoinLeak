@@ -884,6 +884,16 @@ export const s = {
     button: (provider: string, stage: string) => `${provider}: ${stage}`,
   },
 
+  // spec 63
+  syncAll: {
+    button: "Sync all",
+    hint: "Opens a separate bank window for each one, all at the same time.",
+    running: (n: number) => `Syncing ${n}`,
+    waiting: (n: number) => `${n} waiting for login`,
+    loginTitle: "Log in to each bank in the windows that just opened",
+    keepOpen: "Keep the bank windows open until each one is done. They can be behind each other.",
+  },
+
   // spec 22
   left: {
     title: "Left this month",
@@ -1120,6 +1130,7 @@ export const s = {
       // spec 54
       addCash: "Add cash (on the day of the focused row)",
       update: "Update CoinLeak (when an update is available)",
+      syncPanel: "Open the Sync panel; Enter then starts Sync all",
       find: "Search",
       selectAll: "Select every transaction shown",
       clearSelection: "Clear the selection",

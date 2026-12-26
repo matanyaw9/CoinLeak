@@ -70,7 +70,7 @@ website on this laptop.
 |--------|------|
 | Stored or leaked bank password | Never collected (D7). No credential fields, tables or settings exist. |
 | Phishing | CoinLeak never shows its own password form. If it ever asks for a bank password, it is not CoinLeak. The only place to type it is the bank's page with its real URL visible. |
-| Hijacking the live bank session | Sync browser over a pipe, no debugging port (D8). Browser closed and profile deleted right after download. One sync at a time. |
+| Hijacking the live bank session | Sync browser over a pipe, no debugging port (D8). Browser closed and profile deleted right after download. Never two syncs of one provider at a time; different providers may sync side by side, each in its own browser, profile and allowlist (spec 63). |
 | Data sent somewhere | No AI, no telemetry, no remote fonts or images. App window network is blocked (D9). Sync browser may only reach the bank's domains. The updater (D19) may only reach GitHub's release files, sends nothing about the user, and can be turned off. |
 | Leaks through errors and logs | Fixed error codes (D11). Logs never contain transaction text, amounts, account numbers, or library error messages. No failure screenshots. |
 | Another program talking to the app | No server and no port (D3). IPC checks every request comes from our own page. |
@@ -145,6 +145,10 @@ count and are marked.
 7. The window shows what is new.
 
 Timeouts and the user closing the browser end the sync with a fixed error.
+
+**Sync all (spec 63).** One press starts a quick sync of every provider
+that is not already syncing, all at the same time, each in its own browser
+window. One failing or being cancelled leaves the others running.
 
 **Quick and full (spec 32, F82).** A provider's first sync is full: as far
 back as the `syncFrom` setting and the bank allow. After that, Sync is
@@ -248,6 +252,7 @@ migrations are never edited.
 | 29 | `61-card-bills-pair-more` | Merged 2026-12-15. Card bills pair more (7-day debit window, one bill for several cards, temporary line twin), the question says which card and why, a file's rows are rematched once on open |
 | 30 | `62-column-filters` | Merged 2026-12-15. A filter on each column header, the header stays on top, filter by amount from and to |
 | 30 | `62-debts` | Planned 2026-12-15. Debts page (F58): what I owe and to whom, interest, monthly cost, if unpaid; owed to me; transactions linked to a debt count as neither spending nor income |
+| 31 | `63-sync-all` | Built 2026-12-26. Sync all: every provider at the same time, each in its own browser; Y opens the Sync panel |
 | later | | Net worth and investments (F67; a design note first), Splitwise shared bills (F95, plan in `docs/research/splitwise.md`, owner decisions first), Hebrew UI, pockets, AI helper (opt-in) |
 
 ## 9. Open questions
