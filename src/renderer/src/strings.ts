@@ -16,8 +16,8 @@ export const s = {
     version: (v: string) => `CoinLeak ${v}`,
     devMark: "dev",
     devMarkHint: "A development build, not a release",
-    /** "+ 18": commits since the release. */
-    sinceRelease: (commits: number) => `+ ${commits}`,
+    /** "+18": commits since the release. */
+    sinceRelease: (commits: number) => `+${commits}`,
     buildDay: (day: string, edited: boolean) => `· ${day}${edited ? ", edited" : ""}`,
     buildHint: ({ commit, edited, commits, feature }: DevBuild, version: string) =>
       [
