@@ -21,6 +21,7 @@ import { KeyHint } from "@/components/common/key-hint";
 import { Logo } from "./logo";
 import { FileMenu } from "@/components/files/file-menu";
 import { UpdateButton } from "./update-button";
+import { formatDayMonth } from "@/lib/format";
 import { useAppInfo } from "@/lib/hooks";
 
 interface NavItem {
@@ -107,15 +108,16 @@ export function AppSidebar({ onShowKeys }: { onShowKeys: () => void }) {
         {version && (
           <p className="mt-2 px-2 text-[11px] text-muted-foreground/70 tabular-nums">
             {s.nav.version(version)}
+            {info?.build && info.build.commits !== null && ` ${s.nav.sinceRelease(info.build.commits)}`}
             {/* Builds not made by the release workflow say so; friends only ever get releases. */}
             {!info?.release && (
               <span title={s.nav.devMarkHint} className="ms-1.5 rounded-full bg-status-heads-up/20 px-1.5 py-px font-medium text-foreground/80">
                 {s.nav.devMark}
               </span>
             )}
-            {info?.commit && (
-              <span title={s.nav.commitHint(info.commit)} className="ms-1.5 font-mono">
-                {s.nav.commit(info.commit)}
+            {info?.build && (
+              <span title={s.nav.buildHint(info.build, version)} className="ms-1.5 whitespace-nowrap">
+                {s.nav.buildDay(formatDayMonth(info.build.date), info.build.edited)}
               </span>
             )}
           </p>

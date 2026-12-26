@@ -45,6 +45,7 @@ import {
 } from "@core/rules";
 import { getSetting, setSetting } from "@core/settings";
 import { CodedError } from "@shared/errors";
+import type { DevBuild } from "@shared/types";
 import type { Channel } from "@shared/ipc";
 import { NEW_FILE_NAME, electronDialogs, fileHandlers, refuseDataFolder, type FileDialogs } from "./backup";
 import type { Documents } from "./documents";
@@ -65,8 +66,8 @@ export interface HandlerDeps {
   dev: boolean;
   /** Built by the release workflow (no "dev" mark). */
   releaseBuild?: boolean;
-  /** The commit a non-release build was made from ("+" with uncommitted changes); null in releases. */
-  commit?: string | null;
+  /** What a non-release build was made from; null in releases. */
+  build?: DevBuild | null;
   sync: SyncService;
   /** The open CoinLeak file and the recent ones (spec 56). */
   documents: Documents;
@@ -90,7 +91,7 @@ export interface HandlerDeps {
 }
 
 export function createHandlers(deps: HandlerDeps): Handlers {
-  const { version, dataDir, dev, sync, documents, releaseBuild = false, commit = null } = deps;
+  const { version, dataDir, dev, sync, documents, releaseBuild = false, build = null } = deps;
   const getDb = (): Db => documents.getDb();
   const now = deps.now ?? (() => new Date());
   const dialogs = deps.dialogs ?? electronDialogs;
@@ -145,7 +146,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     ...updateHandlers(deps.updates ?? unsupportedUpdates()),
     // spec 58: install and uninstall
     ...installHandlers(deps.installer ?? NO_INSTALLER),
-    "app:info": () => ({ version, dataDir, dev, release: releaseBuild, commit }),
+    "app:info": () => ({ version, dataDir, dev, release: releaseBuild, build }),
     // Show a saved backup, CSV or report in the file manager.
     "files:showSaved": () => showSaved(deps.revealFile),
     // spec 47: the troubleshooting report and window failures

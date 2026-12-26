@@ -84,7 +84,7 @@ export function AboutSection() {
     <div ref={ref}>
       <AboutCard
         version={info.data?.version ?? ""}
-        testBuild={info.data && !info.data.release ? { commit: info.data.commit } : undefined}
+        testBuild={info.data && !info.data.release ? { commit: info.data.build?.commit ?? null } : undefined}
         macBuild={isMac() && info.data?.release === true}
         onReport={() => setReporting(true)}
         updates={{

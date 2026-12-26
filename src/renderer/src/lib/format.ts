@@ -41,6 +41,9 @@ export const formatDayLong = (d: IsoDate) => dayLong.format(parseDate(d));
 /** "7 November" */
 export const formatDayShort = (d: IsoDate) => dayShort.format(parseDate(d));
 
+/** "7 Nov" */
+export const formatDayMonth = (d: IsoDate) => `${parseDate(d).getDate()} ${monthShort.format(parseDate(d))}`;
+
 /** "2 hours ago", "yesterday", or a date for anything older than a week. */
 export function formatRelative(iso: string, now: Date = new Date()): string {
   const then = new Date(iso);

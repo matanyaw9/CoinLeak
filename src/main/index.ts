@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ingest } from "@core/ledger";
 import { ERROR_MESSAGES, toAppError } from "@shared/errors";
+import type { DevBuild } from "@shared/types";
 import { createDocuments, fileFromArgs, type Documents } from "./documents";
 import { createHandlers } from "./handlers";
 import { createInstaller } from "./install";
@@ -25,7 +26,7 @@ import { createUpdates, loadElectronUpdater, updaterSupported } from "./updates"
 const dev = !app.isPackaged;
 // Set at build time (electron.vite.config.ts): true only in release workflow builds.
 declare const __COINLEAK_RELEASE__: boolean;
-declare const __COINLEAK_COMMIT__: string | null;
+declare const __COINLEAK_BUILD__: DevBuild | null;
 const devServerUrl = dev ? process.env["ELECTRON_RENDERER_URL"] : undefined;
 const here = import.meta.dirname;
 
@@ -166,7 +167,7 @@ function start(): void {
     dataDir,
     dev,
     releaseBuild: __COINLEAK_RELEASE__,
-    commit: __COINLEAK_COMMIT__,
+    build: __COINLEAK_BUILD__,
     sync,
     updates,
     documents: docs,

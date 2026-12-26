@@ -2,7 +2,7 @@
 // version can be added later without hunting through components.
 
 import { PROVIDERS } from "@shared/providers";
-import type { PaidWith, ProviderId, SyncStage } from "@shared/types";
+import type { DevBuild, PaidWith, ProviderId, SyncStage } from "@shared/types";
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-IL")} ${n === 1 ? one : many}`;
 
@@ -16,9 +16,17 @@ export const s = {
     version: (v: string) => `CoinLeak ${v}`,
     devMark: "dev",
     devMarkHint: "A development build, not a release",
-    commit: (commit: string) => `· ${commit}`,
-    commitHint: (commit: string) =>
-      `Built from commit ${commit.replace("+", "")}${commit.endsWith("+") ? ", with changes not yet committed" : ""}`,
+    /** "+ 18": commits since the release. */
+    sinceRelease: (commits: number) => `+ ${commits}`,
+    buildDay: (day: string, edited: boolean) => `· ${day}${edited ? ", edited" : ""}`,
+    buildHint: ({ commit, edited, commits, feature }: DevBuild, version: string) =>
+      [
+        commits === null ? null : `${plural(commits, "commit", "commits")} after release ${version}`,
+        feature && `Last feature: ${feature}`,
+        `Built from commit ${commit}${edited ? ", with changes not yet committed" : ""}`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
     home: "Home",
     transactions: "Transactions",
     categories: "Categories",

@@ -285,8 +285,21 @@ export interface AppInfo {
   dev: boolean;
   /** Built by the release workflow. Every other build shows a "dev" mark next to the version. */
   release: boolean;
-  /** The commit a non-release build was made from, "+" with uncommitted changes; null in releases. */
-  commit: string | null;
+  /** What a non-release build was made from; null in releases and without git. */
+  build: DevBuild | null;
+}
+
+export interface DevBuild {
+  /** The short commit. */
+  commit: string;
+  /** Built with changes not yet committed. */
+  edited: boolean;
+  /** Commits since this version was released; null when its tag is not here. */
+  commits: number | null;
+  /** The day of the last commit. */
+  date: IsoDate;
+  /** The last feature merged, from the merge's own words. */
+  feature: string | null;
 }
 
 // ---- Rules (spec 07) ----
