@@ -3,10 +3,10 @@ import type { SyncRange } from "@shared/types";
 import { formatRangeDay, groupLimits, scopeText } from "./sync-range";
 
 const ranges: SyncRange[] = [
-  { provider: "discount", limitMonths: 12, from: "2025-11-11" },
-  { provider: "visaCal", limitMonths: 18, from: "2025-05-10" },
-  { provider: "max", limitMonths: 48, from: "2022-11-09" },
-  { provider: "hapoalim", limitMonths: 12, from: "2025-11-10" },
+  { provider: "discount", limitMonths: 12, from: "2025-11-11", lastSyncedAt: null },
+  { provider: "visaCal", limitMonths: 18, from: "2025-05-10", lastSyncedAt: null },
+  { provider: "max", limitMonths: 48, from: "2022-11-09", lastSyncedAt: null },
+  { provider: "hapoalim", limitMonths: 12, from: "2025-11-10", lastSyncedAt: null },
 ];
 
 describe("groupLimits", () => {

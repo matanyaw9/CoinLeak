@@ -55,6 +55,10 @@ If the bot-check page still cannot be solved, a failed sync now writes the
 hosts the window blocked to the log (`sync blocked_host`, host names only),
 so the troubleshooting report shows what else the page asked for.
 
+When the login page answers with an HTTP error, the window stays open so the
+bot check can be solved, and the log gets the status (`sync login_page_error`,
+spec 64).
+
 Third-party hosts on the login page, **blocked on purpose**:
 
 | Host | What it is |
@@ -79,6 +83,13 @@ with `BLOCKED_REQUEST` instead of leaving you on a browser error page.
 None. The download runs inside the logged-in page (`fetchGetWithinPage` to `www.max.co.il/api/...` and
 `onlinelcapi.max.co.il/api/...`, max.js L75-105 and L208-223), so every
 request goes through the browser and its allowlist.
+
+## Cards with no transactions
+
+The library lists only cards that have a transaction in the months asked for
+(max.js fetchTransactionsForMonth and fetchData), so an unused card is not in
+the download. A month Max does not answer counts as empty too. CoinLeak says
+"nothing sent for it" instead of claiming the card is up to date (spec 64).
 
 ## History
 

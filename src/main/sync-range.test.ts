@@ -56,6 +56,19 @@ describe("syncRanges", () => {
     expect(range("2024-01-01", "max")?.from).toBe("2024-01-01");
   });
 
+  it("knows a provider's last sync, also one that brought no account (spec 64)", () => {
+    const db = newDb();
+    ingest(db, discount(), { now: new Date("2026-11-01T09:00:00Z") });
+    ingest(db, [], { now: new Date("2026-11-08T09:00:00Z"), provider: "discount" });
+    const ranges = syncRanges(db, NOW);
+    expect(ranges.find((r) => r.provider === "discount")).toMatchObject({
+      lastSyncedAt: "2026-11-08T09:00:00.000Z",
+      // The account itself was last seen on 1 November, so the next sync still reaches back from there.
+      quickFrom: "2026-09-02",
+    });
+    expect(ranges.find((r) => r.provider === "visaCal")?.lastSyncedAt).toBeNull();
+  });
+
   it("knows the next quick sync's first day, null before the first sync", () => {
     const db = newDb();
     ingest(db, discount(), { now: new Date("2026-11-01T09:00:00Z") });

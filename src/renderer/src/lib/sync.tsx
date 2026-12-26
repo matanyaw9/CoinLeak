@@ -91,6 +91,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       const name = s.providers[id].short;
       call("sync:start", { provider: id, mode })
         .then((r) => {
+          // Not "up to date": an empty answer can also hide a problem at the bank (spec 64).
+          if (r.accounts === 0) return void toast(s.sync.nothingSent(name), { description: s.sync.nothingSentHint });
           const more = r.updatedRows > 0 ? { description: s.sync.updated(r.updatedRows) } : {};
           if (r.newRows > 0) toast.success(s.sync.added(name, r.newRows), more);
           else toast.success(s.sync.upToDate(name), more);

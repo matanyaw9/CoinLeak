@@ -47,6 +47,8 @@ export interface SelfLoginHooks {
   /** Rejects when the sync must stop: window closed, cancelled, blocked navigation. */
   stopped: Promise<never>;
   onWaitingForLogin(): void;
+  /** The login page answered with an HTTP error, often a bot check the user can solve (spec 64). The window stays open. */
+  onLoginPageError?(httpStatus: number): void;
   onLoggedIn(): void;
   /** Our own failure during login. The library only sees a generic failure. */
   onLoginFailed(code: ErrorCode): void;
@@ -255,6 +257,23 @@ const PROVIDER_LOGIN: Readonly<Record<EnabledProviderId, ProviderLogin>> = {
   amex: { plan: isracardAmexPlan },
 };
 
+/** The status in the library's navigateTo() error (base-scraper-with-browser.js), or null for any other failure. */
+export function httpErrorStatus(e: unknown): number | null {
+  const status = e instanceof Error ? /^Failed to navigate to url .* status code: (\d{3})$/.exec(e.message)?.[1] : undefined;
+  return status ? Number(status) : null;
+}
+
+async function openLoginPage(scraper: LibraryScraper, plan: LoginPlan, hooks: SelfLoginHooks): Promise<void> {
+  try {
+    await scraper.navigateTo(plan.loginUrl, plan.waitUntil);
+  } catch (e) {
+    const status = httpErrorStatus(e);
+    // No page at all (no network, a blocked host) still ends the sync.
+    if (status === null) throw e;
+    hooks.onLoginPageError?.(status);
+  }
+}
+
 async function selfLogin(
   scraper: LibraryScraper,
   login: ProviderLogin,
@@ -268,7 +287,7 @@ async function selfLogin(
     if (plan.userAgent) await page.setUserAgent(plan.userAgent);
     // The library fixes a 1024x768 viewport; give the user a normal window instead.
     await page.setViewport(null);
-    await scraper.navigateTo(plan.loginUrl, plan.waitUntil);
+    await openLoginPage(scraper, plan, hooks);
     hooks.onWaitingForLogin();
     await waitForLogin(page, plan.success, hooks.stopped, hooks.loginTimeoutMs, hooks.pollMs, login.ready);
     if (plan.thenOpen && new URL(page.url()).origin !== new URL(plan.thenOpen).origin) {

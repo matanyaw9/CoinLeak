@@ -1,5 +1,6 @@
 // "synced today 09:14", "synced yesterday 18:02", "synced 3 Nov", "never
-// synced": when a money account last synced, in local time.
+// synced": when a money account last synced, in local time. Spec 64: and when
+// its bank synced later but sent nothing for it.
 
 import { s } from "@/strings";
 
@@ -20,4 +21,14 @@ export function syncedText(iso: string | null | undefined, now: Date = new Date(
   if (days === 1) return s.money.syncedYesterday(time.format(then));
   const date = then.getFullYear() === now.getFullYear() ? dayMonth.format(then) : dayMonthYear.format(then);
   return s.money.syncedOn(date);
+}
+
+/**
+ * One money account's line. Some banks leave out an account with nothing in
+ * the days asked for, so its own time stays old though the bank just synced:
+ * then the bank's time, and that it sent nothing for this one (spec 64).
+ */
+export function accountSyncedText(own: string | null | undefined, bank: string | null, now: Date = new Date()): string {
+  if (!own || !bank || bank <= own) return syncedText(own, now);
+  return s.money.nothingSent(syncedText(bank, now));
 }

@@ -42,6 +42,11 @@ export function useQuickStart(provider: ProviderId): IsoDate | null {
   return useSyncRanges().data?.find((r) => r.provider === provider)?.quickFrom ?? null;
 }
 
+/** When this provider's last good sync was saved, whatever it brought; null before the first or while loading (spec 64). */
+export function useLastSyncRun(provider: ProviderId): string | null {
+  return useSyncRanges().data?.find((r) => r.provider === provider)?.lastSyncedAt ?? null;
+}
+
 /** "Getting the last 2 months", or the slower full download (spec 32). */
 export function scopeText(scope: SyncScope): string {
   if (scope.mode === "quick" && scope.months !== null) return s.quickSync.lastMonths(scope.months);

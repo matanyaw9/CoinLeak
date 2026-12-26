@@ -6,7 +6,7 @@ import { CodedError } from "@shared/errors";
 import { ENABLED_PROVIDERS, type EnabledProviderId } from "@shared/providers";
 import type { IsoDate, SyncFrom, SyncRange, SyncScope } from "@shared/types";
 import type { Db } from "@core/db";
-import { quickSyncStart } from "@core/ledger";
+import { lastSyncRuns, quickSyncStart } from "@core/ledger";
 import { getSetting } from "@core/settings";
 import { addMonths, HISTORY } from "./sync/history";
 import { israelDay } from "./sync/normalize";
@@ -47,12 +47,13 @@ export function planSync(db: Db, provider: EnabledProviderId, mode: unknown, now
 export function syncRanges(db: Db, now: Date): SyncRange[] {
   const syncFrom = getSetting(db, "syncFrom");
   const today = israelDay(now.toISOString());
+  const lastRuns = lastSyncRuns(db);
   return ENABLED_PROVIDERS.map((provider) => {
     const earliest = HISTORY[provider].earliest(today);
     const from = syncFrom !== "max" && syncFrom > earliest ? syncFrom : earliest;
     const { scope } = planSync(db, provider, "quick", now);
     const quickFrom = scope.mode === "quick" ? scope.from : null;
-    return { provider, limitMonths: limitMonths(today, earliest), from, quickFrom };
+    return { provider, limitMonths: limitMonths(today, earliest), from, quickFrom, lastSyncedAt: lastRuns.get(provider) ?? null };
   });
 }
 

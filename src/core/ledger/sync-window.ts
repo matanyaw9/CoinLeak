@@ -38,3 +38,12 @@ export function quickSyncStart(db: Db, provider: ProviderId, today: IsoDate): Is
   const from = lastDay < today ? lastDay : today;
   return toIsoDate(dayNumber(from) - QUICK_SYNC_DAYS);
 }
+
+/** When each provider's last good sync was saved. A run counts even when the bank sent no account (spec 64). */
+export function lastSyncRuns(db: Db): Map<string, string> {
+  const rows = db.prepare("SELECT provider, MAX(synced_at) AS at FROM sync_runs GROUP BY provider").all() as {
+    provider: string;
+    at: string;
+  }[];
+  return new Map(rows.map((r) => [r.provider, r.at]));
+}

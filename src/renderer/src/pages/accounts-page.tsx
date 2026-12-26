@@ -26,7 +26,8 @@ import { accountLabel, lastDigits } from "@/components/common/chips";
 import { ProviderSyncRow, SyncAll } from "@/components/sync/sync-parts";
 import { removedAccounts, syncingAccounts, visibleProviders } from "@/components/accounts/provider-groups";
 import { RemoveSyncDialog, RemovedGroup, type RemoveTarget } from "@/components/accounts/remove-sync";
-import { syncedText } from "@/components/accounts/sync-time";
+import { accountSyncedText } from "@/components/accounts/sync-time";
+import { useLastSyncRun } from "@/components/sync/sync-range";
 import { CashWalletCard } from "@/components/accounts/cash-wallet-card";
 import { BalanceAmount, BalanceLine, useBalanceChecks } from "@/components/accounts/balance-check";
 
@@ -180,6 +181,7 @@ function ProviderCard({
 function AccountLine({ account, onRemove }: { account: Account; onRemove: () => void }) {
   const Icon = account.kind === "bank" ? Landmark : CreditCard;
   const actions = useReviewActions();
+  const bankSynced = useLastSyncRun(account.provider);
   const mode = actions.pendingCardMode(account) ?? account.cardMode;
   const checks = useBalanceChecks();
   const check = checks.data?.find((c) => c.accountId === account.id);
@@ -196,7 +198,7 @@ function AccountLine({ account, onRemove }: { account: Account; onRemove: () => 
           </div>
           <div className="text-xs text-muted-foreground">
             {account.kind === "bank" ? s.accounts.bankAccount : s.accounts.card}
-            {` · ${syncedText(account.lastSyncedAt)}`}
+            {` · ${accountSyncedText(account.lastSyncedAt, bankSynced)}`}
           </div>
         </div>
         {account.kind === "card" && mode && (

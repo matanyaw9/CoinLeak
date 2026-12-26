@@ -30,6 +30,8 @@ class FakePage extends EventEmitter {
   viewports: unknown[] = [];
   userAgents: string[] = [];
   gotos: string[] = [];
+  /** The login page answers with this HTTP error. */
+  loginPageStatus: number | null = null;
   /** Selectors typed into or read with $eval: a form fill would show up here. */
   typed: string[] = [];
   evals: string[] = [];
@@ -55,6 +57,7 @@ class FakePage extends EventEmitter {
     const ok = !this.onlyLoginPage || this.gotos.length === 0;
     this.gotos.push(url);
     this.currentUrl = url;
+    if (this.loginPageStatus !== null) return { ok: () => false, status: () => this.loginPageStatus ?? 0 };
     return { ok: () => ok, status: () => (ok ? 200 : 500) };
   }
   url(): string {
@@ -354,6 +357,36 @@ describe("Discount self-login with the real library", () => {
       [-4250, "completed", "777"],
       [-1000, "pending", "0"],
     ]);
+  });
+
+  it("keeps the window open when the login page answers with an error, and the user can still log in (spec 64)", async () => {
+    const page = new FakePage(() => null);
+    page.loginPageStatus = 403;
+    const statuses: number[] = [];
+    const h = hooks(page, { onLoginPageError: (status) => statuses.push(status), loginTimeoutMs: 40 });
+    await scraperFor("max", page, h).scrape();
+    expect(statuses).toEqual([403]);
+    // It waited for the user, and only the login limit ended it.
+    expect(h.events).toEqual(["waiting", "finishing"]);
+    expect(h.failure).toBe("LOGIN_TIMEOUT");
+
+    const solved = new FakePage(() => null);
+    solved.loginPageStatus = 403;
+    const again = hooks(solved);
+    userLogsIn(solved, "https://www.max.co.il/homepage/personal");
+    await scraperFor("max", solved, again).scrape();
+    expect(again.events.slice(0, 2)).toEqual(["waiting", "logged-in"]);
+  });
+
+  it("still ends at once when no page loads at all", async () => {
+    const page = new FakePage(() => null);
+    page.goto = async () => {
+      throw new Error("net::ERR_INTERNET_DISCONNECTED at https://www.max.co.il/login");
+    };
+    const h = hooks(page);
+    await scraperFor("max", page, h).scrape();
+    expect(h.events).toEqual(["finishing"]);
+    expect(h.failure).toBe("NETWORK");
   });
 
   it("reports LOGIN_TIMEOUT through the hook when the user never logs in", async () => {

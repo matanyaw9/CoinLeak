@@ -28,6 +28,8 @@ const EVENTS = {
     timing: "log",
     failed: "error",
     library_failed: "error",
+    // The bank's login page answered with an HTTP error; the window stays open for a bot check (spec 64).
+    login_page_error: "warn",
     // A host the sync window blocked, after a failed sync: which outside service the bank page wanted.
     blocked_host: "warn",
     scan_failed: "warn",
@@ -92,6 +94,8 @@ const CHECKS: Record<string, (v: unknown) => boolean> = {
   frames: (v) => typeof v === "string" && FRAMES.test(v),
   host: (v) => typeof v === "string" && HOST.test(v),
   version: (v) => typeof v === "string" && UPDATE_VERSION.test(v),
+  // An HTTP status.
+  status: (v) => Number.isInteger(v) && Number(v) >= 100 && Number(v) <= 599,
   loginMs: isCount,
   downloadMs: isCount,
   saveMs: isCount,

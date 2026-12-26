@@ -253,6 +253,7 @@ migrations are never edited.
 | 30 | `62-column-filters` | Merged 2026-12-15. A filter on each column header, the header stays on top, filter by amount from and to |
 | 30 | `62-debts` | Planned 2026-12-15. Debts page (F58): what I owe and to whom, interest, monthly cost, if unpaid; owed to me; transactions linked to a debt count as neither spending nor income |
 | 31 | `63-sync-all` | Built 2026-12-26. Sync all: every provider at the same time, each in its own browser; Y opens the Sync panel |
+| 31 | `64-honest-sync-results` | Built 2026-12-26. A login page that answers with an error stays open; an account the bank left out says so |
 | later | | Net worth and investments (F67; a design note first), Splitwise shared bills (F95, plan in `docs/research/splitwise.md`, owner decisions first), Hebrew UI, pockets, AI helper (opt-in) |
 
 ## 9. Open questions
