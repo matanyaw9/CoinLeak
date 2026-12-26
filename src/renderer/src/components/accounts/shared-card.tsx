@@ -150,6 +150,9 @@ function GroupLine({ group, onRemove }: { group: SharedGroup; onRemove: () => vo
           <p className="text-xs text-muted-foreground">
             {s.shared.groupLine(group.rowCount, formatRelative(group.importedAt))}
           </p>
+          {group.matched + group.asking > 0 && (
+            <p className="text-xs text-muted-foreground">{s.shared.matchLine(group.matched, group.asking)}</p>
+          )}
         </div>
         <div className="shrink-0 text-end text-sm">
           {group.currencies.map((c) => (
@@ -162,7 +165,7 @@ function GroupLine({ group, onRemove }: { group: SharedGroup; onRemove: () => vo
       <div className="mt-2 flex items-end justify-between gap-3">
         <div className="space-y-2">
           {foreign.map((c) => (
-            <GroupRate key={`${c.currency}-${c.rate}`} accountId={group.accountId} currency={c.currency} rate={c.rate} waiting={c.waiting} />
+            <GroupRate key={`${c.currency}-${c.rate}`} accountId={group.accountId} currency={c.currency} rate={c.rate} autoRate={c.autoRate} waiting={c.waiting} />
           ))}
         </div>
         <Button variant="ghost" size="xs" className="-me-2 shrink-0 text-muted-foreground" onClick={onRemove}>
@@ -173,8 +176,8 @@ function GroupLine({ group, onRemove }: { group: SharedGroup; onRemove: () => vo
   );
 }
 
-/** Saved on Enter or when leaving the box; emptying it makes the rows wait again. */
-function GroupRate({ accountId, currency, rate, waiting }: { accountId: number; currency: string; rate: number | null; waiting: number }) {
+/** Saved on Enter or when leaving the box; emptying it goes back to the user's own purchases. */
+function GroupRate({ accountId, currency, rate, autoRate, waiting }: { accountId: number; waiting: number } & Pick<SharedGroup["currencies"][number], "currency" | "rate" | "autoRate">) {
   const [text, setText] = useState(rateText(rate));
   const setRate = useSetSharedRate();
   const save = () => {
@@ -193,7 +196,7 @@ function GroupRate({ accountId, currency, rate, waiting }: { accountId: number; 
       }}
       className="flex flex-wrap items-center gap-x-3 gap-y-1"
     >
-      <RateInput currency={currency} value={text} onChange={setText} onBlur={save} />
+      <RateInput currency={currency} autoRate={autoRate} value={text} onChange={setText} onBlur={save} />
       {waiting > 0 && <span className="rounded-full bg-status-heads-up/14 px-2 py-0.5 text-xs">{s.shared.waiting(waiting)}</span>}
     </form>
   );

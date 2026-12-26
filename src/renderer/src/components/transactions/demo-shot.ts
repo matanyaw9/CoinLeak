@@ -31,6 +31,7 @@ export function useDemoShot(
     openNote: (id: number) => void;
     openCash: () => void;
     countDropped: (row: TransactionRow) => void;
+    choosePayment: (row: TransactionRow) => void;
   },
 ): { menuRow: number | null; hintRow: number | null } {
   const shot = useShot();
@@ -69,6 +70,13 @@ export function useDemoShot(
         document.querySelector(`[data-row-id="${dropped.id}"]`)?.scrollIntoView({ block: "center" });
         if (shot === "dropped-menu") setMenuRow(dropped.id);
         if (shot === "dropped-counted") aids.countDropped(dropped);
+      }
+      // spec 65: `shared-match` scrolls to a payment matched to Splitwise, `shared-ask` to an
+      // expense that asks for its payment, and `shared-payment` opens the list for it.
+      if (shot.startsWith("shared-")) {
+        const row = rows.find((r) => (shot === "shared-match" ? r.match !== undefined : r.flags.includes("shared_payment")));
+        document.querySelector(`[data-row-id="${row?.id}"]`)?.scrollIntoView({ block: "center" });
+        if (shot === "shared-payment" && row) aids.choosePayment(row);
       }
       // spec 34: the first row's category picker, open with a search typed.
       if (shot.startsWith("pick-")) openFirstPicker(shot.slice("pick-".length));

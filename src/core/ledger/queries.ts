@@ -69,6 +69,13 @@ interface LedgerRow {
   shared_currency: string;
   shared_cost: number;
   shared_net: number;
+  shared_paid: number | null;
+  counted: Agorot;
+  match_kind: SharedRowInfo["kind"] | null;
+  match_group: string;
+  match_description: string;
+  match_date: IsoDate;
+  flag_shared_payment: number;
   paid_with_source: PaidWithSource | null;
 }
 
@@ -129,7 +136,8 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
   if (!filter.flows?.includes("trashed")) where.push("ledger.flow <> 'trashed'");
 
   check(filter.hideInternal === undefined || typeof filter.hideInternal === "boolean");
-  if (filter.hideInternal) where.push("ledger.flow <> 'internal'");
+  // An expense waiting for its payment asks the user something, so it stays (spec 65).
+  if (filter.hideInternal) where.push("(ledger.flow <> 'internal' OR ledger.flag_shared_payment)");
 
   check(filter.search === undefined || typeof filter.search === "string");
   const search = filter.search?.trim();
@@ -183,10 +191,14 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
   const sort = filter.sort ?? "date";
   check(SORTS.includes(sort));
   const sql = `${WITH_LEDGER} SELECT ledger.*, s.kind AS shared_kind, a.name AS shared_group, s.currency AS shared_currency,
-      s.cost AS shared_cost, s.net AS shared_net
+      s.cost AS shared_cost, s.net AS shared_net, s.paid AS shared_paid,
+      m.kind AS match_kind, ma.name AS match_group, mt.description AS match_description, mt.date AS match_date
     FROM ledger
       LEFT JOIN shared_expenses s ON s.transaction_id = ledger.id
       LEFT JOIN accounts a ON a.id = ledger.account_id
+      LEFT JOIN shared_expenses m ON m.transaction_id = ledger.matched_shared_id
+      LEFT JOIN transactions mt ON mt.id = ledger.matched_shared_id
+      LEFT JOIN accounts ma ON ma.id = mt.account_id
     ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
     ORDER BY ${ORDER_SQL[sort]}`;
   const wallet = getCashWallet(db)?.id ?? null;
@@ -210,8 +222,8 @@ export function dayTotals(rows: TransactionRow[]): DayTotal[] {
   const byDate = new Map<IsoDate, DayTotal>();
   for (const row of rows) {
     const day = byDate.get(row.date) ?? { date: row.date, spent: 0, income: 0 };
-    if (row.flow === "spending" || row.flow === "refund") day.spent -= row.amount;
-    if (row.flow === "income") day.income += row.amount;
+    if (row.flow === "spending" || row.flow === "refund") day.spent -= row.counted;
+    if (row.flow === "income") day.income += row.counted;
     byDate.set(row.date, day);
   }
   return [...byDate.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
@@ -256,6 +268,7 @@ function toTransactionRow(r: LedgerRow, wallet: number | null, cardBillHint: Ret
   if (r.flag_uncategorized) flags.push("uncategorized");
   if (r.flag_possible_card_bill) flags.push("possible_card_bill");
   if (r.flag_gone) flags.push("gone");
+  if (r.flag_shared_payment) flags.push("shared_payment");
   // spec 61: a "card bill?" line says which cards it can pay and why none did.
   const hint = r.flag_possible_card_bill ? cardBillHint(r) : null;
   const onlyCandidate = hint?.candidates.length === 1 ? (hint.candidates[0] ?? null) : null;
@@ -265,6 +278,7 @@ function toTransactionRow(r: LedgerRow, wallet: number | null, cardBillHint: Ret
     date: r.date,
     processedDate: r.processed_date,
     amount: r.amount,
+    counted: r.counted,
     originalAmount: r.original_amount,
     originalCurrency: r.original_currency,
     description: r.description,
@@ -288,7 +302,10 @@ function toTransactionRow(r: LedgerRow, wallet: number | null, cardBillHint: Ret
     paidWithSource: r.paid_with_source,
     paysCardAccountId: r.flow === "internal" && r.card_bill_account_id !== wallet ? r.card_bill_account_id : onlyCandidate,
     ...(r.shared_kind !== null && {
-      shared: { group: r.shared_group, kind: r.shared_kind, currency: r.shared_currency, cost: r.shared_cost, net: r.shared_net },
+      shared: { group: r.shared_group, kind: r.shared_kind, currency: r.shared_currency, cost: r.shared_cost, net: r.shared_net, shareKnown: r.shared_net < 0 || r.shared_paid !== null },
+    }),
+    ...(r.match_kind !== null && {
+      match: { group: r.match_group, kind: r.match_kind, description: r.match_description, date: r.match_date },
     }),
     ...(hint && { cardCandidates: hint.candidates, cardBillReason: hint.reason }),
   };

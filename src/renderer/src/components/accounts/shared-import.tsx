@@ -17,7 +17,7 @@ import { CategoryBubble } from "@/components/common/chips";
 import { DateField } from "@/components/common/date-field";
 import { CategoryPicker } from "@/components/transactions/category-picker";
 import { useImportShared, useSharedPreview } from "./shared-actions";
-import { GROUP_NAME_MAX, inputOf, isBadRate, looksLikeOtherGroup, startForm, type SharedForm } from "./shared-form";
+import { GROUP_NAME_MAX, inputOf, isBadRate, looksLikeOtherGroup, rateText, startForm, type SharedForm } from "./shared-form";
 
 /** A file the user gave, read and checked by core. */
 export interface OpenedFile {
@@ -65,7 +65,7 @@ function Form({ file, groups, index, onDone }: { file: OpenedFile; groups: Share
     if (!input) return;
     save.mutate(input, {
       onSuccess: (done) => {
-        toast.success(s.shared.imported(form.group.trim()), { description: s.shared.importedBody(done.added, done.changed, done.removed) });
+        toast.success(s.shared.imported(form.group.trim()), { description: s.shared.importedBody(done.added, done.changed, done.removed, done.matched, done.asking) });
         onDone();
       },
     });
@@ -115,10 +115,11 @@ function Form({ file, groups, index, onDone }: { file: OpenedFile; groups: Share
           <div>
             <p className={LABEL}>{s.shared.rates}</p>
             <div className="space-y-2">
-              {file.info.currencies.map((currency) => (
+              {file.info.currencies.map(({ currency, autoRate }) => (
                 <RateInput
                   key={currency}
                   currency={currency}
+                  autoRate={autoRate}
                   value={form.rates[currency] ?? ""}
                   onChange={(text) => set({ rates: { ...form.rates, [currency]: text } })}
                 />
@@ -195,14 +196,16 @@ function Preview({ counts }: { counts: SharedImportCounts }) {
   );
 }
 
-/** "1 CHF = [4.2] shekels". */
+/** "1 CHF = [4.2] shekels". Left empty, it shows the rate of the user's own purchases, which is then used. */
 export function RateInput({
   currency,
+  autoRate,
   value,
   onChange,
   onBlur,
 }: {
   currency: string;
+  autoRate: number | null;
   value: string;
   onChange: (text: string) => void;
   onBlur?: () => void;
@@ -213,7 +216,7 @@ export function RateInput({
       <Input
         dir="ltr"
         inputMode="decimal"
-        placeholder="0.00"
+        placeholder={autoRate === null ? "0.00" : rateText(autoRate)}
         aria-invalid={isBadRate(value)}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -221,6 +224,7 @@ export function RateInput({
         className="h-9 w-24 num"
       />
       <span>{s.shared.rateTo}</span>
+      {autoRate !== null && value.trim() === "" && <span className="text-xs text-muted-foreground">{s.shared.rateAuto}</span>}
     </label>
   );
 }

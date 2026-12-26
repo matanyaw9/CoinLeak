@@ -9,7 +9,7 @@ import { FLOWS } from "./validate";
 
 describe("flowOf", () => {
   it("follows the money model table", () => {
-    const base = { amount: -100, trashed: false, gone: false, goneCounted: false, excluded: false, internal: false, categoryKind: null };
+    const base = { amount: -100, trashed: false, gone: false, goneCounted: false, excluded: false, internal: false, settleUp: false, categoryKind: null };
     expect(flowOf({ ...base, trashed: true, gone: true, excluded: true, internal: true })).toBe("trashed");
     expect(flowOf({ ...base, trashed: true, amount: 100, categoryKind: "expense" })).toBe("trashed");
     expect(flowOf({ ...base, trashed: true, amount: 100 })).toBe("trashed");
@@ -17,6 +17,7 @@ describe("flowOf", () => {
     expect(flowOf({ ...base, gone: true, excluded: true, internal: true, amount: 100 })).toBe("gone");
     expect(flowOf({ ...base, excluded: true, internal: true })).toBe("excluded");
     expect(flowOf({ ...base, internal: true })).toBe("internal");
+    expect(flowOf({ ...base, settleUp: true, amount: 100, categoryKind: "expense" })).toBe("internal");
     expect(flowOf({ ...base, amount: 100, categoryKind: "expense" })).toBe("refund");
     expect(flowOf({ ...base, amount: 100, categoryKind: "income" })).toBe("income");
     expect(flowOf({ ...base, amount: 100 })).toBe("income");
@@ -25,7 +26,7 @@ describe("flowOf", () => {
   });
 
   it("gives a dropped row the user counts the flow it would have otherwise (spec 59)", () => {
-    const counted = { amount: -100, trashed: false, gone: true, goneCounted: true, excluded: false, internal: false, categoryKind: null };
+    const counted = { amount: -100, trashed: false, gone: true, goneCounted: true, excluded: false, internal: false, settleUp: false, categoryKind: null };
     expect(flowOf({ ...counted, goneCounted: false })).toBe("gone");
     expect(flowOf(counted)).toBe("spending");
     expect(flowOf({ ...counted, amount: 100, categoryKind: "expense" })).toBe("refund");
@@ -34,13 +35,13 @@ describe("flowOf", () => {
     expect(flowOf({ ...counted, excluded: true })).toBe("excluded");
     expect(flowOf({ ...counted, internal: true })).toBe("internal");
     expect(flowOf({ ...counted, trashed: true })).toBe("trashed");
-    const flags = { ...counted, categoryId: null, categorySource: null, possibleCardBill: false };
+    const flags = { ...counted, categoryId: null, categorySource: null, possibleCardBill: false, needsPayment: false };
     expect(flagsOf(flags)).toEqual(["uncategorized"]);
     expect(flagsOf({ ...flags, categoryId: 1 })).toEqual([]);
   });
 
   it("puts a transfer row after trashed, gone, excluded and internal, either direction", () => {
-    const out = { amount: -100, trashed: false, gone: false, goneCounted: false, excluded: false, internal: false, categoryKind: "transfer" as const };
+    const out = { amount: -100, trashed: false, gone: false, goneCounted: false, excluded: false, internal: false, settleUp: false, categoryKind: "transfer" as const };
     expect(flowOf(out)).toBe("transfer");
     expect(flowOf({ ...out, amount: 100 })).toBe("transfer");
     expect(flowOf({ ...out, amount: 0 })).toBe("transfer");
@@ -48,7 +49,7 @@ describe("flowOf", () => {
     expect(flowOf({ ...out, gone: true })).toBe("gone");
     expect(flowOf({ ...out, excluded: true })).toBe("excluded");
     expect(flowOf({ ...out, internal: true })).toBe("internal");
-    expect(flagsOf({ ...out, categoryId: 1, categorySource: "rule", possibleCardBill: true })).toEqual([]);
+    expect(flagsOf({ ...out, categoryId: 1, categorySource: "rule", possibleCardBill: true, needsPayment: false })).toEqual([]);
   });
 });
 
@@ -111,6 +112,9 @@ describe("TS and SQL", () => {
                       categoryId: category.id,
                       categorySource,
                       possibleCardBill,
+                      // Rows of a Splitwise group: shared-match.test.ts.
+                      settleUp: false,
+                      needsPayment: false,
                     };
                     expected.set(key, { flow: flowOf(facts), flags: flagsOf(facts) });
                   }

@@ -49,11 +49,11 @@ export function startForm(file: SharedFile, fileName: string, groups: SharedGrou
     group,
     startDate: "",
     categories: Object.fromEntries(file.categories.map((c) => [c.name, c.categoryId])),
-    rates: Object.fromEntries(file.currencies.map((c) => [c, rateText(rateOf(c))])),
+    rates: Object.fromEntries(file.currencies.map((c) => [c.currency, rateText(rateOf(c.currency))])),
   };
 }
 
-/** What to send, or null while something is missing or wrong. An empty rate is fine: its rows wait. */
+/** What to send, or null while something is missing or wrong. An empty rate is fine: the user's own purchases give one, or its rows wait. */
 export function inputOf(form: SharedForm, file: SharedFile, text: string): SharedImportInput | null {
   const group = form.group.trim();
   if (form.me === null || group === "") return null;

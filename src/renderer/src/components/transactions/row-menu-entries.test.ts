@@ -19,6 +19,8 @@ function actions(): RowMenuActions {
     setIgnored: vi.fn(),
     setGoneCounted: vi.fn(),
     trash: vi.fn(),
+    choosePayment: vi.fn(),
+    unmatch: vi.fn(),
     clearSelection: vi.fn(),
   };
 }
@@ -37,6 +39,23 @@ describe("row menu entries", () => {
     expect(act.addKnownPlace).toHaveBeenCalledWith(" Shop ", groceries);
     entry(menu, "ignore")?.onSelect();
     expect(act.setIgnored).toHaveBeenCalledWith([one], true, undefined);
+  });
+
+  it("spec 65: a payment is chosen for what the user paid, and a match can be undone", () => {
+    const shared = { group: "Flat", currency: "ILS", cost: 600, shareKnown: true };
+    const open = (more: Partial<TransactionRow>) => {
+      const one = row(1, more);
+      const act = actions();
+      return { one, act, menu: rowMenu(one, [one], index, act) };
+    };
+    const paid = open({ shared: { ...shared, kind: "expense", net: 400 } });
+    entry(paid.menu, "payment")?.onSelect();
+    expect(paid.act.choosePayment).toHaveBeenCalledWith(paid.one);
+    expect(keys(open({ shared: { ...shared, kind: "payment", net: -400 } }).menu)[0]).toBe("payment");
+    expect(keys(open({ shared: { ...shared, kind: "expense", net: -100 } }).menu)).not.toContain("payment");
+    const matched = open({ match: { group: "Flat", kind: "expense", description: "Dinner", date: "2026-02-01" } });
+    entry(matched.menu, "unmatch")?.onSelect();
+    expect(matched.act.unmatch).toHaveBeenCalledWith(matched.one);
   });
 
   it("a cash row can be edited", () => {

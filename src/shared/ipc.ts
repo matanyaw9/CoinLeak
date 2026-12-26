@@ -58,6 +58,7 @@ import type {
   SyncMode,
   TransactionFilter,
   TransactionPatch,
+  TransactionRow,
   TransactionList,
   ThisMonth,
   PeriodTrend,
@@ -66,6 +67,7 @@ import type {
   SharedGroup,
   SharedImportCounts,
   SharedImportInput,
+  SharedImportResult,
   // spec 58
   InstallResult,
   InstallState,
@@ -267,9 +269,16 @@ export interface IpcContract {
   /** What is in an export, to ask who the user is and where categories go. Saves nothing. */
   "shared:read": { args: { text: string }; result: SharedFile };
   "shared:preview": { args: SharedImportInput; result: SharedImportCounts };
-  "shared:import": { args: SharedImportInput; result: SharedImportCounts & { accountId: number } };
+  "shared:import": { args: SharedImportInput; result: SharedImportResult };
   /** `rate` in ten-thousandths of a shekel for one unit, or null to unset it. */
   "shared:setRate": { args: { accountId: number; currency: string; rate: number | null }; result: null };
+  /** Payments an expense the user paid, or a settle-up, can be: the likeliest first. */
+  "shared:candidates": { args: { id: number }; result: TransactionRow[] };
+  "shared:link": { args: { id: number; bankId: number }; result: null };
+  /** Undoes a match, named by its payment. */
+  "shared:unlink": { args: { bankId: number }; result: { sharedId: number } };
+  /** The payment is not in CoinLeak, so the share counts on the Splitwise row. False asks again. */
+  "shared:setOwn": { args: { id: number; own: boolean }; result: null };
   /** Deletes the group and its rows. The window asks first. */
   "shared:remove": { args: { accountId: number }; result: { deleted: number } };
   // ---- spec 51: in-app updates (F108). Nothing downloads or installs without a click. ----
@@ -390,6 +399,10 @@ export const CHANNELS = [
   "shared:preview",
   "shared:import",
   "shared:setRate",
+  "shared:candidates",
+  "shared:link",
+  "shared:unlink",
+  "shared:setOwn",
   "shared:remove",
   "diag:report",
   "diag:copy",

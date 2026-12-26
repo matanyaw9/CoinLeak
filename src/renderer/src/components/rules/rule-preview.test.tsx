@@ -25,7 +25,7 @@ function row(id: number, description: string, categorySource: TransactionRow["ca
     accountId: 1,
     date: "2026-10-05",
     processedDate: "2026-10-05",
-    amount: -12000,
+    amount: -12000, counted: -12000,
     originalAmount: null,
     originalCurrency: null,
     description,

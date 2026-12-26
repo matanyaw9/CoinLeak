@@ -13,6 +13,8 @@ import {
   Eye,
   EyeOff,
   Landmark,
+  Link2,
+  Link2Off,
   ListPlus,
   Package,
   Pencil,
@@ -44,6 +46,9 @@ export interface RowMenuActions {
   /** Spec 59: rows the bank dropped, counted anyway or not. */
   setGoneCounted(targets: TransactionRow[], counted: boolean, after?: () => void): void;
   trash(targets: TransactionRow[], after: () => void): void;
+  /** Spec 65: which payment a Splitwise expense or settle-up was, and undoing that. */
+  choosePayment(row: TransactionRow): void;
+  unmatch(row: TransactionRow): void;
   clearSelection(): void;
 }
 
@@ -92,9 +97,20 @@ export function rowMenu(row: TransactionRow, targets: TransactionRow[], index: C
       onSelect: () => act.trash(targets, act.clearSelection),
     },
   );
+  const shared = many ? undefined : sharedEntry(row, act);
+  if (shared) entries.unshift(shared);
   // First: it is what a right click on a dropped row is for.
   if (targets.every((t) => t.dropped)) entries.unshift(droppedEntry(targets, act));
   return { heading: many ? s.rowMenu.forSelection(targets.length) : undefined, entries };
+}
+
+/** Spec 65: a matched payment can be let go; an expense the user paid, or a settle-up, can be given its payment. */
+function sharedEntry(row: TransactionRow, act: RowMenuActions): MenuEntry | undefined {
+  if (row.match) {
+    return { key: "unmatch", label: s.shared.unmatch, hint: s.shared.unmatchHint, icon: Link2Off, onSelect: () => act.unmatch(row) };
+  }
+  if (!row.shared || row.dropped || (row.shared.kind === "expense" && row.shared.net <= 0)) return undefined;
+  return { key: "payment", label: s.shared.findPayment, hint: s.shared.findPaymentHint, icon: Link2, onSelect: () => act.choosePayment(row) };
 }
 
 /** Spec 59: "Count it anyway", or "Don't count it" when every target already counts. */

@@ -113,8 +113,9 @@ Glossary. Use these words in code, UI and docs.
   never changes a balance by itself. A transaction linked to a debt
   changes it by its own amount.
 - **Shared group** (spec 65): a Splitwise group the user imported from its
-  export file, kept as an account that never syncs. Each row is what the user
-  paid minus their share: money in is less spending, never income by default.
+  export file, kept as an account that never syncs. What others paid is a
+  row with the user's share. What the user paid is matched to its bank, card
+  or cash row, which then counts as their share instead of its amount.
 - **Needs review**: uncategorized, a possible card bill for an untracked
   card, or a gone row. The review list is the user's inbox.
 
@@ -257,7 +258,7 @@ migrations are never edited.
 | 30 | `62-debts` | Planned 2026-12-15. Debts page (F58): what I owe and to whom, interest, monthly cost, if unpaid; owed to me; transactions linked to a debt count as neither spending nor income |
 | 31 | `63-sync-all` | Built 2026-12-26. Sync all: every provider at the same time, each in its own browser; Y opens the Sync panel |
 | 31 | `64-honest-sync-results` | Built 2026-12-26. A login page that answers with an error stays open; an account the bank left out says so |
-| 32 | `65-splitwise` | Part A built 2026-12-26, owner to test. Shared expenses from a Splitwise export: only the user's share counts; settle-ups count as neither. Part B (links to bank rows) and C (without exporting by hand) are not built |
+| 32 | `65-splitwise` | Parts A and B built 2026-12-26, owner to test. Shared expenses from a Splitwise export: what the user paid is matched to its bank, card or cash row, which counts as their share; what others paid is added; settle-ups count as neither. Part C (without exporting by hand) is not built |
 | later | | Net worth and investments (F67; a design note first), Hebrew UI, pockets, AI helper (opt-in) |
 
 ## 9. Open questions

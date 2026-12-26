@@ -14,6 +14,8 @@ export interface FlowFacts {
   goneCounted: boolean;
   excluded: boolean;
   internal: boolean;
+  /** Matched to a Splitwise settle-up: the expenses behind it are counted already (spec 65). */
+  settleUp: boolean;
   categoryKind: CategoryKind | null;
 }
 
@@ -21,7 +23,7 @@ export function flowOf(f: FlowFacts): Flow {
   if (f.trashed) return "trashed";
   if (f.gone && !f.goneCounted) return "gone";
   if (f.excluded) return "excluded";
-  if (f.internal) return "internal";
+  if (f.internal || f.settleUp) return "internal";
   if (f.categoryKind === "transfer") return "transfer";
   if (f.amount > 0) return f.categoryKind === "expense" ? "refund" : "income";
   return "spending";
@@ -31,6 +33,8 @@ export interface FlagFacts extends FlowFacts {
   categoryId: number | null;
   categorySource: CategorySource | null;
   possibleCardBill: boolean;
+  /** An expense the user paid on Splitwise whose payment is not known yet (spec 65). */
+  needsPayment: boolean;
 }
 
 /**
@@ -42,6 +46,7 @@ export interface FlagFacts extends FlowFacts {
 export function flagsOf(f: FlagFacts): ReviewFlag[] {
   const flow = flowOf(f);
   if (flow === "gone") return ["gone"];
+  if (flow === "internal" && f.needsPayment) return ["shared_payment"];
   const counted = flow === "spending" || flow === "income";
   const flags: ReviewFlag[] = [];
   if (counted && f.categoryId === null) flags.push("uncategorized");
@@ -49,12 +54,12 @@ export function flagsOf(f: FlagFacts): ReviewFlag[] {
   return flags;
 }
 
-/** Same rules as `flowOf`. Needs `transactions t LEFT JOIN categories c`. */
+/** Same rules as `flowOf`. Needs the joins of LEDGER_SQL. */
 export const FLOW_SQL = `(CASE
   WHEN t.trashed_at IS NOT NULL THEN 'trashed'
   WHEN t.gone_at IS NOT NULL AND t.gone_counted = 0 THEN 'gone'
   WHEN t.excluded = 1 THEN 'excluded'
-  WHEN t.internal = 1 THEN 'internal'
+  WHEN t.internal = 1 OR paid_for.kind = 'payment' THEN 'internal'
   WHEN c.kind = 'transfer' THEN 'transfer'
   WHEN t.amount > 0 AND c.kind = 'expense' THEN 'refund'
   WHEN t.amount > 0 THEN 'income'
@@ -66,6 +71,7 @@ const UNCATEGORIZED_SQL = `(${COUNTED_SQL} AND t.category_id IS NULL)`;
 const CARD_BILL_FLAG_SQL = `(${COUNTED_SQL} AND t.possible_card_bill = 1
   AND (t.category_source IS NULL OR t.category_source <> 'user'))`;
 const GONE_FLAG_SQL = `(${FLOW_SQL} = 'gone')`;
+const PAYMENT_FLAG_SQL = `(${FLOW_SQL} = 'internal' AND shared.kind IS 'expense' AND shared.net > 0 AND shared.matching <> 'own')`;
 
 /**
  * Every transaction with its flow and review flags. Use as a CTE:
@@ -75,19 +81,30 @@ const GONE_FLAG_SQL = `(${FLOW_SQL} = 'gone')`;
  * Categories nest three levels (spec 34), so each row also carries its
  * category's parent and grandparent (null when there is none) and its
  * top-level category (`category_root_id`, null when uncategorized).
+ *
+ * `counted` is what every sum adds up: the amount, or the user's share when
+ * the row is matched to a Splitwise expense (spec 65). The matched Splitwise
+ * row itself is left out, since the two are one purchase.
  */
 export const LEDGER_SQL = `SELECT t.*,
   c.kind AS category_kind,
   c.parent_id AS category_parent_id,
   cp.parent_id AS category_grandparent_id,
   COALESCE(cp.parent_id, c.parent_id, c.id) AS category_root_id,
+  COALESCE(link.counted, t.amount) AS counted,
+  link.shared_id AS matched_shared_id,
   ${FLOW_SQL} AS flow,
   ${UNCATEGORIZED_SQL} AS flag_uncategorized,
   ${CARD_BILL_FLAG_SQL} AS flag_possible_card_bill,
-  ${GONE_FLAG_SQL} AS flag_gone
+  ${GONE_FLAG_SQL} AS flag_gone,
+  ${PAYMENT_FLAG_SQL} AS flag_shared_payment
 FROM transactions t
   LEFT JOIN categories c ON c.id = t.category_id
-  LEFT JOIN categories cp ON cp.id = c.parent_id`;
+  LEFT JOIN categories cp ON cp.id = c.parent_id
+  LEFT JOIN shared_expenses shared ON shared.transaction_id = t.id
+  LEFT JOIN shared_links link ON link.bank_id = t.id
+  LEFT JOIN shared_expenses paid_for ON paid_for.transaction_id = link.shared_id
+WHERE t.id NOT IN (SELECT shared_id FROM shared_links)`;
 
 /** Flows that make up "spending" in summaries; refunds reduce it. */
 export const SPENDING_FLOWS_SQL = "('spending', 'refund')";

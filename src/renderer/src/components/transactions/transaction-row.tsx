@@ -17,7 +17,7 @@ import type { Account, Category, TransactionRow as Row } from "@shared/types";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
 import { type CategoryIndex } from "@/lib/categories";
-import { awaitingShekels, formatDayShort, formatForeign } from "@/lib/format";
+import { awaitingShekels, formatDayShort, formatForeign, ils } from "@/lib/format";
 import { isGone, isPossibleCardBill, type InternalChoice } from "@/lib/review";
 import { ruleChipId } from "@/lib/review-rows";
 import { useRules } from "@/lib/hooks";
@@ -28,7 +28,7 @@ import { useRuleEditor } from "@/components/rules/rule-editor-provider";
 import { Money } from "@/components/common/money";
 import { AccountChip, CategoryBubble, IconBubble, lastDigits } from "@/components/common/chips";
 import { CategoryCell } from "./category-cell";
-import { CardBillPrompt, GonePrompt, InternalMenu } from "./review-prompt";
+import { CardBillPrompt, GonePrompt, InternalMenu, SharedPaymentPrompt } from "./review-prompt";
 import { NoteButton } from "./note-editor";
 import { RowContextMenu, RowMenuButton, type RowMenuModel } from "./row-menu";
 import { rowClickKind } from "./selection";
@@ -57,6 +57,9 @@ export interface RowReview {
   onKeep: (row: Row) => void;
   /** spec 59: count a gone row anyway. */
   onCount: (row: Row) => void;
+  /** spec 65: open the list of payments a Splitwise expense can be, or say it is not in CoinLeak. */
+  onChoosePayment: (row: Row) => void;
+  onOwnPayment: (row: Row) => void;
 }
 
 export function TransactionRow({
@@ -113,6 +116,9 @@ export function TransactionRow({
   const gone = isGone(row);
   const counted = row.flow !== "internal" && row.flow !== "excluded" && !gone;
   const moneyIn = row.amount > 0;
+  // Spec 65: a payment matched to a shared expense shows what it counts as; the line below says the whole.
+  const shownAmount = row.match?.kind === "expense" ? row.counted : row.amount;
+  const askPayment = row.flags.includes("shared_payment");
   const askCardBill = isPossibleCardBill(row);
   const askGone = gone && review.reviewing && !review.kept;
   const abroad = awaitingShekels(row);
@@ -272,6 +278,18 @@ export function TransactionRow({
                   {sharedPart(row.shared)}
                 </span>
               )}
+              {row.match && (
+                <Hint label={s.shared.matchedHint(row.match.group, formatDayShort(row.match.date))}>
+                  <span className="flex min-w-0 shrink items-center gap-1 text-foreground/65">
+                    {(showDate || row.note) && <span>·</span>}
+                    <Users className="size-3 shrink-0" strokeWidth={2} />
+                    <span dir="auto" className="truncate">
+                      {row.match.kind === "payment" ? s.shared.matchedSettleUp(row.match.group) : row.match.description}
+                    </span>
+                    {row.memo && <span>·</span>}
+                  </span>
+                </Hint>
+              )}
               {row.memo && (
                 <span dir="auto" className="truncate">
                   {row.memo}
@@ -287,9 +305,9 @@ export function TransactionRow({
           </div>
 
           <div className="w-36 shrink-0 xl:w-44">
-            {row.flow === "internal" && row.shared ? (
-              <Hint label={s.shared.settleUpHint}>
-                <span className="block truncate px-3 text-sm text-muted-foreground">{s.shared.settleUp}</span>
+            {row.flow === "internal" && (row.shared || row.match) ? (
+              <Hint label={askPayment ? s.shared.waitingHint : s.shared.settleUpHint}>
+                <span className="block truncate px-3 text-sm text-muted-foreground">{askPayment ? s.shared.waitingColumn : s.shared.settleUp}</span>
               </Hint>
             ) : row.flow === "internal" ? (
               <InternalMenu row={row} paysCard={paysCard} busy={review.busy} onAnswer={(internal) => review.onAnswer(row, internal)} />
@@ -328,7 +346,7 @@ export function TransactionRow({
             ) : (
               <>
                 <Money
-                  amount={moneyIn ? row.amount : -row.amount}
+                  amount={Math.abs(shownAmount)}
                   // Between my pockets is not counted as income or spending: no "+" for it (owner, 2026-12-06).
                   sign={moneyIn && row.flow !== "transfer"}
                   className={cn(
@@ -352,9 +370,16 @@ export function TransactionRow({
           <RowMenuButton menu={menu} open={menuState ?? Boolean(menuOpen)} onOpenChange={setMenuState} />
         </div>
 
-        {(askCardBill || askGone) && (
+        {(askCardBill || askGone || askPayment) && (
           <div className="ps-[78px] pe-6 pb-3">
-            {askCardBill ? (
+            {askPayment ? (
+              <SharedPaymentPrompt
+                shareKnown={row.shared?.shareKnown ?? false}
+                busy={review.busy}
+                onChoose={() => review.onChoosePayment(row)}
+                onOwn={() => review.onOwnPayment(row)}
+              />
+            ) : askCardBill ? (
               <CardBillPrompt row={row} paysCard={paysCard} busy={review.busy} onAnswer={(internal) => review.onAnswer(row, internal)} />
             ) : (
               <GonePrompt
@@ -395,10 +420,10 @@ function RuleChip({ ruleId }: { ruleId: number }) {
 }
 
 /** Spec 65: what the row's amount is a part of, in the expense's own currency. */
-function sharedPart({ net, cost, currency }: NonNullable<Row["shared"]>): string {
+function sharedPart({ net, cost, currency, shareKnown }: NonNullable<Row["shared"]>): string {
   const whole = formatForeign(cost, currency);
-  const part = formatForeign(net, currency);
-  return net > 0 ? s.shared.owedToYou(part, whole) : s.shared.youOwe(part, whole);
+  if (net < 0) return s.shared.share(formatForeign(net, currency), whole);
+  return shareKnown ? s.shared.share(formatForeign(cost - net, currency), whole) : s.shared.severalPaid(whole);
 }
 
 /** Spec 65: in the account column for rows of a Splitwise group. */
@@ -436,18 +461,21 @@ function CashChip() {
 function Reason({ row, paysCard }: { row: Row; paysCard?: Account }) {
   const r = s.transactions.reason;
   if (row.movedToCash) return <ReasonChip label={s.cash.movedChip} hint={s.cash.movedHint} />;
-  // The category column already says it is a settle-up.
-  if (row.flow === "internal" && row.shared) return null;
+  // The category column already says why.
+  if (row.flow === "internal" && (row.shared || row.match)) return null;
   if (row.flow === "internal") {
     const label = paysCard ? r.paysCard(s.providers[paysCard.provider].short, lastDigits(paysCard)) : r.internal;
     return <ReasonChip label={label} hint={r.internalHint} />;
+  }
+  if (row.match?.kind === "expense" && row.flow !== "excluded") {
+    return <span className="text-end text-[11px] leading-tight text-muted-foreground">{s.shared.shareOf(ils(Math.abs(row.amount)))}</span>;
   }
   if (row.flow === "excluded") return <ReasonChip label={r.excluded} hint={r.excludedHint} />;
   if (isPossibleCardBill(row)) {
     const label = paysCard ? r.possibleCardBillFor(s.providers[paysCard.provider].short, lastDigits(paysCard)) : r.possibleCardBill;
     return <ReasonChip label={label} hint={r.possibleCardBillHint} warn />;
   }
-  if (row.flow === "refund") return <span className="text-[11px] text-status-on-track">{row.shared ? s.shared.othersShare : r.refund}</span>;
+  if (row.flow === "refund") return <span className="text-[11px] text-status-on-track">{r.refund}</span>;
   return null;
 }
 

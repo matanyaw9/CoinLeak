@@ -203,6 +203,33 @@ export function CardList({ cards, onPick }: { cards: Account[]; onPick: (account
   );
 }
 
+/** Spec 65: an expense the user paid on Splitwise, whose payment CoinLeak could not tell. */
+export function SharedPaymentPrompt({
+  shareKnown,
+  busy,
+  onChoose,
+  onOwn,
+}: {
+  /** False when several people paid: then the share cannot count without the payment. */
+  shareKnown: boolean;
+  busy: boolean;
+  onChoose: () => void;
+  onOwn: () => void;
+}) {
+  return (
+    <Strip icon={CircleHelp} tone="ask" title={s.shared.askTitle} body={s.shared.askBody}>
+      <Button variant="outline" size="sm" className={pill} disabled={busy} onClick={onChoose}>
+        {s.shared.choosePayment}
+      </Button>
+      {shareKnown && (
+        <Button variant="outline" size="sm" className={pill} disabled={busy} title={s.shared.notHereHint} onClick={onOwn}>
+          {s.shared.notHere}
+        </Button>
+      )}
+    </Strip>
+  );
+}
+
 export function GonePrompt({
   title,
   busy,

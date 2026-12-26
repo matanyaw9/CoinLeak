@@ -4,8 +4,11 @@
 --    never syncs. SQLite cannot change a CHECK in place, so `accounts` is
 --    rebuilt with every row and id kept, as 0010 did.
 --
--- 2. A shared row is an ordinary transaction whose amount is what the user
---    paid minus their share. What Splitwise said about it sits beside it.
+-- 2. A shared row is an ordinary transaction whose amount is the user's share.
+--    What Splitwise said about it sits beside it.
+--
+-- 3. An expense the user paid is matched to the bank, card or cash row it is.
+--    That row then counts as the user's share, and the shared row is hidden.
 
 PRAGMA defer_foreign_keys = ON;
 
@@ -49,12 +52,14 @@ CREATE TABLE shared_groups (
 
 -- `balance` is what the user is owed (above zero) or owes, in hundredths of
 -- the currency. `rate` is shekels for one unit in ten-thousandths (4.2 is
--- 42000), typed by the user; null until then, and always null for ILS.
+-- 42000): `rate` typed by the user, which wins, and `auto_rate` from the
+-- user's own card purchases at the time. Both null for ILS.
 CREATE TABLE shared_currencies (
   account_id INTEGER NOT NULL REFERENCES shared_groups (account_id) ON DELETE CASCADE,
   currency   TEXT NOT NULL,
   balance    INTEGER NOT NULL,
   rate       INTEGER CHECK (rate > 0),
+  auto_rate  INTEGER CHECK (auto_rate > 0),
   PRIMARY KEY (account_id, currency)
 ) STRICT;
 
@@ -75,5 +80,17 @@ CREATE TABLE shared_expenses (
   currency       TEXT NOT NULL,
   cost           INTEGER NOT NULL,
   net            INTEGER NOT NULL,
-  paid           INTEGER
+  paid           INTEGER,
+  -- 'auto': CoinLeak may match it. 'ask': the user undid a match, so only they
+  -- match it. 'own': the user said its payment is not in CoinLeak.
+  matching       TEXT NOT NULL DEFAULT 'auto' CHECK (matching IN ('auto', 'ask', 'own'))
+) STRICT;
+
+-- The bank, card or cash row that is an expense or settle-up from the group.
+-- `counted` is what that row counts as instead of its amount: minus the user's
+-- share, or 0 for a settle-up.
+CREATE TABLE shared_links (
+  bank_id   INTEGER PRIMARY KEY REFERENCES transactions (id) ON DELETE CASCADE,
+  shared_id INTEGER NOT NULL UNIQUE REFERENCES shared_expenses (transaction_id) ON DELETE CASCADE,
+  counted   INTEGER NOT NULL
 ) STRICT;

@@ -1,7 +1,7 @@
 # Spec 65: Shared expenses from Splitwise (F95)
 
-Status: part A built 2026-12-26 on `spec/splitwise`, owner to test. Parts B and
-C are not built.
+Status: parts A and B built 2026-12-26 on `spec/splitwise`, owner to test. Part C
+is not built.
 
 People who share bills see wrong numbers: the one who paid sees the whole
 bill as spending, the others see nothing, and being paid back looks like
@@ -9,17 +9,17 @@ income. CoinLeak should count **my share**.
 
 ## Decided with the owner (2026-12-26)
 
-1. Count my share, not what my bank paid.
-2. An expense I paid links to the bank or card row by itself only when there
-   is one clear match; otherwise CoinLeak asks. Every link shows and can be
-   undone.
-3. Only expenses from the first day of the user's bank history count.
-4. A foreign expense waits, counting as nothing, until the user gives its
-   shekels (built as a rate, see "Foreign expenses").
-5. **Splitwise rows work like every other row**: a category, and money in with
-   a spending category is less spending in it, not income. No special
-   questions. Owing or being owed on Splitwise is fine: my share counts when
-   the expense happened, not when it is settled.
+1. **An expense I paid is matched to the transaction it already is** (bank,
+   card or cash). **An expense someone else paid is added** as a new
+   transaction, with my share. That is the whole feature.
+2. A matched transaction counts as **my share**, not its full amount. So a
+   settle-up counts as neither spending nor income, whichever way it goes.
+3. CoinLeak matches by itself only when there is one clear match; otherwise it
+   asks. Every match shows and can be undone.
+4. Only expenses from the first day of the user's bank history count.
+5. Foreign money is no big deal: what I paid already has shekels from my card.
+   For the rest, one rate per currency and group, taken from my own purchases,
+   and the user can type another. Nothing is looked up online.
 
 ## Three parts, in order
 
@@ -47,30 +47,35 @@ interface SharedExpense {
 
 ## The money model
 
-A Splitwise group is one account of a new kind, `shared`. It never syncs.
-Each expense I am part of is one row in it, with **amount = `net`**.
+A Splitwise group is one account of a new kind, `shared`. It never syncs. Each
+expense I am part of is one row in it, and its amount is minus my share.
 
-| What happened | Bank row | Splitwise row | Counts as |
+| What happened | Bank, card or cash row | Splitwise row | Counts as |
 |---|---|---|---|
-| I paid 600 for electricity, my share is 200 | -600 | +400 | Electricity 200 |
-| Someone else paid 300 for water, my share is 100 | none | -100 | Water 100 |
-| I am paid back 300 | +300 | -300 | neither: both internal |
+| I paid 600 for dinner, my share is 200 | -600, counts as -200 | hidden: it is the same purchase | 200 |
+| Someone else paid 200, my share is 100 | none | -100 | 100 |
+| We settle up: I get 300 | +300, counts as nothing | hidden | neither |
 
-Money in with a spending category is already a refund (`flowOf`), so no
-total, chart or budget changes how it works. The bank row is never changed.
+`shared_links.counted` is what a matched row counts as. `LEDGER_SQL` gives every
+row `counted` (its amount when there is no match), and every sum adds that up. The
+bank row itself is never changed, so the balance check still works.
 
-**Money in on a `shared` account is never income by default.** A row always
-gets a category, in this order:
+Counting the full 600 until friends pay back was considered and dropped: friends
+send the difference after netting what I owe them, so the total ends up too high.
 
-1. set by hand (never changed after),
-2. the category of the bank row it is linked to (part B),
-3. a saved rule,
-4. the category the user chose for that Splitwise category at import,
-5. "Shared expenses", a spending category made at the first import.
+**What a match counts as** (`countedOf`): the row's own shekels times my share
+of what I paid. So a tip on top is split the same way, and so is a card's
+own price for francs.
 
-Steps 2, 4 and 5 run in one pass right after the rules, in the same
-transaction, wherever the rules run. The rules engine clears what it did not
-set, so the pass must always follow it. Test this order.
+**An expense I paid with no match yet** counts as nothing and asks, in Needs
+review, "Which payment was this?": Choose payment, or Not in CoinLeak, which
+counts my share on the Splitwise row. Its payment, if it is here, still counts
+in full, so no spending is hidden.
+
+A shared row always gets a category, in this order: set by hand, a saved rule,
+the one chosen for that Splitwise category at import, "Shared expenses". The last
+two run right after the rules, in the same transaction. A matched row keeps the
+category of the bank row.
 
 ## Part A: import a file
 
@@ -116,21 +121,16 @@ It is text in a `.ts` file because the repo ignores every `.csv`, on purpose.
 - **A `Payment` row is internal**, always: it moves a debt, it is no spending.
   Its text names people, so it is stored as "Settle-up".
 - **A payback written as a normal expense** cannot be told from a purchase one
-  person made for another. It is an ordinary row with a category. If both it
-  and the bank's money in have the same category, they cancel out.
-- The bank side of a settle-up (a Bit transfer, say) still looks like income
-  until part B links it. Giving it a spending category would count the refund
-  twice, because the group's rows already took the others' share off. Until
-  part B the user ignores that bank row; the import's last step says so.
+  person made for another, so it is treated as one.
 
 ### Foreign expenses
 
-A trip can be all foreign, so instead of one amount per row the user types one
-rate per currency and group ("1 CHF = 4.20 shekels"), at import or later on the
-group's card. Without a rate the rows wait and count as nothing. CoinLeak never
-looks up a rate. It is kept in whole ten-thousandths, and each row's shekels
-are rounded to the agora once. A single row cannot have its own shekel amount
-yet (owner to say if it should).
+What I paid abroad takes its shekels from the matched card row. What others
+paid there needs a rate: `shared_currencies.rate`, typed by the user, else
+`auto_rate`, the shekels per unit over all my own purchases in that currency
+from 14 days before the group's first expense in it to 14 days after the last.
+It follows new syncs. With neither, those rows wait and count as nothing. Rates are whole
+ten-thousandths and each row is rounded to the agora once.
 
 ### Importing
 
@@ -155,7 +155,7 @@ An export is always the whole group, so it is compared with what is here:
 - Exactly one left over here and one in the file with the same date and
   description: the same expense, edited. With more than one of either, they
   count as removed and new, never guessed. An edited row changes its amount in
-  place; its note, hand-set category, shekel amount and link stay.
+  place; its note, hand-set category and match stay.
 - Here but not in the file: gone (`gone_at`), in Needs review, as for a
   dropped card charge. Never deleted silently.
 - A row the user emptied from Trash does not come back.
@@ -170,12 +170,12 @@ free number):
   never sync.
 - `shared_groups (account_id, me, start_date, imported_at)`: `me` is the name
   of my own column.
-- `shared_currencies (account_id, currency, balance, rate)`.
+- `shared_currencies (account_id, currency, balance, rate, auto_rate)`.
 - `shared_categories (name, category_id)`; the name `''` is "Shared expenses".
-- `shared_expenses (transaction_id, kind, category, currency, cost, net, paid)`.
-- Part B adds `shared_links`.
+- `shared_expenses (transaction_id, kind, category, currency, cost, net, paid, matching)`.
+- `shared_links (bank_id, shared_id, counted)`, each side at most once.
 
-A row filled by steps 4 and 5 has a category and no `category_source`, so a
+A row filled by the last two steps has a category and no `category_source`, so a
 rule may still take it over (`ledger/shared-categories.ts`, called at the end
 of every rules run). A waiting foreign row has amount 0 and its own currency
 beside it, like a foreign card purchase before the bank knows the shekels.
@@ -191,55 +191,50 @@ the troubleshooting report. A `shared` account never shows a Sync button.
 
 - A card per group on Finance accounts: its name, "You are owed ₪300" or
   "You owe ₪120", when it was last imported, Import again, Remove.
-- Rows in Transactions carry a Splitwise mark and the whole cost: "You owed
-  ₪200 of ₪600", or "Others owed you ₪400 of ₪600".
+- A matched row shows my share, "your share of ₪600.00" under it, and the
+  expense's name on Splitwise. A row others paid says "Your share: ₪100 of ₪200".
+- The group's card says how many of my payments are matched and how many ask.
+- The exported CSV has "Counts as" when that is not the amount.
 - A foreign row without a rate says "Needs an exchange rate"; the group's card
   says how many wait.
 - Remove deletes the group's rows and links after a confirmation that says
   the totals go back to the bank's.
 
-## Part B: links and settle-ups
+## Part B: matching
 
-`shared_links (shared_id, bank_id, state, by_user)`, `state` is `linked` or
-`rejected`. A pair the user undid is `rejected` and is never linked again by
-itself. One bank row links to one Splitwise row at most.
+`ledger/shared-match.ts` runs after every change to the rows (at the end of the
+card bill pass). `import/shared-links.ts` holds what the user decides.
 
-**An expense I paid** looks for a row of money out on a bank, card or cash
-account that equals `paid`, from 14 days before the expense's date to 3 days
-after (people write expenses down late). Not trashed, gone, internal, ignored
-or already linked.
+By itself it matches a row of money the right way on a bank, card or cash
+account, not trashed, dropped, ignored, internal, a possible card bill, an installment
+or matched already:
 
-**A settle-up** looks
-the same way for a row that equals it in the right direction, from 7 days before to 7 days after. When linked, the bank row is
-internal too, with the words "Splitwise settle-up".
+- **An expense I paid**: the same amount, from 14 days before its date to 3
+  days after (people write expenses down late).
+- **A settle-up**: the same amount, from 7 days before to 7 days after.
+- Foreign: the same amount in the same currency (`original_amount`).
+- Only when the expense fits one row and that row fits no other expense.
 
-- Exactly one candidate, and that row is a candidate for nothing else: link.
-- Several, or none for a settle-up: Needs review asks "Which payment was
-  this?" with the candidates, "Another one..." and "It is not in CoinLeak"
-  (paid in cash, say). Until answered, nothing is internal on the bank side.
-- An expense with no candidate is not a question: its numbers are right
-  without a link.
-- A foreign expense I paid, once linked, gets its shekels from the bank row
-  itself: the bank's amount times `net / paid`. A foreign settle-up is linked by
-  hand, since the shekels sent never equal the francs.
-- By hand from either row's menu: Link to..., Undo link. All by keyboard.
+By hand, from the strip or the row's menu: a list of free rows within 45 days, the
+nearest amount first. Undo Splitwise match is in the menu of the matched row; that
+pair, and that expense, is never matched by itself again (`matching = 'ask'`).
 
-Two things already here must agree:
-
-- **Card bills** (`card-bills.ts`) rewrites `internal` on bank rows. A row
-  linked to a settle-up counts as decided there, and undoing the link hands
-  it back.
-- **Paid back** (spec 33) on a settle-up would count the refund twice: refuse
-  it and say why.
+- A settle-up with no match is not a question (it may be cash): it shows as not
+  counted, and its menu can choose the payment.
+- With several payers the file does not say what I paid. The payment does, so
+  such an expense only counts once matched by hand.
+- An expense that leaves the group gives its payment back in full. A dropped
+  payment frees its expense. A trashed payment keeps its match, so neither counts.
+- A matched settle-up is internal by its match, so card bills never decide it.
 
 ## Tests
 
-- The table above as a test: Electricity 200, Water 100, no income, balance 0.
+- The table above as a test: 300 spent, no income.
 - The import: same file twice changes nothing; an edited, a removed and a
   duplicated expense; two payers; dollars; before the start date; a file with
   a broken row changes nothing.
 - A settle-up is internal and stores no name; two currencies, each with a total.
-- The category order, after each thing that reruns rules.
+- A category after each thing that reruns rules.
 - Links: one match, two matches, two expenses competing for one row, undo
   then import again, a settle-up and a card bill of the same amount.
 - Removing a group puts every total back exactly.
@@ -248,7 +243,7 @@ Two things already here must agree:
 ## Not here
 
 Writing to Splitwise, splitting a row inside CoinLeak, showing who owes what
-per person, exchange rates, and importing a bank's or card's own file (its
+per person, looking up exchange rates, and importing a bank's or card's own file (its
 own spec: the same purchase from a file and from a sync must not count twice).
 
 ## Part C: without exporting by hand (not decided)
@@ -268,9 +263,9 @@ only the two calls that read (`get_current_user`, `get_expenses`), the key
 encrypted by the system's key store and refused when there is none, kept on
 this computer and never in the `.coinleak` file, and a Forget key button.
 
-## Known limits of part A
+## Known limits
 
 - An expense where I paid exactly my own share looks like one I am not in, and
-  is left out. Its total is right either way.
-- A settle-up's bank line still counts until part B; the group's card says to
-  ignore it.
+  is left out. Its payment counts in full, which is my share.
+- A purchase paid in installments is several bank rows; only one can be matched.
+- One bank transfer that settles two groups can be matched to only one of them.

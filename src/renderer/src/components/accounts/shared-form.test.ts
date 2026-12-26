@@ -5,7 +5,7 @@ import { groupNameOf, inputOf, isBadRate, looksLikeOtherGroup, parseRate, rateTe
 const FILE: SharedFile = {
   people: ["Dana Test", "Omer Sample"],
   categories: [{ name: "Hotel", categoryId: 4 }, { name: "Taxi", categoryId: null }],
-  currencies: ["CHF"],
+  currencies: [{ currency: "CHF", autoRate: null }],
   bankStart: "2026-01-01",
 };
 const GROUP: SharedGroup = {
@@ -15,7 +15,9 @@ const GROUP: SharedGroup = {
   startDate: "2026-01-01",
   importedAt: "2026-02-01T00:00:00Z",
   rowCount: 3,
-  currencies: [{ currency: "CHF", balance: 0, rate: 42_500, waiting: 0 }],
+  matched: 1,
+  asking: 0,
+  currencies: [{ currency: "CHF", balance: 0, rate: 42_500, autoRate: null, waiting: 0 }],
 };
 const COUNTS = { added: 0, changed: 0, removed: 0, same: 0, beforeStart: 0, notInvolving: 0, waiting: 0, startDate: "2026-01-01" };
 

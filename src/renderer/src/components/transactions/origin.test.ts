@@ -7,7 +7,7 @@ const row = (patch: Partial<TransactionRow>): TransactionRow => ({
   accountId: 1,
   date: "2026-11-01",
   processedDate: null,
-  amount: -1000,
+  amount: -1000, counted: -1000,
   originalAmount: null,
   originalCurrency: null,
   description: "Shop",

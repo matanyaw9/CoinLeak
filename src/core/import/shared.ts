@@ -4,12 +4,12 @@
 
 import { createHash } from "node:crypto";
 import type {
-  Agorot,
   IsoDate,
   SharedFile,
   SharedGroup,
   SharedImportCounts,
   SharedImportInput,
+  SharedImportResult,
 } from "@shared/types";
 import { CodedError } from "@shared/errors";
 import { DESCRIPTION_MAX } from "@shared/limits";
@@ -17,6 +17,7 @@ import { transaction, type Db } from "../db";
 import { isIsoDate } from "../ledger/dates";
 import { normalizeDescription, SequenceCounter } from "../ledger/dedup";
 import { setSharedCategories } from "../ledger/shared-categories";
+import { autoRate, RATE_ONE, settleShared } from "../ledger/shared-match";
 import { check, isId } from "../ledger/validate";
 import { applyRulesInTransaction } from "../rules/engine";
 import { readSplitwise, type SharedExpense } from "./splitwise";
@@ -27,8 +28,6 @@ export const GROUP_NAME_MAX = 60;
 /** What a settle-up is called here: Splitwise's own text names people. */
 export const SETTLE_UP = "Settle-up";
 const SHEKEL = "ILS";
-/** A rate is kept in ten-thousandths. */
-const RATE_ONE = 10_000;
 /** 1,000 shekels for one unit; anything above is a typing mistake. */
 const RATE_MAX = 1_000 * RATE_ONE;
 
@@ -47,7 +46,10 @@ export function readSharedFile(db: Db, text: string): SharedFile {
   return {
     people: file.people,
     categories: [...names].sort().map((name) => ({ name, categoryId: chosen.get(name) ?? sameNameCategory(db, name) })),
-    currencies: [...new Set(all.map((e) => e.currency))].filter((c) => c !== SHEKEL).sort(),
+    currencies: [...new Set(all.map((e) => e.currency))]
+      .filter((c) => c !== SHEKEL)
+      .sort()
+      .map((currency) => ({ currency, autoRate: rateFor(db, currency, all) })),
     bankStart: bankStart(db),
   };
 }
@@ -56,6 +58,14 @@ function parse(text: unknown): ReturnType<typeof readSplitwise> {
   check(typeof text === "string");
   if (text.length > SHARED_FILE_MAX) throw new CodedError("FILE_NOT_SPLITWISE");
   return readSplitwise(text);
+}
+
+/** What the user's own purchases say about a currency, around the days of these expenses in it. */
+function rateFor(db: Db, currency: string, expenses: SharedExpense[]): number | null {
+  const days = expenses.filter((e) => e.currency === currency).map((e) => e.date).sort();
+  const [first] = days;
+  const last = days.at(-1);
+  return first === undefined || last === undefined ? null : autoRate(db, currency, first, last);
 }
 
 function sameNameCategory(db: Db, name: string): number | null {
@@ -111,7 +121,7 @@ export function previewSharedImport(db: Db, input: SharedImportInput): SharedImp
   return plan(db, checkInput(db, input)).counts;
 }
 
-export function importShared(db: Db, raw: SharedImportInput, now = new Date()): SharedImportCounts & { accountId: number } {
+export function importShared(db: Db, raw: SharedImportInput, now = new Date()): SharedImportResult {
   const input = checkInput(db, raw);
   const at = now.toISOString();
   return transaction(db, () => {
@@ -123,10 +133,10 @@ export function importShared(db: Db, raw: SharedImportInput, now = new Date()): 
     ).run(accountId, input.me, p.start, at);
     saveCurrencies(db, accountId, p.balances, input.rates);
     saveRows(db, accountId, p, at);
-    updateAmounts(db, accountId, at);
+    settleShared(db);
     applyRulesInTransaction(db, "all", now);
     setSharedCategories(db, input.categories);
-    return { ...p.counts, accountId };
+    return { ...p.counts, accountId, ...matchCounts(db, accountId) };
   });
 }
 
@@ -217,11 +227,14 @@ function plan(db: Db, input: SharedImportInput): Plan {
       same: same.filter((r) => !r.gone).length,
       beforeStart: mine.length - counted.length,
       notInvolving: file.notInvolving(input.me),
-      waiting: rows.filter((r) => r.currency !== SHEKEL && r.kind === "expense" && !rates.get(r.currency)).length,
+      waiting: rows.filter((r) => needsRate(r) && !(rates.get(r.currency) ?? rateFor(db, r.currency, rows))).length,
       startDate: start,
     },
   };
 }
+
+/** What someone else paid abroad. What the user paid has the shekels of its own payment. */
+const needsRate = (e: SharedExpense): boolean => e.currency !== SHEKEL && e.kind === "expense" && e.net < 0;
 
 /** The bank history may reach further back later; it never moves forward on its own. */
 function startDate(db: Db, accountId: number | null, chosen: IsoDate | null): IsoDate {
@@ -328,55 +341,15 @@ function saveRows(db: Db, accountId: number, p: Plan, at: string): void {
     saveFacts(id, row);
   }
 
-  // The amount follows in `updateAmounts`. A settle-up moves a debt, so it is internal.
+  // The amount, and whether it counts, follow in `settleShared`.
   const insert = db.prepare(
-    `INSERT INTO transactions (account_id, date, amount, description, status, internal, dedup_hash, dedup_seq, created_at, updated_at)
-     VALUES (?, ?, 0, ?, 'completed', ?, ?, ?, ?, ?)`,
+    `INSERT INTO transactions (account_id, date, amount, description, status, dedup_hash, dedup_seq, created_at, updated_at)
+     VALUES (?, ?, 0, ?, 'completed', ?, ?, ?, ?)`,
   );
   for (const row of p.add) {
-    const { lastInsertRowid } = insert.run(accountId, row.date, row.description, row.kind === "payment" ? 1 : 0, row.hash, row.seq, at, at);
+    const { lastInsertRowid } = insert.run(accountId, row.date, row.description, row.hash, row.seq, at, at);
     saveFacts(Number(lastInsertRowid), row);
   }
-}
-
-/**
- * Every row's shekels from its Splitwise numbers and the group's rates. A
- * foreign row without a rate is 0 and keeps its own currency beside it, as a
- * card's foreign purchase does before the bank knows the shekels.
- */
-function updateAmounts(db: Db, accountId: number, at: string): void {
-  const rows = db
-    .prepare(
-      `SELECT t.id, t.amount, t.original_currency, t.original_amount, s.net, s.currency, c.rate
-       FROM transactions t JOIN shared_expenses s ON s.transaction_id = t.id
-         LEFT JOIN shared_currencies c ON c.account_id = t.account_id AND c.currency = s.currency
-       WHERE t.account_id = ?`,
-    )
-    .all(accountId) as unknown as {
-    id: number;
-    amount: Agorot;
-    original_currency: string | null;
-    original_amount: number | null;
-    net: number;
-    currency: string;
-    rate: number | null;
-  }[];
-  const update = db.prepare("UPDATE transactions SET amount = ?, original_amount = ?, original_currency = ?, updated_at = ? WHERE id = ?");
-  for (const r of rows) {
-    const foreign = r.currency !== SHEKEL;
-    const amount = foreign ? toShekels(r.net, r.rate) : r.net;
-    const original = foreign ? r.net : null;
-    const currency = foreign ? r.currency : null;
-    if (r.amount === amount && r.original_amount === original && r.original_currency === currency) continue;
-    update.run(amount, original, currency, at, r.id);
-  }
-}
-
-/** Rounded away from zero at the half, the same for money in and out. */
-export function toShekels(net: number, rate: number | null): Agorot {
-  if (rate === null) return 0;
-  const size = Math.round((Math.abs(net) * rate) / RATE_ONE);
-  return net < 0 && size > 0 ? -size : size;
 }
 
 // ---- The groups ----
@@ -390,9 +363,9 @@ export function listSharedGroups(db: Db): SharedGroup[] {
     )
     .all() as { id: number; name: string; me: string; start_date: IsoDate; imported_at: string; n: number }[];
   const currencies = db.prepare(
-    `SELECT c.currency, c.balance, c.rate,
+    `SELECT c.currency, c.balance, c.rate, c.auto_rate AS autoRate,
        (SELECT COUNT(*) FROM transactions t JOIN shared_expenses s ON s.transaction_id = t.id
-        WHERE t.account_id = c.account_id AND s.currency = c.currency AND s.kind = 'expense'
+        WHERE t.account_id = c.account_id AND s.currency = c.currency AND s.kind = 'expense' AND s.net < 0
           AND t.trashed_at IS NULL AND t.gone_at IS NULL) AS expenses
      FROM shared_currencies c WHERE c.account_id = ? ORDER BY c.currency <> 'ILS', c.currency`,
   );
@@ -403,16 +376,29 @@ export function listSharedGroups(db: Db): SharedGroup[] {
     startDate: g.start_date,
     importedAt: g.imported_at,
     rowCount: g.n,
-    currencies: (currencies.all(g.id) as { currency: string; balance: number; rate: number | null; expenses: number }[]).map((c) => ({
+    ...matchCounts(db, g.id),
+    currencies: (currencies.all(g.id) as { currency: string; balance: number; rate: number | null; autoRate: number | null; expenses: number }[]).map((c) => ({
       currency: c.currency,
       balance: c.balance,
       rate: c.rate,
-      waiting: c.currency !== SHEKEL && c.rate === null ? c.expenses : 0,
+      autoRate: c.autoRate,
+      waiting: c.currency !== SHEKEL && c.rate === null && c.autoRate === null ? c.expenses : 0,
     })),
   }));
 }
 
-/** Shekels for one unit of a group's currency; null takes the rate away and its rows wait again. */
+/** Of the expenses the user paid: how many have their payment, and how many ask for it. */
+function matchCounts(db: Db, accountId: number): { matched: number; asking: number } {
+  return db
+    .prepare(
+      `SELECT COUNT(l.bank_id) AS matched, COUNT(*) FILTER (WHERE l.bank_id IS NULL AND s.matching <> 'own') AS asking
+       FROM shared_expenses s JOIN transactions t ON t.id = s.transaction_id LEFT JOIN shared_links l ON l.shared_id = t.id
+       WHERE t.account_id = ? AND s.kind = 'expense' AND s.net > 0 AND t.trashed_at IS NULL AND t.gone_at IS NULL AND t.excluded = 0`,
+    )
+    .get(accountId) as { matched: number; asking: number };
+}
+
+/** Shekels for one unit of a group's currency; null goes back to the rate of the user's own purchases, if any. */
 export function setSharedRate(db: Db, accountId: number, currency: string, rate: number | null, now = new Date()): null {
   check(isId(accountId) && isCurrency(currency) && isRate(rate));
   return transaction(db, () => {
@@ -420,7 +406,7 @@ export function setSharedRate(db: Db, accountId: number, currency: string, rate:
       .prepare("UPDATE shared_currencies SET rate = ? WHERE account_id = ? AND currency = ?")
       .run(rate, accountId, currency);
     check(Number(changes) === 1);
-    updateAmounts(db, accountId, now.toISOString());
+    settleShared(db);
     // A rule may look at the amount.
     applyRulesInTransaction(db, "all", now);
     return null;

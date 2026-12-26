@@ -136,7 +136,8 @@ export function seedDemo(db: Db, today: Date): void {
   addBudgets(db, todayIso);
 }
 
-/** spec 65: a flat shared through Splitwise. One bill the user paid, some others did, one abroad, one settle-up. */
+/** spec 65: a flat shared through Splitwise. One bill the user paid is on their card, one
+ *  asks for its payment, some others paid, one abroad, one settle-up. */
 function addSharedFlat(db: Db, today: IsoDate, now: Date): void {
   const [me, a, b] = ["Dana Demo", "Omer Demo", "Rona Demo"];
   const day = (ago: number) => toIsoDate(dayNumber(today) - ago);
@@ -147,11 +148,22 @@ function addSharedFlat(db: Db, today: IsoDate, now: Date): void {
     `${day(6)},ירקות לדירה,Groceries,96.00,ILS,-32.00,-32.00,64.00`,
     `${day(2)},Airbnb,Hotel,240.00,EUR,-80.00,160.00,-80.00`,
   ];
+  // The home insurance on the card is for the whole flat.
+  const [insurance] = listTransactions(db, { search: "הראל ביטוח", to: day(1) });
+  if (insurance) {
+    const each = Math.floor(-insurance.amount / 3);
+    const net = [2 * each, -each, -each].map((n) => (n / 100).toFixed(2));
+    lines.push(`${insurance.date},ביטוח דירה,Home - Other,${(-insurance.amount / 100).toFixed(2)},ILS,${net.join(",")}`);
+  }
+  const total = (currency: string): string => {
+    const mine = lines.map((l) => l.split(",")).filter((l) => l[4] === currency);
+    return [5, 6, 7].map((i) => (mine.reduce((sum, l) => sum + Math.round(Number(l[i]) * 100), 0) / 100).toFixed(2)).join(",");
+  };
   const text = [
     `Date,Description,Category,Cost,Currency,${me},${a},${b}`,
     ...lines,
-    `${today},Total balance, , ,ILS,-192.00,258.00,-66.00`,
-    `${today},Total balance, , ,EUR,-80.00,160.00,-80.00`,
+    `${today},Total balance, , ,ILS,${total("ILS")}`,
+    `${today},Total balance, , ,EUR,${total("EUR")}`,
   ].join("\n");
   const categories = [
     { name: "TV/Phone/Internet", categoryId: categoryId(db, "Subscriptions") },

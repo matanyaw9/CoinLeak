@@ -214,7 +214,8 @@ function pickFields(row: StoredRow): RuleFields {
 
 export function loadRows(db: Db, scope: RuleScope): StoredRow[] {
   const select = `SELECT id, account_id, amount, description, memo, category_id, category_source, excluded,
-    excluded_source, rule_id FROM transactions WHERE trashed_at IS NULL`;
+    excluded_source, rule_id FROM transactions WHERE trashed_at IS NULL
+    AND id NOT IN (SELECT shared_id FROM shared_links)`;
   if (scope === "all") return db.prepare(`${select} ORDER BY id`).all() as unknown as StoredRow[];
   if ("runId" in scope) {
     return db.prepare(`${select} AND sync_run_id = ? ORDER BY id`).all(scope.runId) as unknown as StoredRow[];

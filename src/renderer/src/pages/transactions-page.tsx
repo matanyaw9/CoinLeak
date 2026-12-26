@@ -77,6 +77,7 @@ import { DayHeader, SelectBox } from "@/components/transactions/day-header";
 import { rowMenu, sharedPaidWith, type RowMenuActions } from "@/components/transactions/row-menu-entries";
 import { offerRule } from "@/components/transactions/rule-offer";
 import { useDemoShot } from "@/components/transactions/demo-shot";
+import { SharedPaymentDialog, useSharedPayment } from "@/components/transactions/shared-payment";
 import { ManualDialog, announceCash } from "@/components/transactions/manual-dialog";
 
 const failed = (e: unknown) => showFailure(e, s.errors.failed.update);
@@ -126,7 +127,8 @@ export function TransactionsPage() {
   const tx = useTransactions(filter);
   const bills = useTransactions({ ...filter, hideInternal: undefined, sort: undefined, flows: ["internal"] });
   const hasSettleUps = bills.data?.rows.some((row) => row.shared) ?? false;
-  const billCount = view.flows.length ? 0 : (bills.data?.rows.length ?? 0);
+  // A Splitwise expense that asks for its payment always shows, so it is not one of the hidden.
+  const billCount = view.flows.length ? 0 : (bills.data?.rows.filter((row) => row.flags.length === 0).length ?? 0);
   const rows = useMemo(() => tx.data?.rows ?? [], [tx.data]);
   const byDay = groupsByDay(view.sort);
   const groups = useMemo(
@@ -243,6 +245,7 @@ export function TransactionsPage() {
   };
   const onRowCategory = (row: Row, c: Category | null) => categorize([row.id], c, row);
 
+  const payment = useSharedPayment();
   const menuActions: RowMenuActions = {
     makeRule: (targets) => void makeRule(targets),
     addKnownPlace,
@@ -252,6 +255,8 @@ export function TransactionsPage() {
     setIgnored: rowActions.setIgnored,
     setGoneCounted: rowActions.setGoneCounted,
     trash: rowActions.trash,
+    choosePayment: payment.ask,
+    unmatch: payment.unmatch,
     clearSelection: selection.clear,
   };
   const menuFor = (row: Row) => rowMenu(row, menuTargets(row, selected, rows), index, menuActions);
@@ -265,6 +270,7 @@ export function TransactionsPage() {
     openNote: setNoteRow,
     openCash: () => setCashForm({ open: true, row: null, date: null }),
     countDropped: (row) => rowActions.setGoneCounted([row], true),
+    choosePayment: payment.ask,
   });
 
   const setView = (next: ListView) => setParams((p) => writeView(p, next), { replace: true });
@@ -444,11 +450,13 @@ export function TransactionsPage() {
                       review={{
                         reviewing: review,
                         kept: kept.has(row.id),
-                        busy: actions.busy(row) || (row.dropped && rowActions.busy),
+                        busy: actions.busy(row) || (row.dropped && rowActions.busy) || (row.shared !== undefined && payment.busy),
                         onCount: (r) => rowActions.setGoneCounted([r], true),
                         onAnswer: actions.answer,
                         onDelete: actions.remove,
                         onKeep: actions.keep,
+                        onChoosePayment: payment.ask,
+                        onOwnPayment: payment.own,
                       }}
                       roving={item(position.get(row.id) ?? 0)}
                     />
@@ -489,6 +497,7 @@ export function TransactionsPage() {
         onShow={showCash}
         index={index}
       />
+      <SharedPaymentDialog payment={payment} accountById={accountById} />
     </Page>
   );
 }

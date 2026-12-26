@@ -42,7 +42,8 @@ export type CategorySource = "user" | "rule";
 export type Flow = "spending" | "income" | "refund" | "internal" | "excluded" | "gone" | "trashed" | "transfer";
 
 /** Why a row needs a human look. */
-export type ReviewFlag = "uncategorized" | "possible_card_bill" | "gone";
+/** `shared_payment`: an expense the user paid on Splitwise, whose payment is not known yet (spec 65). */
+export type ReviewFlag = "uncategorized" | "possible_card_bill" | "gone" | "shared_payment";
 
 /** Why a "card bill?" line paired with no card row (spec 61). `accountId` is the card it speaks of. */
 export type CardBillReason =
@@ -113,6 +114,8 @@ export interface TransactionRow {
   processedDate: IsoDate | null;
   /** 0 on a pending foreign row means the shekel amount is not known yet; `originalAmount` holds the real one. */
   amount: Agorot;
+  /** What every sum adds up: `amount`, or the user's share when the row has a `match` (spec 65). */
+  counted: Agorot;
   originalAmount: Agorot | null;
   originalCurrency: string | null;
   description: string;
@@ -136,6 +139,8 @@ export interface TransactionRow {
   source?: TxnSource;
   /** spec 65: the row is an expense or settle-up from a Splitwise group. */
   shared?: SharedRowInfo;
+  /** spec 65: the Splitwise expense or settle-up this payment is. The row then counts as `counted`, not `amount`. */
+  match?: SharedMatchInfo;
   /** spec 20: a bank cash withdrawal counted as money moved into the cash wallet. Set by core. */
   movedToCash?: boolean;
   /** A card bill: the card account it pays (matched), or the one card a "card bill?" line can be for, or null. Set by core. */
@@ -1191,6 +1196,15 @@ export interface SharedRowInfo {
   cost: number;
   /** What the user paid minus their share: above zero, others owe them. */
   net: number;
+  /** False when several people paid: the file does not say the user's share. */
+  shareKnown: boolean;
+}
+
+export interface SharedMatchInfo {
+  group: string;
+  kind: "expense" | "payment";
+  description: string;
+  date: IsoDate;
 }
 
 /** What is in a Splitwise export, before the user said which person they are. */
@@ -1199,7 +1213,11 @@ export interface SharedFile {
   /** Splitwise's categories in it, each with the category chosen before, or one of the same name. */
   categories: { name: string; categoryId: number | null }[];
   /** Currencies other than the shekel. */
-  currencies: string[];
+  currencies: {
+    currency: string;
+    /** From the user's own purchases in it around those days; null with none. */
+    autoRate: number | null;
+  }[];
   /** The first day of the bank history; null when there is none and the user picks a day. */
   bankStart: IsoDate | null;
 }
@@ -1227,9 +1245,16 @@ export interface SharedImportCounts {
   /** Left out: before `startDate`. */
   beforeStart: number;
   notInvolving: number;
-  /** Foreign expenses that count as nothing until their currency has a rate. */
+  /** Foreign expenses others paid, that count as nothing until their currency has a rate. */
   waiting: number;
   startDate: IsoDate;
+}
+
+export interface SharedImportResult extends SharedImportCounts {
+  accountId: number;
+  /** Of the expenses the user paid: matched to their payment, or asking for it. */
+  matched: number;
+  asking: number;
 }
 
 export interface SharedGroup {
@@ -1241,11 +1266,17 @@ export interface SharedGroup {
   /** ISO UTC. */
   importedAt: string;
   rowCount: number;
+  /** Of the expenses the user paid: matched to their payment, or asking for it. */
+  matched: number;
+  asking: number;
   currencies: {
     currency: string;
     /** Above zero: others owe the user. Hundredths of `currency`. */
     balance: number;
+    /** Typed by the user; wins over `autoRate`. */
     rate: number | null;
+    /** From the user's own purchases in it at the time. */
+    autoRate: number | null;
     /** Expenses that wait for a rate. */
     waiting: number;
   }[];

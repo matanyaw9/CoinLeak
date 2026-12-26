@@ -43,7 +43,7 @@ import {
   suggestRule,
   updateRule,
 } from "@core/rules";
-import { importShared, listSharedGroups, previewSharedImport, readSharedFile, removeSharedGroup, setSharedRate } from "@core/import";
+import { importShared, linkShared, listSharedGroups, previewSharedImport, readSharedFile, removeSharedGroup, setSharedOwn, setSharedRate, sharedCandidates, unlinkShared } from "@core/import";
 import { getSetting, setSetting } from "@core/settings";
 import { CodedError } from "@shared/errors";
 import type { DevBuild } from "@shared/types";
@@ -257,6 +257,10 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     "shared:preview": (input) => previewSharedImport(getDb(), input),
     "shared:import": (input) => importShared(getDb(), input),
     "shared:setRate": ({ accountId, currency, rate }) => setSharedRate(getDb(), accountId, currency, rate),
+    "shared:candidates": ({ id }) => sharedCandidates(getDb(), id),
+    "shared:link": ({ id, bankId }) => linkShared(getDb(), id, bankId),
+    "shared:unlink": ({ bankId }) => unlinkShared(getDb(), bankId),
+    "shared:setOwn": ({ id, own }) => setSharedOwn(getDb(), id, own),
     "shared:remove": ({ accountId }) => removeSharedGroup(getDb(), accountId),
     // spec 24
     "accounts:balanceChecks": () => balanceChecks(getDb()),
