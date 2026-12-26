@@ -13,8 +13,11 @@ income. CoinLeak should count **my share**.
    is one clear match; otherwise CoinLeak asks. Every link shows and can be
    undone.
 3. Only expenses from the first day of the user's bank history count.
-4. A foreign expense waits, counting as nothing, until the user types its
-   shekel amount.
+4. A foreign expense waits, counting as nothing, until it has a shekel amount.
+5. **Splitwise rows work like every other row**: a category, and money in with
+   a spending category is less spending in it, not income. No special
+   questions. Owing or being owed on Splitwise is fine: my share counts when
+   the expense happened, not when it is settled.
 
 ## Three parts, in order
 
@@ -72,23 +75,21 @@ set, so the pass must always follow it. Test this order.
 ### The file
 
 Splitwise's website has "Export as spreadsheet" in a group's settings.
-Checked against a real export on 2026-12-26 (format only; nothing from it is
+Checked against two real exports on 2026-12-26 (format only; nothing from it is
 in this repo):
 
 - UTF-8, no BOM, LF line ends, dates as `2026-03-05`, oldest first.
 - `Date,Description,Category,Cost,Currency`, then one column per person: what
   they paid minus their share. Each expense row adds up to zero.
 - Empty lines after the header and around the last row.
-- The last row is `Total balance`, with a single space as category and cost;
-  each person's column adds up to it exactly.
+- The file ends with one `Total balance` row per currency, with a single space
+  as category and cost; each person's column adds up to it exactly. Totals are
+  known by their empty cost, not their words, which may be translated.
 - Category names are Splitwise's own, in English ("TV/Phone/Internet").
 - Two different expenses can share a date and a description.
-- **Settle-ups are not marked.** No row had a payment category or wording. See
-  "Paybacks".
-
-Not seen yet, so read with care: other currencies, and a settle-up made with
-Splitwise's own "Settle up" button. A row with the category `Payment` is taken
-as a settle-up if one ever comes.
+- A settle-up made with the Settle up button has the category `Payment` and
+  the text "<name> paid <name>".
+- One file can mix currencies, row by row.
 
 The sample for tests is `src/core/testing/splitwise.ts`: made up, same layout.
 It is text in a `.ts` file because the repo ignores every `.csv`, on purpose.
@@ -103,25 +104,30 @@ It is text in a `.ts` file because the repo ignores every `.csv`, on purpose.
 - `paid`: when I am the only one with a positive number, I paid the whole
   cost. Otherwise null.
 - A file that is not a Splitwise export, or has one bad row, is refused whole
-  (`NOT_SPLITWISE_FILE`) and changes nothing. Limit: 5 MB.
+  (`FILE_NOT_SPLITWISE`) and changes nothing. Limit: 5 MB.
 - Each person's column must add up to the last row's total for it, and each
   expense row must add up to zero to within one agora. If not, refuse.
 
-### Paybacks
+### Settle-ups and paybacks
 
-A row that moves the whole cost from one person to one other can be a payback,
-or a purchase one made for the other. The file cannot tell. What it means for
-me depends on the side I am on:
+- **A `Payment` row is internal**, always: it moves a debt, it is no spending.
+  Its text names people, so it is stored as "Settle-up".
+- **A payback written as a normal expense** cannot be told from a purchase one
+  person made for another. It is an ordinary row with a category. If both it
+  and the bank's money in have the same category, they cancel out.
+- The bank side of a settle-up (a Bit transfer, say) still looks like income
+  until part B links it. Giving it a spending category would count the refund
+  twice, because the group's rows already took the others' share off. Until
+  part B the user ignores that bank row; the import's last step says so.
 
-- **I paid it all (`net = cost`)**: no question. My bank has the money going
-  out and this row brings the same back, so it is never my spending.
-- **The other paid it all (`net = -cost`)**: either they bought something for
-  me (my spending) or they paid me back (not spending, and the money in at my
-  bank is not income). It counts as spending and waits in Needs review: "Did
-  they buy you something, or pay you back?" The answer "Paid me back" makes
-  the row internal by the user, which survives every later import.
+### Foreign expenses
 
-Part B answers by itself when the bank shows the same amount coming in.
+A trip can be all foreign, so typing every amount is too much work. Proposed,
+**not decided**: one rate per currency and group ("1 CHF = 4.20 shekels"),
+typed by the user at import and changeable later, and any single row can get
+its own shekel amount. Without a rate its rows wait and count as nothing.
+CoinLeak never looks up a rate. The rate is kept as a whole number of
+ten-thousandths, and a row's shekels are rounded to the agora once.
 
 ### Importing
 
@@ -146,7 +152,7 @@ An export is always the whole group, so it is compared with what is here:
 - Exactly one left over here and one in the file with the same date and
   description: the same expense, edited. With more than one of either, they
   count as removed and new, never guessed. An edited row changes its amount in
-  place; its note, hand-set category, payback answer and link stay.
+  place; its note, hand-set category, shekel amount and link stay.
 - Here but not in the file: gone (`gone_at`), in Needs review, as for a
   dropped card charge. Never deleted silently.
 - A row the user emptied from Trash does not come back.
@@ -160,10 +166,12 @@ Next free migration number (spec 62 also adds one):
   `sync_enabled = 0`, `balance` = my total from the file's last row.
 - `shared_groups (account_id, me, start_date)`: `me` is my column's name.
 - `shared_categories (name, category_id)`.
-- `shared_amounts (transaction_id, amount)`: shekels typed for a foreign row.
+- `shared_amounts (transaction_id, amount)`: shekels typed for a foreign row,
+  and `shared_rates (account_id, currency, rate)`, if the proposal is taken.
 - `shared_links`, for part B.
 
-**Other people's names are never stored or logged.** Logs get counts only.
+**Other people's names are not stored**: not the columns, not a settle-up's
+text. An expense's own description is kept as written. Logs get counts only.
 
 Every place that reads `accounts.kind` or says `kind <> 'cash'` is checked:
 the accounts list, balances, restore, CSV export, card bills, the sync panel,
@@ -190,16 +198,19 @@ account that equals `paid`, from 14 days before the expense's date to 3 days
 after (people write expenses down late). Not trashed, gone, internal, ignored
 or already linked.
 
-**A payback** (a row where the other paid it all, or a marked settle-up) looks
+**A settle-up** looks
 the same way for a row that equals it in the right direction, from 7 days before to 7 days after. When linked, the bank row is
 internal too, with the words "Splitwise settle-up".
 
 - Exactly one candidate, and that row is a candidate for nothing else: link.
-- Several, or none for a row the user said is a payback: Needs review asks "Which payment was
+- Several, or none for a settle-up: Needs review asks "Which payment was
   this?" with the candidates, "Another one..." and "It is not in CoinLeak"
   (paid in cash, say). Until answered, nothing is internal on the bank side.
 - An expense with no candidate is not a question: its numbers are right
   without a link.
+- A foreign expense I paid, once linked, gets its shekels from the bank row
+  itself: the bank's amount times `net / paid`. A foreign settle-up is linked by
+  hand, since the shekels sent never equal the francs.
 - By hand from either row's menu: Link to..., Undo link. All by keyboard.
 
 Two things already here must agree:
@@ -216,12 +227,12 @@ Two things already here must agree:
 - The import: same file twice changes nothing; an edited, a removed and a
   duplicated expense; two payers; dollars; before the start date; a file with
   a broken row changes nothing.
-- Paybacks: both sides, both answers, and the answer kept after importing again.
+- A settle-up is internal and stores no name; two currencies, each with a total.
 - The category order, after each thing that reruns rules.
 - Links: one match, two matches, two expenses competing for one row, undo
   then import again, a settle-up and a card bill of the same amount.
 - Removing a group puts every total back exactly.
-- No other person's name in the database or the log.
+- No person's column name or settle-up text in the database or the log.
 
 ## Not here
 

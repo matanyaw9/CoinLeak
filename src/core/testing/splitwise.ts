@@ -16,3 +16,15 @@ export const SPLITWISE_CSV = `Date,Description,Category,Cost,Currency,Dana Test,
 2026-01-31,Total balance, , ,ILS,390.00,365.01,-755.01
 
 `;
+
+/** Two currencies in one file, and settle-ups made with the Settle up button. */
+export const SPLITWISE_TRIP_CSV = `Date,Description,Category,Cost,Currency,Dana Test,Omer Sample
+
+2026-02-01,Hotel,Hotel,200.00,CHF,100.00,-100.00
+2026-02-02,Dinner,Dining out,80.00,EUR,-40.00,40.00
+2026-02-05,Omer S. paid Dana T.,Payment,100.00,CHF,-100.00,100.00
+
+2026-02-28,Total balance, , ,CHF,0.00,0.00
+2026-02-28,Total balance, , ,EUR,-40.00,40.00
+
+`;
