@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { TransactionRow } from "@shared/types";
 import { openDatabase, type Db } from "../db";
 import { balanceChecks, budgetPlan, budgetStatus, getCashWallet, listAccounts, listCategories, listTransactions, monthSummary } from "../ledger";
+import { listSharedGroups } from "../import";
 import { listRules } from "../rules";
 import { seedDemo } from "./seed";
 
@@ -21,6 +22,14 @@ const visible = (rows: TransactionRow[]) => rows.map(({ id, description, amount,
 }));
 
 describe("seedDemo", () => {
+  it("has a Splitwise group with a refund, a settle-up and a row waiting for a rate (spec 65)", () => {
+    const db = seeded();
+    const [group] = listSharedGroups(db);
+    expect(group?.currencies.map((c) => [c.currency, c.waiting])).toEqual([["ILS", 0], ["EUR", 1]]);
+    const rows = listTransactions(db, { accountIds: [group?.accountId as number] });
+    expect(rows.map((r) => r.flow)).toEqual(["spending", "spending", "spending", "refund", "internal"]);
+  });
+
   it("gives the same rows for the same date", () => {
     const a = listTransactions(seeded(), {});
     const b = listTransactions(seeded(), {});

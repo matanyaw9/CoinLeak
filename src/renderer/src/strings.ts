@@ -568,6 +568,9 @@ export const s = {
   cardBills: {
     show: (n: number) => (n === 1 ? "Show 1 card bill" : `Show ${n} card bills`),
     hide: "Hide card bills",
+    // spec 65: settle-ups from Splitwise do not count either.
+    showWithSettleUps: (n: number) => `Show ${n} not counted (card bills, settle-ups)`,
+    hideWithSettleUps: "Hide card bills and settle-ups",
     hint: "Bank lines that pay a card you track. They never count: the card's own purchases do.",
   },
   trash: {
@@ -940,6 +943,75 @@ export const s = {
     cleared: "Note cleared",
     tooLong: (max: number) => `At most ${max} characters`,
   },
+  // spec 65: shared expenses from Splitwise
+  shared: {
+    title: "Shared expenses",
+    body: "Drop a Splitwise export here to count only your share.",
+    drop: "Drop the file to read it",
+    howTo: "On the Splitwise website, open a group, then its settings, and choose Export as spreadsheet.",
+    choose: "Choose file",
+    importTitle: "Import from Splitwise",
+    importBody: "Nothing is saved until you press Import. The file stays on this computer.",
+    whoAreYou: "Which one is you?",
+    groupName: "Group name",
+    groupKnown: "You imported this group before. It will be updated.",
+    groupNew: "A new group. To update one you already have, use its exact name.",
+    startDate: "Count expenses from",
+    startDateHint: "There are no bank transactions here yet, so choose the first day to count.",
+    rates: "Exchange rates",
+    ratesHint: "You can leave one empty: its expenses wait and count as nothing until you fill it in.",
+    rateFrom: (currency: string) => `1 ${currency} =`,
+    rateTo: "shekels",
+    rateSaved: (currency: string) => `${currency} rate saved`,
+    categories: "Categories",
+    categoriesHint: "Where each Splitwise category goes. CoinLeak remembers your choices, and your rules still come first.",
+    fallback: "Shared expenses",
+    previewWaiting: "Choose who you are to see what will be added.",
+    preview: {
+      main: (added: number, changed: number, removed: number, same: number) =>
+        [`${added.toLocaleString("en-IL")} new`, changed > 0 && `${changed} changed`, removed > 0 && `${removed} no longer in the group`, same > 0 && `${same} already here`]
+          .filter((part) => part !== false)
+          .join(", "),
+      beforeStart: (n: number, day: string) => `Left out: ${n} from before ${day}, where your history here starts.`,
+      notInvolving: (n: number) => `Left out: ${n} with nothing owed by or to you.`,
+      waiting: (n: number) => `Waiting for an exchange rate: ${n}.`,
+      otherGroup: "Nothing in this file matches the group you have under this name. If it is another group, give it another name.",
+    },
+    import: "Import",
+    cancel: "Cancel",
+    imported: (group: string) => `Imported ${group}`,
+    importedBody: (added: number, changed: number, removed: number) => `${added} new, ${changed} changed, ${removed} removed`,
+    groupLine: (rows: number, when: string) => `${plural(rows, "transaction", "transactions")} · Imported ${when}`,
+    balance: (balance: number, amount: string) => (balance > 0 ? `You are owed ${amount}` : balance < 0 ? `You owe ${amount}` : `Settled in ${amount.replace(/[\d.,\s]/g, "")}`),
+    waiting: (n: number) => (n === 1 ? "1 waits for this rate" : `${n} wait for this rate`),
+    settleHint:
+      "Settle-ups count as neither spending nor income. If one also shows in your bank, as a Bit transfer for example, ignore the bank's line, or the money counts twice.",
+    remove: "Remove",
+    removeTitle: (group: string) => `Remove ${group}?`,
+    removeBody: (rows: number) =>
+      `This deletes its ${plural(rows, "transaction", "transactions")} from CoinLeak, with your notes and categories on them. Your totals go back to what your bank shows. Splitwise itself does not change.`,
+    removeConfirm: "Remove",
+    removed: (group: string) => `Removed ${group}`,
+    // On a row in Transactions.
+    owedToYou: (part: string, cost: string) => `Others owed you ${part} of ${cost}`,
+    youOwe: (part: string, cost: string) => `You owed ${part} of ${cost}`,
+    settleUp: "Settle-up, not counted",
+    settleUpHint: "It pays off a debt in the group. The expenses behind it are already counted, so this is neither spending nor income.",
+    othersShare: "Others' share",
+    needsRate: "Needs an exchange rate",
+    needsRateHint: "Set this currency's rate under Shared expenses, on the Finance accounts page. Until then it counts as nothing.",
+    goneChip: "No longer in the group",
+    goneHint: "The last file you imported does not have this expense any more. It is not counted.",
+    goneTitle: "This expense left the Splitwise group.",
+    failed: {
+      read: "Failed to read the file.",
+      tooBig: "This file is too big to be a Splitwise export.",
+      import: "Failed to import the group.",
+      rate: "Failed to save the rate.",
+      remove: "Failed to remove the group.",
+    },
+  },
+
   cash: {
     wallet: "Cash wallet",
     add: "Add cash",

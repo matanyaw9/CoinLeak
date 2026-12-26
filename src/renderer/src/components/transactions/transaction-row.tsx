@@ -12,7 +12,7 @@
 // Spec 59: a dropped row the user counts anyway looks like any row, plus a chip.
 
 import { useState } from "react";
-import { ArrowLeftRight, Check, CircleDashed, Clock, EyeOff, StickyNote, Wallet, WandSparkles } from "lucide-react";
+import { ArrowLeftRight, Check, CircleDashed, Clock, EyeOff, StickyNote, Users, Wallet, WandSparkles } from "lucide-react";
 import type { Account, Category, TransactionRow as Row } from "@shared/types";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
@@ -226,10 +226,10 @@ export function TransactionRow({
                 </Hint>
               )}
               {gone && (
-                <Hint label={s.review.goneHint}>
+                <Hint label={row.shared ? s.shared.goneHint : s.review.goneHint}>
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                     <CircleDashed className="size-3" strokeWidth={2.25} />
-                    {s.review.goneChip}
+                    {row.shared ? s.shared.goneChip : s.review.goneChip}
                   </span>
                 </Hint>
               )}
@@ -266,12 +266,18 @@ export function TransactionRow({
                   {(row.memo || (row.originalAmount != null && row.originalCurrency && !abroad)) && <span>·</span>}
                 </>
               )}
+              {row.shared?.kind === "expense" && (
+                <span className="shrink-0">
+                  {showDate || row.note ? "· " : ""}
+                  {sharedPart(row.shared)}
+                </span>
+              )}
               {row.memo && (
                 <span dir="auto" className="truncate">
                   {row.memo}
                 </span>
               )}
-              {row.originalAmount != null && row.originalCurrency && !abroad && (
+              {!row.shared && row.originalAmount != null && row.originalCurrency && !abroad && (
                 <>
                   {row.memo && <span>·</span>}
                   <span className="shrink-0">{s.transactions.foreign(formatForeign(row.originalAmount, row.originalCurrency))}</span>
@@ -281,7 +287,11 @@ export function TransactionRow({
           </div>
 
           <div className="w-36 shrink-0 xl:w-44">
-            {row.flow === "internal" ? (
+            {row.flow === "internal" && row.shared ? (
+              <Hint label={s.shared.settleUpHint}>
+                <span className="block truncate px-3 text-sm text-muted-foreground">{s.shared.settleUp}</span>
+              </Hint>
+            ) : row.flow === "internal" ? (
               <InternalMenu row={row} paysCard={paysCard} busy={review.busy} onAnswer={(internal) => review.onAnswer(row, internal)} />
             ) : gone ? (
               <span className="block truncate px-3 text-sm text-muted-foreground">{s.review.goneColumn}</span>
@@ -298,7 +308,7 @@ export function TransactionRow({
           </div>
 
           <div className="hidden w-32 shrink-0 flex-col items-start gap-1 lg:flex">
-            {row.source === "manual" ? <CashChip /> : <AccountChip account={account} />}
+            {row.shared ? <SharedChip group={row.shared.group} /> : row.source === "manual" ? <CashChip /> : <AccountChip account={account} />}
             {showsPaidWith(row) && <PaidWithChip row={row} />}
           </div>
 
@@ -309,9 +319,9 @@ export function TransactionRow({
                   {row.originalAmount > 0 && "+"}
                   {formatForeign(row.originalAmount, row.originalCurrency)}
                 </span>
-                <Hint label={s.transactions.awaitingShekelsHint} side="left">
+                <Hint label={row.shared ? s.shared.needsRateHint : s.transactions.awaitingShekelsHint} side="left">
                   <span className="text-end text-[11px] leading-tight text-balance text-muted-foreground">
-                    {s.transactions.awaitingShekels}
+                    {row.shared ? s.shared.needsRate : s.transactions.awaitingShekels}
                   </span>
                 </Hint>
               </>
@@ -348,6 +358,7 @@ export function TransactionRow({
               <CardBillPrompt row={row} paysCard={paysCard} busy={review.busy} onAnswer={(internal) => review.onAnswer(row, internal)} />
             ) : (
               <GonePrompt
+                title={row.shared ? s.shared.goneTitle : s.review.goneTitle}
                 busy={review.busy}
                 onCount={() => review.onCount(row)}
                 onDelete={() => review.onDelete(row)}
@@ -383,6 +394,30 @@ function RuleChip({ ruleId }: { ruleId: number }) {
   );
 }
 
+/** Spec 65: what the row's amount is a part of, in the expense's own currency. */
+function sharedPart({ net, cost, currency }: NonNullable<Row["shared"]>): string {
+  const whole = formatForeign(cost, currency);
+  const part = formatForeign(net, currency);
+  return net > 0 ? s.shared.owedToYou(part, whole) : s.shared.youOwe(part, whole);
+}
+
+/** Spec 65: in the account column for rows of a Splitwise group. */
+function SharedChip({ group }: { group: string }) {
+  return (
+    <span
+      title={`Splitwise · ${group}`}
+      className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-secondary/70 py-0.5 ps-1 pe-2 text-xs text-secondary-foreground/80"
+    >
+      <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+        <Users className="size-2.5" strokeWidth={2.5} />
+      </span>
+      <span dir="auto" className="truncate">
+        {group}
+      </span>
+    </span>
+  );
+}
+
 /** spec 20: in the account column for rows typed into the cash wallet. */
 function CashChip() {
   return (
@@ -401,6 +436,8 @@ function CashChip() {
 function Reason({ row, paysCard }: { row: Row; paysCard?: Account }) {
   const r = s.transactions.reason;
   if (row.movedToCash) return <ReasonChip label={s.cash.movedChip} hint={s.cash.movedHint} />;
+  // The category column already says it is a settle-up.
+  if (row.flow === "internal" && row.shared) return null;
   if (row.flow === "internal") {
     const label = paysCard ? r.paysCard(s.providers[paysCard.provider].short, lastDigits(paysCard)) : r.internal;
     return <ReasonChip label={label} hint={r.internalHint} />;
@@ -410,7 +447,7 @@ function Reason({ row, paysCard }: { row: Row; paysCard?: Account }) {
     const label = paysCard ? r.possibleCardBillFor(s.providers[paysCard.provider].short, lastDigits(paysCard)) : r.possibleCardBill;
     return <ReasonChip label={label} hint={r.possibleCardBillHint} warn />;
   }
-  if (row.flow === "refund") return <span className="text-[11px] text-status-on-track">{r.refund}</span>;
+  if (row.flow === "refund") return <span className="text-[11px] text-status-on-track">{row.shared ? s.shared.othersShare : r.refund}</span>;
   return null;
 }
 

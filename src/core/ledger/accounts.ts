@@ -6,12 +6,12 @@ import type { Account } from "@shared/types";
 import { transaction, type Db } from "../db";
 import { assertIds, check } from "./validate";
 
-/** Bank accounts and cards. The cash wallet has its own call (cash.ts, spec 20). */
+/** Bank accounts and cards. The cash wallet (cash.ts) and shared groups (import/shared.ts) have their own calls. */
 export function listAccounts(db: Db): Account[] {
   const rows = db
     .prepare(
       `SELECT id, provider, kind, account_number, name, card_mode, last_synced_at, sync_enabled FROM accounts
-       WHERE kind <> 'cash' ORDER BY kind = 'card', provider, account_number`,
+       WHERE kind IN ('bank', 'card') ORDER BY kind = 'card', provider, account_number`,
     )
     .all() as {
     id: number;

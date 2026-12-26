@@ -136,6 +136,9 @@ beforeAll(async () => {
   expect(refused.ok).toBe(false);
   // 3. An IPC handler that throws.
   expect((await ask("transactions:list", {})).ok).toBe(false);
+  // Spec 65: a damaged Splitwise export, with markers in its names, texts and amounts.
+  const csv = "Date,Description,Category,Cost,Currency,USERNAME-MARKER\n2026-01-01,DESC-MARKER,CATEGORY-MARKER,12345.67,ILS,1234567.00\n";
+  expect((await ask("shared:read", { text: csv })).ok).toBe(false);
   // 4. A window failure with a marker as the route, and a good one.
   expect((await ask("diag:windowError", { failure: "render", route: "USERNAME-MARKER" as never })).ok).toBe(false);
   expect((await ask("diag:windowError", { failure: "render", route: "settings" })).ok).toBe(true);
@@ -153,6 +156,7 @@ describe("the log and the report hold nothing private", () => {
     expect(log).toMatch(/ sync failed provider=discount stage=waiting_for_login code=DATABASE\n/);
     expect(log).toMatch(/ ipc failed channel=file:open code=BACKUP_NOT_COINLEAK\n/);
     expect(log).toMatch(/ ipc failed channel=transactions:list code=UNKNOWN\n/);
+    expect(log).toMatch(/ ipc failed channel=shared:read code=FILE_NOT_SPLITWISE\n/);
     expect(log).toMatch(/ window failed failure=render route=settings\n/);
   });
 

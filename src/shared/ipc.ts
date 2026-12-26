@@ -62,6 +62,10 @@ import type {
   ThisMonth,
   PeriodTrend,
   MonthlyNet,
+  SharedFile,
+  SharedGroup,
+  SharedImportCounts,
+  SharedImportInput,
   // spec 58
   InstallResult,
   InstallState,
@@ -258,6 +262,16 @@ export interface IpcContract {
   "data:wipeAll": { args: undefined; result: null };
   /** Asks where to save, then writes the open file's transactions as a CSV file. Null when the user cancels. */
   "backup:exportCsv": { args: undefined; result: FileSaved | null };
+  // ---- spec 65: shared expenses. The window reads the file the user gave it and sends its text, never a path. ----
+  "shared:groups": { args: undefined; result: SharedGroup[] };
+  /** What is in an export, to ask who the user is and where categories go. Saves nothing. */
+  "shared:read": { args: { text: string }; result: SharedFile };
+  "shared:preview": { args: SharedImportInput; result: SharedImportCounts };
+  "shared:import": { args: SharedImportInput; result: SharedImportCounts & { accountId: number } };
+  /** `rate` in ten-thousandths of a shekel for one unit, or null to unset it. */
+  "shared:setRate": { args: { accountId: number; currency: string; rate: number | null }; result: null };
+  /** Deletes the group and its rows. The window asks first. */
+  "shared:remove": { args: { accountId: number }; result: { deleted: number } };
   // ---- spec 51: in-app updates (F108). Nothing downloads or installs without a click. ----
   /** The current update state. */
   "updates:get": { args: undefined; result: UpdateState };
@@ -370,6 +384,13 @@ export const CHANNELS = [
   "file:saveOldProfile",
   "data:wipeAll",
   "backup:exportCsv",
+  // spec 65
+  "shared:groups",
+  "shared:read",
+  "shared:preview",
+  "shared:import",
+  "shared:setRate",
+  "shared:remove",
   "diag:report",
   "diag:copy",
   "diag:save",

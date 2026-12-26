@@ -93,6 +93,7 @@ function accountLabels(db: Db): Map<number, string> {
   return new Map(
     rows.map((a) => {
       if (a.kind === "cash") return [a.id, a.name ?? "Cash wallet"];
+      if (a.kind === "shared") return [a.id, `${a.name} (Splitwise)`];
       const name = a.name ?? (isProviderId(a.provider) ? providerInfo(a.provider).short : a.provider);
       return [a.id, `${name} ··${a.account_number.slice(-4)}`];
     }),

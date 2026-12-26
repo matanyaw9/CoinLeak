@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import {
   useAccounts,
   useCashWallet,
+  useSharedGroups,
   useCategories,
   useFirstRun,
   useTransactions,
@@ -113,6 +114,8 @@ export function TransactionsPage() {
   const accounts = useAccounts();
   const accountById = useMemo(() => new Map((accounts.data ?? []).map((a) => [a.id, a])), [accounts.data]);
   const walletId = useCashWallet().data?.id ?? null;
+  const sharedGroups = useSharedGroups().data;
+  const groupNames = useMemo(() => new Map((sharedGroups ?? []).map((g) => [g.accountId, g.name])), [sharedGroups]);
   const summary = usePeriodSummary(range);
 
   // Card bills never count, so they stay out of the way unless asked for.
@@ -122,6 +125,7 @@ export function TransactionsPage() {
   );
   const tx = useTransactions(filter);
   const bills = useTransactions({ ...filter, hideInternal: undefined, sort: undefined, flows: ["internal"] });
+  const hasSettleUps = bills.data?.rows.some((row) => row.shared) ?? false;
   const billCount = view.flows.length ? 0 : (bills.data?.rows.length ?? 0);
   const rows = useMemo(() => tx.data?.rows ?? [], [tx.data]);
   const byDay = groupsByDay(view.sort);
@@ -129,7 +133,7 @@ export function TransactionsPage() {
     () => (byDay ? groupByDay(rows, tx.data?.days) : [{ date: "", rows, spent: 0, income: 0 }]),
     [rows, byDay, tx.data],
   );
-  const chips = chipsFor(view, index, accountById, walletId, search);
+  const chips = chipsFor(view, index, accountById, walletId, search, groupNames);
   const update = useUpdateTransactions();
   const actions = useReviewActions();
   const kept = useKept();
@@ -324,7 +328,13 @@ export function TransactionsPage() {
                 )}
               >
                 <ArrowLeftRight className="size-3.5" />
-                {showBills ? s.cardBills.hide : s.cardBills.show(billCount)}
+                {hasSettleUps
+                  ? showBills
+                    ? s.cardBills.hideWithSettleUps
+                    : s.cardBills.showWithSettleUps(billCount)
+                  : showBills
+                    ? s.cardBills.hide
+                    : s.cardBills.show(billCount)}
               </button>
             </Hint>
           )}
@@ -370,6 +380,7 @@ export function TransactionsPage() {
             index={index}
             accounts={accounts.data ?? []}
             walletId={walletId}
+            groupNames={groupNames}
             range={range}
           />
         </div>

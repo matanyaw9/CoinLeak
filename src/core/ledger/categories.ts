@@ -127,6 +127,8 @@ export function deleteCategory(db: Db, id: number, moveTo: number | null = null)
           .changes,
       );
     }
+    // Splitwise categories that led here (spec 65) follow the rows; with nowhere to go they are unset.
+    db.prepare("UPDATE shared_categories SET category_id = ? WHERE category_id = ?").run(moveTo, id);
     db.prepare("DELETE FROM categories WHERE id = ?").run(id);
     return { ok: true as const, movedRows, movedRules };
   });

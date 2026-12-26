@@ -8,6 +8,7 @@
 import type { CategorySource, Rule } from "@shared/types";
 import { transaction, type Db } from "../db";
 import { applyCardBills } from "../ledger/card-bills";
+import { fillSharedCategories } from "../ledger/shared-categories";
 import { assertIds, check, isId } from "../ledger/validate";
 import { compileMatcher, prepareRow, type Matcher } from "./match";
 import { loadExceptions, loadRules } from "./store";
@@ -101,6 +102,8 @@ export function runRules(db: Db, scope: RuleScope, now = new Date()): RuleRunDet
     changed++;
     if (row.excluded !== next.excluded) exclusionChanged = true;
   }
+  // Shared rows no rule sorts keep a category (spec 65).
+  fillSharedCategories(db);
   // Excluded bank lines are frozen for the card-bill matcher, so rematch.
   if (exclusionChanged) applyCardBills(db);
   return { changed, applied, sorted };

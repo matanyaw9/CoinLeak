@@ -22,6 +22,7 @@ import m0018 from "./migrations/0018_new_default_categories.sql?raw";
 import m0019 from "./migrations/0019_owner_default_categories.sql?raw";
 import m0020 from "./migrations/0020_paid_with.sql?raw";
 import m0021 from "./migrations/0021_gone_counted.sql?raw";
+import m0022 from "./migrations/0022_shared_expenses.sql?raw";
 
 export interface Migration {
   version: number;
@@ -50,4 +51,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 19, sql: m0019 },
   { version: 20, sql: m0020 },
   { version: 21, sql: m0021 },
+  { version: 22, sql: m0022 },
 ];

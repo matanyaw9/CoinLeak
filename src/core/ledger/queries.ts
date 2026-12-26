@@ -14,6 +14,7 @@ import type {
   PaidWith,
   PaidWithSource,
   ReviewFlag,
+  SharedRowInfo,
   ScrapedStatus,
   TransactionFilter,
   TransactionList,
@@ -63,6 +64,11 @@ interface LedgerRow {
   flag_gone: number;
   gone_at: string | null;
   paid_with: PaidWith | null;
+  shared_kind: SharedRowInfo["kind"] | null;
+  shared_group: string;
+  shared_currency: string;
+  shared_cost: number;
+  shared_net: number;
   paid_with_source: PaidWithSource | null;
 }
 
@@ -176,7 +182,11 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
 
   const sort = filter.sort ?? "date";
   check(SORTS.includes(sort));
-  const sql = `${WITH_LEDGER} SELECT ledger.* FROM ledger
+  const sql = `${WITH_LEDGER} SELECT ledger.*, s.kind AS shared_kind, a.name AS shared_group, s.currency AS shared_currency,
+      s.cost AS shared_cost, s.net AS shared_net
+    FROM ledger
+      LEFT JOIN shared_expenses s ON s.transaction_id = ledger.id
+      LEFT JOIN accounts a ON a.id = ledger.account_id
     ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
     ORDER BY ${ORDER_SQL[sort]}`;
   const wallet = getCashWallet(db)?.id ?? null;
@@ -277,6 +287,9 @@ function toTransactionRow(r: LedgerRow, wallet: number | null, cardBillHint: Ret
     paidWith: r.paid_with,
     paidWithSource: r.paid_with_source,
     paysCardAccountId: r.flow === "internal" && r.card_bill_account_id !== wallet ? r.card_bill_account_id : onlyCandidate,
+    ...(r.shared_kind !== null && {
+      shared: { group: r.shared_group, kind: r.shared_kind, currency: r.shared_currency, cost: r.shared_cost, net: r.shared_net },
+    }),
     ...(hint && { cardCandidates: hint.candidates, cardBillReason: hint.reason }),
   };
 }

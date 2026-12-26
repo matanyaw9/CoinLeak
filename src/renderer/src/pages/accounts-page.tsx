@@ -3,6 +3,7 @@
 // card, and a Sync button that shows each stage as it happens. Accounts can be
 // removed from syncing (spec 15): they move to a Removed group, rows intact.
 // Spec 20: the cash wallet, which never syncs, under the providers.
+// Spec 65: shared expenses from Splitwise, above the cash wallet.
 // Spec 24: each bank account's balance and whether its rows add up to it.
 // Look adapted from Spent (github.com/Shaya16/Spent), settings bank accounts screen.
 
@@ -29,6 +30,7 @@ import { RemoveSyncDialog, RemovedGroup, type RemoveTarget } from "@/components/
 import { accountSyncedText } from "@/components/accounts/sync-time";
 import { useLastSyncRun } from "@/components/sync/sync-range";
 import { CashWalletCard } from "@/components/accounts/cash-wallet-card";
+import { SharedCard } from "@/components/accounts/shared-card";
 import { BalanceAmount, BalanceLine, useBalanceChecks } from "@/components/accounts/balance-check";
 
 const MODES: CardMode[] = ["credit", "debit"];
@@ -97,6 +99,7 @@ export function AccountsPage() {
               />
             ))
           )}
+          <SharedCard />
           <CashWalletCard />
           <div id="removed-accounts">
             <RemovedGroup accounts={removedAccounts(list)} />

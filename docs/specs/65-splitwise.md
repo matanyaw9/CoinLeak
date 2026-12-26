@@ -1,6 +1,7 @@
 # Spec 65: Shared expenses from Splitwise (F95)
 
-Status: **draft, waiting for the owner's approval.** Nothing is built yet.
+Status: part A built 2026-12-26 on `spec/splitwise`, owner to test. Parts B and
+C are not built.
 
 People who share bills see wrong numbers: the one who paid sees the whole
 bill as spending, the others see nothing, and being paid back looks like
@@ -13,7 +14,8 @@ income. CoinLeak should count **my share**.
    is one clear match; otherwise CoinLeak asks. Every link shows and can be
    undone.
 3. Only expenses from the first day of the user's bank history count.
-4. A foreign expense waits, counting as nothing, until it has a shekel amount.
+4. A foreign expense waits, counting as nothing, until the user gives its
+   shekels (built as a rate, see "Foreign expenses").
 5. **Splitwise rows work like every other row**: a category, and money in with
    a spending category is less spending in it, not income. No special
    questions. Owing or being owed on Splitwise is fine: my share counts when
@@ -106,7 +108,8 @@ It is text in a `.ts` file because the repo ignores every `.csv`, on purpose.
 - A file that is not a Splitwise export, or has one bad row, is refused whole
   (`FILE_NOT_SPLITWISE`) and changes nothing. Limit: 5 MB.
 - Each person's column must add up to the last row's total for it, and each
-  expense row must add up to zero to within one agora. If not, refuse.
+  expense row must add up to zero, give or take one agora per person. If not,
+  refuse.
 
 ### Settle-ups and paybacks
 
@@ -122,18 +125,18 @@ It is text in a `.ts` file because the repo ignores every `.csv`, on purpose.
 
 ### Foreign expenses
 
-A trip can be all foreign, so typing every amount is too much work. Proposed,
-**not decided**: one rate per currency and group ("1 CHF = 4.20 shekels"),
-typed by the user at import and changeable later, and any single row can get
-its own shekel amount. Without a rate its rows wait and count as nothing.
-CoinLeak never looks up a rate. The rate is kept as a whole number of
-ten-thousandths, and a row's shekels are rounded to the agora once.
+A trip can be all foreign, so instead of one amount per row the user types one
+rate per currency and group ("1 CHF = 4.20 shekels"), at import or later on the
+group's card. Without a rate the rows wait and count as nothing. CoinLeak never
+looks up a rate. It is kept in whole ten-thousandths, and each row's shekels
+are rounded to the agora once. A single row cannot have its own shekel amount
+yet (owner to say if it should).
 
 ### Importing
 
-1. Finance accounts: **Add shared expenses**: drop the file or press a button
-   that opens the file dialog. Main reads the file; the window never gets its
-   path.
+1. Finance accounts, **Shared expenses**: drop the file or press Choose file.
+   The window reads the text it was given and sends that to core; no path is
+   used anywhere.
 2. "Which one is you?" lists the person columns. "Which group is this?" picks
    a group already here or a new name (suggested from the file name).
 3. The Splitwise categories found, each with a CoinLeak category to choose.
@@ -159,16 +162,23 @@ An export is always the whole group, so it is compared with what is here:
 
 ### Data
 
-Next free migration number (spec 62 also adds one):
+Migration `0022_shared_expenses.sql` (spec 62-debts, not built, takes the next
+free number):
 
-- `accounts.kind` gains `'shared'` (rebuild the table as 0010 did).
-  `provider = 'splitwise'`, `account_number` = the group's name,
-  `sync_enabled = 0`, `balance` = my total from the file's last row.
-- `shared_groups (account_id, me, start_date)`: `me` is my column's name.
-- `shared_categories (name, category_id)`.
-- `shared_amounts (transaction_id, amount)`: shekels typed for a foreign row,
-  and `shared_rates (account_id, currency, rate)`, if the proposal is taken.
-- `shared_links`, for part B.
+- `accounts.kind` gains `'shared'` (rebuilt as 0010 did). `provider` is
+  `splitwise`, `account_number` and `name` are the group's name, and it can
+  never sync.
+- `shared_groups (account_id, me, start_date, imported_at)`: `me` is the name
+  of my own column.
+- `shared_currencies (account_id, currency, balance, rate)`.
+- `shared_categories (name, category_id)`; the name `''` is "Shared expenses".
+- `shared_expenses (transaction_id, kind, category, currency, cost, net, paid)`.
+- Part B adds `shared_links`.
+
+A row filled by steps 4 and 5 has a category and no `category_source`, so a
+rule may still take it over (`ledger/shared-categories.ts`, called at the end
+of every rules run). A waiting foreign row has amount 0 and its own currency
+beside it, like a foreign card purchase before the bank knows the shekels.
 
 **Other people's names are not stored**: not the columns, not a settle-up's
 text. An expense's own description is kept as written. Logs get counts only.
@@ -179,11 +189,12 @@ the troubleshooting report. A `shared` account never shows a Sync button.
 
 ### In the window
 
-- A card per group on Finance accounts: its name, "Friends owe you ₪300" or
+- A card per group on Finance accounts: its name, "You are owed ₪300" or
   "You owe ₪120", when it was last imported, Import again, Remove.
-- Rows in Transactions carry a Splitwise mark and the whole cost: "your part
-  of ₪600". For an expense I paid: "₪400 of ₪600 was for others".
-- A foreign row says "Type the shekel amount" and is in Needs review.
+- Rows in Transactions carry a Splitwise mark and the whole cost: "You owed
+  ₪200 of ₪600", or "Others owed you ₪400 of ₪600".
+- A foreign row without a rate says "Needs an exchange rate"; the group's card
+  says how many wait.
 - Remove deletes the group's rows and links after a confirmation that says
   the totals go back to the bank's.
 
@@ -257,9 +268,9 @@ only the two calls that read (`get_current_user`, `get_expenses`), the key
 encrypted by the system's key store and refused when there is none, kept on
 this computer and never in the `.coinleak` file, and a Forget key button.
 
-## Changes to REQUIREMENTS.md when approved
+## Known limits of part A
 
-- "Not in v1": remove "splits".
-- Glossary: Shared account, Shared expense, Settle-up.
-- Money model: internal also covers a settle-up.
-- A milestone row for part A, then one for part B.
+- An expense where I paid exactly my own share looks like one I am not in, and
+  is left out. Its total is right either way.
+- A settle-up's bank line still counts until part B; the group's card says to
+  ignore it.

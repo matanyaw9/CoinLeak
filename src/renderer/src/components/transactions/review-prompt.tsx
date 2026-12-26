@@ -204,11 +204,14 @@ export function CardList({ cards, onPick }: { cards: Account[]; onPick: (account
 }
 
 export function GonePrompt({
+  title,
   busy,
   onCount,
   onDelete,
   onKeep,
 }: {
+  /** What happened: the bank dropped it, or it left its Splitwise group (spec 65). */
+  title: string;
   busy: boolean;
   /** spec 59: count it anyway. */
   onCount: () => void;
@@ -216,7 +219,7 @@ export function GonePrompt({
   onKeep: () => void;
 }) {
   return (
-    <Strip icon={CircleDashed} tone="calm" title={s.review.goneTitle} body={s.review.goneBody}>
+    <Strip icon={CircleDashed} tone="calm" title={title} body={s.review.goneBody}>
       <Button variant="outline" size="sm" className={pill} disabled={busy} onClick={onCount}>
         {s.rowMenu.countAnyway(1)}
       </Button>

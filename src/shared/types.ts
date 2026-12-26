@@ -134,6 +134,8 @@ export interface TransactionRow {
   ruleId: number | null;
   /** spec 20: `manual` rows were typed in and can be edited. Set by core. */
   source?: TxnSource;
+  /** spec 65: the row is an expense or settle-up from a Splitwise group. */
+  shared?: SharedRowInfo;
   /** spec 20: a bank cash withdrawal counted as money moved into the cash wallet. Set by core. */
   movedToCash?: boolean;
   /** A card bill: the card account it pays (matched), or the one card a "card bill?" line can be for, or null. Set by core. */
@@ -1177,3 +1179,74 @@ export type InstallState =
       /** Where the recent CoinLeak files are. They stay. */
       fileFolders: string[];
     };
+
+// ---- Shared expenses from Splitwise (spec 65) ----
+
+/** What a transaction row says about the expense behind it. Amounts in hundredths of `currency`. */
+export interface SharedRowInfo {
+  group: string;
+  kind: "expense" | "payment";
+  currency: string;
+  /** The whole bill. */
+  cost: number;
+  /** What the user paid minus their share: above zero, others owe them. */
+  net: number;
+}
+
+/** What is in a Splitwise export, before the user said which person they are. */
+export interface SharedFile {
+  people: string[];
+  /** Splitwise's categories in it, each with the category chosen before, or one of the same name. */
+  categories: { name: string; categoryId: number | null }[];
+  /** Currencies other than the shekel. */
+  currencies: string[];
+  /** The first day of the bank history; null when there is none and the user picks a day. */
+  bankStart: IsoDate | null;
+}
+
+export interface SharedImportInput {
+  /** The file's text. */
+  text: string;
+  /** One of `SharedFile.people`. */
+  me: string;
+  /** A new name makes a group; a known one is imported again. */
+  group: string;
+  /** Used only when there is no bank history. */
+  startDate: IsoDate | null;
+  /** Null: "Shared expenses". Only spending categories. */
+  categories: { name: string; categoryId: number | null }[];
+  /** Shekels for one unit, in ten-thousandths (4.2 is 42000). Null: not known yet. */
+  rates: { currency: string; rate: number | null }[];
+}
+
+export interface SharedImportCounts {
+  added: number;
+  changed: number;
+  removed: number;
+  same: number;
+  /** Left out: before `startDate`. */
+  beforeStart: number;
+  notInvolving: number;
+  /** Foreign expenses that count as nothing until their currency has a rate. */
+  waiting: number;
+  startDate: IsoDate;
+}
+
+export interface SharedGroup {
+  accountId: number;
+  name: string;
+  /** The user's own name in the export. */
+  me: string;
+  startDate: IsoDate;
+  /** ISO UTC. */
+  importedAt: string;
+  rowCount: number;
+  currencies: {
+    currency: string;
+    /** Above zero: others owe the user. Hundredths of `currency`. */
+    balance: number;
+    rate: number | null;
+    /** Expenses that wait for a rate. */
+    waiting: number;
+  }[];
+}

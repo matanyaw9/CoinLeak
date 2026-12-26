@@ -23,6 +23,7 @@ import {
 } from "../ledger";
 import { addMonths, dayNumber, daysOfMonth, monthBounds, toIsoDate } from "../ledger/dates";
 import { israelToday, spendingUnder } from "../ledger/period";
+import { importShared } from "../import";
 import { createRule } from "../rules";
 import { ACCOUNTS, CARD_SPENDS, RULES, type DemoAccount, type DemoRule } from "./shops";
 
@@ -131,7 +132,33 @@ export function seedDemo(db: Db, today: Date): void {
   const payBack = listTransactions(db, { search: "העברה מ-BIT" })[0];
   if (pizza?.categoryId && payBack) updateTransactions(db, [payBack.id], { categoryId: pizza.categoryId }, now);
 
+  addSharedFlat(db, todayIso, now);
   addBudgets(db, todayIso);
+}
+
+/** spec 65: a flat shared through Splitwise. One bill the user paid, some others did, one abroad, one settle-up. */
+function addSharedFlat(db: Db, today: IsoDate, now: Date): void {
+  const [me, a, b] = ["Dana Demo", "Omer Demo", "Rona Demo"];
+  const day = (ago: number) => toIsoDate(dayNumber(today) - ago);
+  const lines = [
+    `${day(24)},Omer D. paid Dana D.,Payment,150.00,ILS,-150.00,150.00,0.00`,
+    `${day(20)},אינטרנט,TV/Phone/Internet,120.00,ILS,80.00,-40.00,-40.00`,
+    `${day(9)},ארוחת ערב,Dining out,270.00,ILS,-90.00,180.00,-90.00`,
+    `${day(6)},ירקות לדירה,Groceries,96.00,ILS,-32.00,-32.00,64.00`,
+    `${day(2)},Airbnb,Hotel,240.00,EUR,-80.00,160.00,-80.00`,
+  ];
+  const text = [
+    `Date,Description,Category,Cost,Currency,${me},${a},${b}`,
+    ...lines,
+    `${today},Total balance, , ,ILS,-192.00,258.00,-66.00`,
+    `${today},Total balance, , ,EUR,-80.00,160.00,-80.00`,
+  ].join("\n");
+  const categories = [
+    { name: "TV/Phone/Internet", categoryId: categoryId(db, "Subscriptions") },
+    { name: "Dining out", categoryId: categoryId(db, "Restaurants") },
+    { name: "Groceries", categoryId: categoryId(db, "Groceries") },
+  ];
+  importShared(db, { text, me, group: "Our flat", startDate: null, categories, rates: [] }, now);
 }
 
 /**

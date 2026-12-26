@@ -146,7 +146,10 @@ describe("trimRestored", () => {
       // The banks the user added go with their accounts; a kept rule's account shows without it.
       addedBanks: t ? before.addedBanks : 0,
     });
-    expect(categories(db)).toEqual(c ? own : defaultCategories());
+    // The Demo's Splitwise rows keep a category, so their own one is made again (spec 65).
+    const isShared = (x: unknown) => (x as { name: string }).name === "Shared expenses";
+    expect(categories(db).filter((x) => c || !isShared(x))).toEqual(c ? own : defaultCategories());
+    expect(categories(db).some(isShared)).toBe(c || t);
     expect(db.prepare("SELECT id, name FROM accounts WHERE kind = 'cash'").get()).toEqual(wallet);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   });
@@ -193,6 +196,8 @@ describe("trimRestored", () => {
       (defaultCategories() as { name: string; kind: string }[]).map((c) => `${c.kind} ${c.name.toLowerCase()}`),
     );
     const before = placed(db);
+    // Splitwise rows go back to "Shared expenses", which is made again (spec 65).
+    names.add("expense shared expenses");
     const stays = (row: (typeof before)[number]) =>
       row.name !== null && names.has(`${row.kind} ${row.name.toLowerCase()}`);
     const lost = before.filter((row) => row.name !== null && !stays(row) && row.trashed === 0).length;

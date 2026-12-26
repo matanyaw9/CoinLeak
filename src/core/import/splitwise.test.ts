@@ -9,7 +9,7 @@ describe("readSplitwise (spec 65)", () => {
   const mine = file.expensesOf("Dana Test");
 
   it("lists the people and only the expenses that involve me", () => {
-    expect(file.people).toEqual(["Dana Test", "Omer Sample", "Noa Example Demo"]);
+    expect(file.people).toEqual(["Dana Test", "Omer Sample", "Rona Example Demo"]);
     expect(mine).toHaveLength(8);
     expect(file.notInvolving("Dana Test")).toBe(1);
     expect(file.balanceOf("Dana Test")).toEqual(new Map([["ILS", 39_000]]));

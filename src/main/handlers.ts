@@ -43,6 +43,7 @@ import {
   suggestRule,
   updateRule,
 } from "@core/rules";
+import { importShared, listSharedGroups, previewSharedImport, readSharedFile, removeSharedGroup, setSharedRate } from "@core/import";
 import { getSetting, setSetting } from "@core/settings";
 import { CodedError } from "@shared/errors";
 import type { DevBuild } from "@shared/types";
@@ -250,6 +251,13 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     "cash:wallet": () => getCashWallet(getDb()),
     "transactions:addManual": (input) => addManualTransaction(getDb(), input),
     "transactions:editManual": ({ id, input }) => editManualTransaction(getDb(), id, input),
+    // spec 65
+    "shared:groups": () => listSharedGroups(getDb()),
+    "shared:read": (args) => readSharedFile(getDb(), args?.text),
+    "shared:preview": (input) => previewSharedImport(getDb(), input),
+    "shared:import": (input) => importShared(getDb(), input),
+    "shared:setRate": ({ accountId, currency, rate }) => setSharedRate(getDb(), accountId, currency, rate),
+    "shared:remove": ({ accountId }) => removeSharedGroup(getDb(), accountId),
     // spec 24
     "accounts:balanceChecks": () => balanceChecks(getDb()),
     // spec 23

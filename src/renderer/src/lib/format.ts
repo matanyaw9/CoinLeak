@@ -73,7 +73,8 @@ export function formatForeign(amount: number, currency: string): string {
  */
 export function awaitingShekels(row: TransactionRow): row is TransactionRow & { originalAmount: number; originalCurrency: string } {
   return (
-    row.status === "pending" &&
+    // A shared expense waits for its exchange rate the same way (spec 65).
+    (row.status === "pending" || row.shared?.kind === "expense") &&
     row.amount === 0 &&
     row.originalAmount != null &&
     row.originalCurrency != null &&

@@ -121,10 +121,12 @@ interface AccountProps extends FilterProps {
   accounts: Account[];
   /** The cash wallet's account id, offered as "Cash" when there is one. */
   walletId: number | null;
+  /** Splitwise groups by account id (spec 65). */
+  groupNames?: Map<number, string>;
 }
 
-/** Money accounts and Cash, and Paid with. */
-export function AccountFilter({ view, onChange, accounts, walletId }: AccountProps) {
+/** Money accounts, Splitwise groups and Cash, and Paid with. */
+export function AccountFilter({ view, onChange, accounts, walletId, groupNames }: AccountProps) {
   const account = (id: number, label: string): Choice => ({
     key: String(id),
     on: view.accounts.includes(id),
@@ -132,6 +134,7 @@ export function AccountFilter({ view, onChange, accounts, walletId }: AccountPro
     content: <span className="truncate">{label}</span>,
   });
   const money = accounts.map((a) => account(a.id, accountLabel(a)));
+  for (const [id, name] of groupNames ?? []) money.push(account(id, name));
   if (walletId !== null) money.push(account(walletId, s.cash.chip));
   const paid = [...PAID_WITH, null].map((id): Choice => {
     const Icon = id === null ? CircleOff : PAID_WITH_ICON[id];
