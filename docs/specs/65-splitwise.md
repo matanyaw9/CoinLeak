@@ -71,16 +71,27 @@ set, so the pass must always follow it. Test this order.
 
 ### The file
 
-Splitwise's website has "Export as spreadsheet" in a group's settings. The
-file is a CSV: `Date, Description, Category, Cost, Currency`, then one column
-per person holding what they paid minus their share, and a last row with each
-person's total balance. This comes from other projects' notes, not from
-Splitwise, so **step 0 is a real export from a made-up test group**: two
-made-up people, a few expenses (one with two payers, one in dollars, one that
-does not involve me, a Hebrew name, a comma and a quote in a name) and one
-settle-up. It becomes the fixture. Check there: how a settle-up is marked, the
-date format, the encoding, the last row, and whether a free account can
-export.
+Splitwise's website has "Export as spreadsheet" in a group's settings.
+Checked against a real export on 2026-12-26 (format only; nothing from it is
+in this repo):
+
+- UTF-8, no BOM, LF line ends, dates as `2026-03-05`, oldest first.
+- `Date,Description,Category,Cost,Currency`, then one column per person: what
+  they paid minus their share. Each expense row adds up to zero.
+- Empty lines after the header and around the last row.
+- The last row is `Total balance`, with a single space as category and cost;
+  each person's column adds up to it exactly.
+- Category names are Splitwise's own, in English ("TV/Phone/Internet").
+- Two different expenses can share a date and a description.
+- **Settle-ups are not marked.** No row had a payment category or wording. See
+  "Paybacks".
+
+Not seen yet, so read with care: other currencies, and a settle-up made with
+Splitwise's own "Settle up" button. A row with the category `Payment` is taken
+as a settle-up if one ever comes.
+
+The sample for tests is `src/core/testing/splitwise.ts`: made up, same layout.
+It is text in a `.ts` file because the repo ignores every `.csv`, on purpose.
 
 ### Reading it
 
@@ -95,6 +106,22 @@ export.
   (`NOT_SPLITWISE_FILE`) and changes nothing. Limit: 5 MB.
 - Each person's column must add up to the last row's total for it, and each
   expense row must add up to zero to within one agora. If not, refuse.
+
+### Paybacks
+
+A row that moves the whole cost from one person to one other can be a payback,
+or a purchase one made for the other. The file cannot tell. What it means for
+me depends on the side I am on:
+
+- **I paid it all (`net = cost`)**: no question. My bank has the money going
+  out and this row brings the same back, so it is never my spending.
+- **The other paid it all (`net = -cost`)**: either they bought something for
+  me (my spending) or they paid me back (not spending, and the money in at my
+  bank is not income). It counts as spending and waits in Needs review: "Did
+  they buy you something, or pay you back?" The answer "Paid me back" makes
+  the row internal by the user, which survives every later import.
+
+Part B answers by itself when the bank shows the same amount coming in.
 
 ### Importing
 
@@ -116,9 +143,10 @@ An export is always the whole group, so it is compared with what is here:
 
 - The same row (date, description, cost, currency, net, and a counter for
   identical ones): nothing changes.
-- One left over here and one in the file with the same date and description:
-  the same expense, edited. Its amount changes in place; its note, hand-set
-  category and link stay.
+- Exactly one left over here and one in the file with the same date and
+  description: the same expense, edited. With more than one of either, they
+  count as removed and new, never guessed. An edited row changes its amount in
+  place; its note, hand-set category, payback answer and link stay.
 - Here but not in the file: gone (`gone_at`), in Needs review, as for a
   dropped card charge. Never deleted silently.
 - A row the user emptied from Trash does not come back.
@@ -162,12 +190,12 @@ account that equals `paid`, from 14 days before the expense's date to 3 days
 after (people write expenses down late). Not trashed, gone, internal, ignored
 or already linked.
 
-**A settle-up** looks the same way for a row that equals it in the right
-direction, from 7 days before to 7 days after. When linked, the bank row is
+**A payback** (a row where the other paid it all, or a marked settle-up) looks
+the same way for a row that equals it in the right direction, from 7 days before to 7 days after. When linked, the bank row is
 internal too, with the words "Splitwise settle-up".
 
 - Exactly one candidate, and that row is a candidate for nothing else: link.
-- Several, or none for a settle-up: Needs review asks "Which payment was
+- Several, or none for a row the user said is a payback: Needs review asks "Which payment was
   this?" with the candidates, "Another one..." and "It is not in CoinLeak"
   (paid in cash, say). Until answered, nothing is internal on the bank side.
 - An expense with no candidate is not a question: its numbers are right
@@ -188,6 +216,7 @@ Two things already here must agree:
 - The import: same file twice changes nothing; an edited, a removed and a
   duplicated expense; two payers; dollars; before the start date; a file with
   a broken row changes nothing.
+- Paybacks: both sides, both answers, and the answer kept after importing again.
 - The category order, after each thing that reruns rules.
 - Links: one match, two matches, two expenses competing for one row, undo
   then import again, a settle-up and a card bill of the same amount.
