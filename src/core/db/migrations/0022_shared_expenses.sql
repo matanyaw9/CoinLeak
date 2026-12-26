@@ -80,8 +80,8 @@ CREATE TABLE shared_expenses (
   cost           INTEGER NOT NULL,
   net            INTEGER NOT NULL,
   paid           INTEGER,
-  -- 'auto': CoinLeak may suggest its payment. 'ask': the user undid a match, so
-  -- it is not suggested again. 'own': its payment is not in CoinLeak.
+  -- 'auto': CoinLeak may match it. 'ask': the user undid a match, so only they
+  -- match it. 'own': the user said its payment is not in CoinLeak.
   matching       TEXT NOT NULL DEFAULT 'auto' CHECK (matching IN ('auto', 'ask', 'own'))
 ) STRICT;
 
