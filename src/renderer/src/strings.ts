@@ -75,6 +75,9 @@ export const s = {
     loginTitle: "Log in to your bank in the window that just opened",
     loginBody: "Your password goes only to the bank's own page. CoinLeak never sees it.",
     upToDate: (provider: string) => `${provider} is up to date`,
+    // spec 64
+    nothingSent: (provider: string) => `${provider} sent nothing for your accounts`,
+    nothingSentHint: "That is normal when you have not used them lately. If you have, compare with its website.",
     added: (provider: string, n: number) => `${plural(n, "new transaction", "new transactions")} from ${provider}`,
     updated: (n: number) => plural(n, "row updated", "rows updated"),
   },
@@ -505,6 +508,8 @@ export const s = {
     syncedToday: (at: string) => `synced today ${at}`,
     syncedYesterday: (at: string) => `synced yesterday ${at}`,
     syncedOn: (date: string) => `synced ${date}`,
+    // spec 64
+    nothingSent: (synced: string) => `${synced}, nothing sent for it`,
     accountLine: (label: string, when: string) => `${label}: ${when}`,
   },
 

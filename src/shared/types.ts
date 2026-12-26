@@ -888,6 +888,8 @@ export interface SyncRange {
   from: IsoDate;
   /** The first day the next quick sync asks for (spec 32), or null when it would be a full one. */
   quickFrom?: IsoDate | null;
+  /** When its last good sync was saved, also one that brought no account (spec 64). Null before the first. */
+  lastSyncedAt: string | null;
 }
 
 // ---- spec 27: budgets ----

@@ -13,10 +13,10 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ProviderBadge, lastDigits } from "@/components/common/chips";
 import { ProviderTag } from "@/components/accounts/provider-tag";
-import { syncedText } from "@/components/accounts/sync-time";
+import { accountSyncedText } from "@/components/accounts/sync-time";
 import { useFileState } from "@/components/files/use-file";
 import { runningProviders } from "./sync-runs";
-import { formatRangeDay, scopeText, useQuickStart, useSyncStart } from "./sync-range";
+import { formatRangeDay, scopeText, useLastSyncRun, useQuickStart, useSyncStart } from "./sync-range";
 
 const STEPS: SyncStage[] = ["opening_browser", "waiting_for_login", "downloading", "saving"];
 /** Stages where Cancel still stops something; saving is quick and final. */
@@ -109,13 +109,14 @@ export function LiveNote({ provider, className }: { provider: ProviderId; classN
 
 /** "Cal ••4821: synced today 09:14", one line per money account. */
 export function SyncTimes({ provider, accounts }: { provider: ProviderId; accounts: Account[] | undefined }) {
+  const bankSynced = useLastSyncRun(provider);
   const mine = (accounts ?? []).filter((a) => a.provider === provider);
   const short = s.providers[provider].short;
   if (mine.length === 0) return <p>{s.money.accountLine(short, s.money.neverSynced)}</p>;
   return (
     <ul className="space-y-0.5">
       {mine.map((a) => (
-        <li key={a.id}>{s.money.accountLine(`${short} ••${lastDigits(a)}`, syncedText(a.lastSyncedAt))}</li>
+        <li key={a.id}>{s.money.accountLine(`${short} ••${lastDigits(a)}`, accountSyncedText(a.lastSyncedAt, bankSynced))}</li>
       ))}
     </ul>
   );
@@ -181,7 +182,9 @@ export function ProviderSyncRow({
   const several = runningProviders(sync.runs).length > 1;
   // The demo never syncs; main refuses too (spec 19).
   const demo = useFileState().data?.open?.demo ?? false;
-  const when = lastSync(accounts, provider);
+  // The accounts' own times only while the run is not known (still loading).
+  const lastRun = useLastSyncRun(provider);
+  const when = lastRun ?? lastSync(accounts, provider);
   const stage = run?.stage ?? null;
   const stageLine = stage && s.sync.stageShort[stage] + (several && elapsed ? ` · ${elapsed}` : "");
   const head = (

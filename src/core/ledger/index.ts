@@ -25,5 +25,5 @@ export { addManualTransaction, editManualTransaction, getCashWallet } from "./ca
 export { balanceChecks } from "./balance";
 export { budgetPlan, budgetStatus, setBudget, setBudgetTotal } from "./budgets";
 export { restoreExclusions } from "./exclusions";
-export { QUICK_SYNC_DAYS, quickSyncStart } from "./sync-window";
+export { QUICK_SYNC_DAYS, lastSyncRuns, quickSyncStart } from "./sync-window";
 export { exportTransactionsCsv } from "./export-csv";
