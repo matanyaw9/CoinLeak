@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import type { SharedFile, SharedGroup, SharedImportCounts } from "@shared/types";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
-import { formatDateNumeric } from "@/lib/format";
+import { formatDateNumeric, ils } from "@/lib/format";
 import { pathOf, type CategoryIndex } from "@/lib/categories";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -67,9 +67,11 @@ function Form({ file, groups, index, onDone }: { file: OpenedFile; groups: Share
     if (!input) return;
     save.mutate(input, {
       onSuccess: (done) => {
-        toast.success(s.shared.imported(form.group.trim()), { description: s.shared.importedBody(done.added, done.changed, done.removed) });
+        toast.success(s.shared.imported(form.group.trim()), {
+          description: s.shared.importedBody(done.added, done.changed, done.removed, done.paybacks),
+          action: { label: s.shared.show, onClick: () => void navigate(`/transactions?account=${done.accountId}`) },
+        });
         onDone();
-        if (done.toMatch > 0) void navigate(`/splitwise?group=${done.accountId}`);
       },
     });
   };
@@ -184,11 +186,28 @@ function Preview({ counts }: { counts: SharedImportCounts }) {
     counts.beforeStart > 0 && w.beforeStart(counts.beforeStart, formatDateNumeric(counts.startDate)),
     counts.notInvolving > 0 && w.notInvolving(counts.notInvolving),
     counts.waiting > 0 && w.waiting(counts.waiting),
+    counts.beforeHistory > 0 && w.beforeHistory(counts.beforeHistory),
   ].filter((line) => line !== false);
   const warning = counts.alreadyIn !== null ? w.alreadyIn(counts.alreadyIn) : counts.older ? w.older : looksLikeOtherGroup(counts) ? w.otherGroup : null;
   return (
     <>
       <p className="font-medium">{w.main(counts.added, counts.changed, counts.removed, counts.same)}</p>
+      {counts.adds + counts.comesOff > 0 && !isRefused(counts) && (
+        <>
+          <dl className="mt-1.5 grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5">
+            <dt>{w.adds(counts.paidByOthers)}</dt>
+            <dd className="num text-end">+{ils(counts.adds)}</dd>
+            <dt>{w.comesOff(counts.paidByMe)}</dt>
+            <dd className="num text-end">-{ils(counts.comesOff)}</dd>
+            <dt className="font-medium">{w.change}</dt>
+            <dd className="num text-end font-medium">
+              {counts.adds >= counts.comesOff ? "+" : "-"}
+              {ils(Math.abs(counts.adds - counts.comesOff))}
+            </dd>
+          </dl>
+          <p className="mt-1 text-xs text-pretty text-muted-foreground">{w.why}</p>
+        </>
+      )}
       {left.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{left.join(" ")}</p>}
       {warning && (
         <p className="mt-2 flex items-start gap-2 rounded-lg bg-status-heads-up/14 px-3 py-2 text-xs">

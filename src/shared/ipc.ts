@@ -67,10 +67,8 @@ import type {
   SharedImportCounts,
   SharedImportInput,
   SharedImportResult,
-  SharedItem,
-  PaymentSort,
   SharedMatchState,
-  SharedPayment,
+  SharedSettleUp,
   // spec 58
   InstallResult,
   InstallState,
@@ -275,23 +273,15 @@ export interface IpcContract {
   "shared:import": { args: SharedImportInput; result: SharedImportResult };
   /** `rate` in ten-thousandths of a shekel for one unit, or null to unset it. */
   "shared:setRate": { args: { accountId: number; currency: string; rate: number | null }; result: null };
-  /** The Match Splitwise screen: every expense the user paid and every settle-up, the best matches first. */
-  "shared:items": { args: undefined; result: SharedItem[] };
-  /** Payments one of them can be, matched ones too: the likeliest first. A search looks at every date. */
-  "shared:candidates": { args: { id: number; search: string; categoryIds: (number | null)[]; sort: PaymentSort }; result: SharedPayment[] };
-  /** Matches each pair, all or none. A payment matched to another expense moves. `before` is for `shared:restore`. */
-  "shared:match": { args: { pairs: { id: number; bankId: number }[] }; result: { before: SharedMatchState[] } };
-  /** The payment counts in full again, and the expense waits. */
+  /** The settle-ups no bank line is linked to. */
+  "shared:settleUps": { args: undefined; result: SharedSettleUp[] };
+  /** "This bank line is that settle-up." `before` is for `shared:restore`. */
+  "shared:match": { args: { id: number; bankId: number }; result: { before: SharedMatchState[] } };
+  /** The bank line counts in full again. */
   "shared:unmatch": { args: { id: number }; result: { before: SharedMatchState[] } };
-  /** The payment is not in CoinLeak, so the share counts on the Splitwise row. False: it waits again. */
-  "shared:setOwn": { args: { id: number; own: boolean }; result: { before: SharedMatchState[] } };
-  /** No payment is behind it: what the user is owed is less spending. `all`: also every open one of its name, and later ones. */
-  "shared:setBack": { args: { id: number; categoryId: number; all: boolean }; result: { before: SharedMatchState[] } };
-  /** Later ones of its name wait for the user again. */
-  "shared:endBackRule": { args: { id: number }; result: { before: SharedMatchState[] } };
-  /** Sorts everything Splitwise calls `name`, later imports too. `before`: the old choice, for Undo. */
-  "shared:setCategoryFor": { args: { name: string; categoryId: number | null }; result: { before: number | null } };
-  /** Undo of the five that give `SharedMatchState[]`. */
+  /** Whether CoinLeak has the payments of these expenses, which the user paid. */
+  "shared:setTracked": { args: { ids: number[]; tracked: boolean }; result: { before: SharedMatchState[]; beforeHistory: number } };
+  /** Undo of the three above. */
   "shared:restore": { args: { states: SharedMatchState[] }; result: null };
   /** Deletes the group and its rows. The window asks first. */
   "shared:remove": { args: { accountId: number }; result: { deleted: number } };
@@ -413,14 +403,10 @@ export const CHANNELS = [
   "shared:preview",
   "shared:import",
   "shared:setRate",
-  "shared:items",
-  "shared:candidates",
+  "shared:settleUps",
   "shared:match",
   "shared:unmatch",
-  "shared:setOwn",
-  "shared:setBack",
-  "shared:endBackRule",
-  "shared:setCategoryFor",
+  "shared:setTracked",
   "shared:restore",
   "shared:remove",
   "diag:report",

@@ -21,7 +21,8 @@ function actions(): RowMenuActions {
     setIgnored: vi.fn(),
     setGoneCounted: vi.fn(),
     trash: vi.fn(),
-    choosePayment: vi.fn(),
+    setTracked: vi.fn(),
+    markPayback: vi.fn(),
     unmatch: vi.fn(),
     clearSelection: vi.fn(),
   };
@@ -43,21 +44,44 @@ describe("row menu entries", () => {
     expect(act.setIgnored).toHaveBeenCalledWith([one], true, undefined);
   });
 
-  it("spec 65: a payment is chosen for what the user paid, and a match can be undone", () => {
-    const shared = { group: "Flat", currency: "ILS", cost: 600, shareKnown: true };
-    const open = (more: Partial<TransactionRow>) => {
-      const one = row(1, more);
+  describe("spec 65: Splitwise", () => {
+    const paid = (id: number, tracked: boolean | null) =>
+      row(id, { flow: "refund", shared: { group: "Flat", kind: "expense", currency: "ILS", cost: 600, net: 400, paid: 600, share: 200, tracked, beforeHistory: false, who: null } });
+
+    it("the payment was tracked or not, for one row or several", () => {
       const act = actions();
-      return { one, act, menu: rowMenu(one, [one], index, act) };
-    };
-    const paid = open({ shared: { ...shared, kind: "expense", net: 400 } });
-    entry(paid.menu, "payment")?.onSelect();
-    expect(paid.act.choosePayment).toHaveBeenCalledWith(paid.one);
-    expect(keys(open({ shared: { ...shared, kind: "payment", net: -400 } }).menu)[0]).toBe("payment");
-    expect(keys(open({ shared: { ...shared, kind: "expense", net: -100 } }).menu)).not.toContain("payment");
-    const matched = open({ match: { id: 5, group: "Flat", kind: "expense", description: "Dinner", date: "2026-02-01" } });
-    entry(matched.menu, "unmatch")?.onSelect();
-    expect(matched.act.unmatch).toHaveBeenCalledWith(matched.one);
+      const [a, b] = [paid(1, true), paid(2, false)];
+      entry(rowMenu(a, [a], index, act), "tracked")?.onSelect();
+      expect(act.setTracked).toHaveBeenLastCalledWith([a], false, undefined);
+      entry(rowMenu(a, [a, b], index, act), "tracked")?.onSelect();
+      expect(act.setTracked).toHaveBeenLastCalledWith([a, b], true, act.clearSelection);
+      // Not for what someone else paid, nor with a bank row among them.
+      const [theirs, shop] = [paid(3, null), row(4)];
+      expect(keys(rowMenu(theirs, [theirs], index, act))).not.toContain("tracked");
+      expect(keys(rowMenu(a, [a, shop], index, act))).not.toContain("tracked");
+    });
+
+    it("a bank line is one of the settle-ups that went the same way, the likeliest first", () => {
+      const act = actions();
+      const line = row(1, { amount: 30_000, flow: "income", date: "2026-02-20" });
+      const settle = (id: number, date: string, money: number, currency = "ILS") => ({ id, group: "Flat", date, money, currency });
+      const list = [settle(5, "2026-02-19", 10_000), settle(6, "2026-01-01", 30_000), settle(7, "2026-02-20", -30_000), settle(8, "2026-02-10", 30_000, "EUR")];
+      const menu = rowMenu(line, [line], index, act, list);
+      expect(entry(menu, "payback")?.submenu?.map((e) => e.key)).toEqual(["payback-6", "payback-5", "payback-8"]);
+      entry(menu, "payback")?.submenu?.[0]?.onSelect();
+      expect(act.markPayback).toHaveBeenCalledWith(line, list[1]);
+      expect(keys(rowMenu(line, [line], index, act))).not.toContain("payback");
+      const bill = { ...line, flow: "internal" as const };
+      expect(keys(rowMenu(bill, [bill], index, act, list))).not.toContain("payback");
+    });
+
+    it("a match can be undone", () => {
+      const act = actions();
+      const match = { id: 5, group: "Flat", kind: "payment" as const, description: "Settle-up", date: "2026-02-01" };
+      const line = row(1, { match, flow: "internal" });
+      entry(rowMenu(line, [line], index, act), "unmatch")?.onSelect();
+      expect(act.unmatch).toHaveBeenCalledWith(match);
+    });
   });
 
   it("a moved row goes back to its original date in one click", () => {

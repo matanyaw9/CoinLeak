@@ -7,7 +7,6 @@
 export type ShortcutId =
   | "home"
   | "transactions"
-  | "splitwise"
   | "categories"
   | "rules"
   | "accounts"
@@ -24,10 +23,6 @@ export type ShortcutId =
   | "listMove"
   | "listJump"
   | "listTab"
-  | "matchPanes"
-  | "matchEnter"
-  | "matchCash"
-  | "matchUndo"
   | "selectAll"
   | "clearSelection"
   | "rangeClick"
@@ -43,6 +38,7 @@ export type ShortcutId =
   | "deleteForGood"
   | "dialogOk"
   | "dialogSubmit"
+  | "dialogNewLine"
   | "dialogCancel"
   | "chartMonth"
   | "flowNames"
@@ -89,7 +85,6 @@ export interface Shortcut {
 export const SHORTCUTS: readonly Shortcut[] = [
   { id: "home", group: "anywhere", key: "h", to: "/" },
   { id: "transactions", group: "anywhere", key: "t", to: "/transactions" },
-  { id: "splitwise", group: "anywhere", key: "w", to: "/splitwise" },
   { id: "categories", group: "anywhere", key: "c", to: "/categories" },
   { id: "rules", group: "anywhere", key: "r", to: "/rules" },
   { id: "accounts", group: "anywhere", key: "a", to: "/accounts" },
@@ -108,11 +103,6 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "listMove", group: "lists", listed: true, label: "↑ ↓ ← →" },
   { id: "listJump", group: "lists", listed: true, label: "Home / End" },
   { id: "listTab", group: "lists", listed: true, label: "Tab" },
-  // spec 65: the two lists of Match Splitwise.
-  { id: "matchPanes", group: "lists", listed: true, label: "← →" },
-  { id: "matchEnter", group: "lists", listed: true, label: "Enter" },
-  { id: "matchCash", group: "lists", listed: true, label: "Shift+Enter" },
-  { id: "matchUndo", group: "lists", key: "z", mod: true, listed: true },
   // spec 56: the recent files on the start screen and in Open recent.
   { id: "recentRemove", group: "lists", listed: true, label: "Delete" },
   { id: "selectAll", group: "rows", key: "a", mod: true },
@@ -134,6 +124,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "deleteForGood", group: "trash", key: "Delete", listed: true },
   { id: "dialogOk", group: "dialogs", key: "Enter" },
   { id: "dialogSubmit", group: "dialogs", key: "Enter", mod: true },
+  { id: "dialogNewLine", group: "dialogs", listed: true, label: "Shift+Enter" },
   { id: "dialogCancel", group: "dialogs", key: "Escape" },
   // spec 38: the charts handle these keys themselves.
   { id: "chartMonth", group: "charts", listed: true, label: "← →" },
@@ -240,7 +231,7 @@ export type DialogFocus =
   | "field"
   /** A box in a form: the browser would submit the form. */
   | "form"
-  /** A multi-line box, where Enter is a new line. */
+  /** A multi-line box (a note): Shift+Enter is its new line. */
   | "multiline"
   /** The OK button itself. */
   | "ok"
@@ -260,9 +251,9 @@ export type DialogEnter = "ok" | "block" | null;
 export function dialogEnter(e: KeyPress, focus: DialogFocus, mac: boolean, destructive: boolean): DialogEnter {
   if (e.key !== "Enter" || e.isComposing) return null;
   if (isMod(e, mac) && !e.altKey && !e.shiftKey) return e.repeat ? "block" : "ok";
-  if (focus === "multiline" || focus === "control") return null;
-  if (destructive) return "block";
   const plain = !e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey;
+  if (focus === "control" || (focus === "multiline" && (destructive || !plain))) return null;
+  if (destructive) return "block";
   if (!plain || focus === "form" || focus === "ok") return null;
   return e.repeat ? "block" : "ok";
 }

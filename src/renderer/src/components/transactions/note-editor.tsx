@@ -9,6 +9,7 @@ import type { TransactionRow } from "@shared/types";
 import { s } from "@/strings";
 import { showFailure } from "@/lib/failure";
 import { cn } from "@/lib/utils";
+import { dialogEnter, isMac } from "@/lib/shortcuts";
 import { useUpdateTransactions } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -73,7 +74,10 @@ function NoteBox({ row, onDone }: { row: TransactionRow; onDone: () => void }) {
         placeholder={s.note.placeholder}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !tooLong) save();
+          // As in a dialog: Enter saves, Shift+Enter is a new line.
+          if (!dialogEnter(e.nativeEvent, "multiline", isMac(), false)) return;
+          e.preventDefault();
+          if (!e.repeat && !tooLong && !update.isPending) save();
         }}
         className="mt-3 w-full resize-none rounded-lg border border-input bg-card px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
       />

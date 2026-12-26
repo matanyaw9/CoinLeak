@@ -1,5 +1,5 @@
 // Adding a Splitwise export (spec 65): choosing or dropping the file, then the
-// import dialog. The Splitwise page and Finance accounts both offer it. The
+// import dialog. Finance accounts and the Sync panel both offer it. The
 // file is read here; its path never leaves the window.
 
 import { useCallback, useRef, useState, type DragEvent, type ReactNode } from "react";

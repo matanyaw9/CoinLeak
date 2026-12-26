@@ -84,29 +84,16 @@ export function CategoryPicker({
   triggerClassName,
   align = "start",
   side,
-  sideOffset,
-  returnFocus,
-  openOnTab = false,
 }: PickerProps & {
   children: ReactNode;
   triggerClassName?: string;
   align?: "start" | "center" | "end";
-  side?: "top" | "bottom" | "right";
-  sideOffset?: number;
-  /** What takes focus when it closes; the button itself when left out or null. False: focus is placed elsewhere. */
-  returnFocus?: () => HTMLElement | null | false;
-  /** Reaching the button with the keyboard opens it, ready to type. */
-  openOnTab?: boolean;
+  side?: "top" | "bottom";
 }) {
   // Null while closed; while open, the search it opened with, and whether a screenshot run opened it.
   const [opened, setOpened] = useState<{ search: string; demo: boolean; form: boolean } | null>(null);
   // Spec 52: whether the new-category form is showing instead of the list.
   const [adding, setAdding] = useState(false);
-  // At once, not after the closing animation: the next key may follow quickly.
-  const leave = () => {
-    const to = returnFocus?.();
-    if (to) to.focus();
-  };
   return (
     <Popover
       open={opened !== null}
@@ -118,26 +105,16 @@ export function CategoryPicker({
           return;
         }
         setAdding(false);
-        if (!next && details.reason === "escape-key") leave();
         setOpened(next ? { search: demoSearch ?? "", demo: demoSearch !== null, form: demoForm } : null);
         demoSearch = null;
         demoForm = false;
       }}
     >
-      <PopoverTrigger
-        data-category-picker=""
-        className={triggerClassName}
-        onFocus={(e) => {
-          // Not for a click, which opens it anyway, nor on the way out of the open list.
-          const from = e.relatedTarget;
-          if (!openOnTab || opened || !e.currentTarget.matches(":focus-visible") || from?.closest("[data-slot=popover-content], [data-base-ui-focus-guard]")) return;
-          setOpened({ search: "", demo: false, form: false });
-        }}
-      >
+      <PopoverTrigger data-category-picker="" className={triggerClassName}>
         {children}
       </PopoverTrigger>
       {/* Hidden screenshot runs never advance animations; a demo open skips them. */}
-      <PopoverContent align={align} side={side} sideOffset={sideOffset} finalFocus={returnFocus && (() => returnFocus() ?? true)} className={cn("w-80 p-0", opened?.demo && "!animate-none")}>
+      <PopoverContent align={align} side={side} className={cn("w-80 p-0", opened?.demo && "!animate-none")}>
         <PickerList
           index={index}
           value={value}
@@ -150,7 +127,6 @@ export function CategoryPicker({
             setOpened(null);
             setAdding(false);
             onSelect(c);
-            leave();
           }}
         />
       </PopoverContent>

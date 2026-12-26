@@ -13,7 +13,7 @@
 
 import { useState } from "react";
 import { CalendarDays, ArrowLeftRight, Check, CircleDashed, Clock, EyeOff, StickyNote, Users, Wallet, WandSparkles } from "lucide-react";
-import type { Account, Category, TransactionRow as Row } from "@shared/types";
+import type { Account, Category, SharedPart, TransactionRow as Row } from "@shared/types";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
 import { type CategoryIndex } from "@/lib/categories";
@@ -24,6 +24,7 @@ import { useRules } from "@/lib/hooks";
 import { isMac, isMenuKey } from "@/lib/shortcuts";
 import type { RovingItem } from "@/lib/roving";
 import { Hint } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useRuleEditor } from "@/components/rules/rule-editor-provider";
 import { Money } from "@/components/common/money";
 import { AccountChip, CategoryBubble, IconBubble, lastDigits } from "@/components/common/chips";
@@ -68,6 +69,7 @@ export function TransactionRow({
   selecting,
   onToggle,
   onCategory,
+  onTracked,
   review,
   menu,
   menuOpen,
@@ -88,6 +90,8 @@ export function TransactionRow({
   selecting: boolean;
   onToggle: (id: number, range: boolean) => void;
   onCategory: (row: Row, category: Category | null) => void;
+  /** spec 65: whether CoinLeak has the payment of this Splitwise expense. */
+  onTracked: (row: Row, tracked: boolean) => void;
   review: RowReview;
   /** The row menu's entries, built when it opens. */
   menu: () => RowMenuModel;
@@ -114,8 +118,6 @@ export function TransactionRow({
   const counted = row.flow !== "internal" && row.flow !== "excluded" && !gone;
   const moneyIn = row.amount > 0;
   // Spec 65: a payment matched to a shared expense shows what it counts as; the line below says the whole.
-  // Several people paid it and its payment is not here, so the share is not known.
-  const leftOut = row.shared?.kind === "expense";
   const shownAmount = row.match?.kind === "expense" ? row.counted : row.amount;
   const askCardBill = isPossibleCardBill(row);
   const askGone = gone && review.reviewing && !review.kept;
@@ -279,10 +281,13 @@ export function TransactionRow({
                 </>
               )}
               {row.shared?.kind === "expense" && (
-                <span className="shrink-0">
-                  {showDate || row.note ? "· " : ""}
-                  {row.amount > 0 ? s.shared.moneyBack : sharedPart(row.shared)}
+                <span className="flex min-w-0 items-center gap-1 whitespace-nowrap">
+                  {(showDate || row.note) && <span>·</span>}
+                  <WhoButton shared={row.shared} />
                 </span>
+              )}
+              {row.shared?.tracked != null && !gone && (
+                <TrackedSwitch on={row.shared.tracked} onChange={(tracked) => onTracked(row, tracked)} />
               )}
               {row.match && (
                 <Hint label={s.shared.matchedHint(row.match.group, formatDayShort(row.match.date))}>
@@ -312,8 +317,8 @@ export function TransactionRow({
 
           <div className="w-36 shrink-0 xl:w-44">
             {row.flow === "internal" && (row.shared || row.match) ? (
-              <Hint label={leftOut ? s.shared.leftOutHint : s.shared.settleUpHint}>
-                <span className="block truncate px-3 text-sm text-muted-foreground">{leftOut ? s.shared.leftOut : s.shared.settleUp}</span>
+              <Hint label={notCounted(row).hint}>
+                <span className="block truncate px-3 text-sm text-muted-foreground">{notCounted(row).label}</span>
               </Hint>
             ) : row.flow === "internal" ? (
               <InternalMenu row={row} paysCard={paysCard} busy={review.busy} onAnswer={(internal) => review.onAnswer(row, internal)} />
@@ -418,11 +423,103 @@ function RuleChip({ ruleId }: { ruleId: number }) {
   );
 }
 
-/** Spec 65: what the row's amount is a part of, in the expense's own currency. */
-function sharedPart({ net, cost, currency, shareKnown }: NonNullable<Row["shared"]>): string {
-  const whole = formatForeign(cost, currency);
-  if (net < 0) return s.shared.share(formatForeign(net, currency), whole);
-  return shareKnown ? s.shared.share(formatForeign(cost - net, currency), whole) : s.shared.severalPaid(whole);
+/** Spec 65: why a Splitwise row, or the bank line of a settle-up, counts as nothing. */
+function notCounted(row: Row): { label: string; hint: string } {
+  if (row.match) return { label: s.shared.isPayback, hint: s.shared.settleUpHint };
+  if (row.shared?.kind === "payment") return { label: s.shared.settleUp, hint: s.shared.settleUpHint };
+  return { label: s.shared.old, hint: s.shared.oldHint };
+}
+
+/** Spec 65: the user's part of the expense, in its own currency. */
+function sharedPart({ net, cost, currency, paid, share, who }: NonNullable<Row["shared"]>): string {
+  if (net > 0 && (paid === null || share === null)) return s.shared.severalPaid(formatForeign(cost, currency));
+  if (paid !== null && share !== null && net > 0) return s.shared.paidPart(formatForeign(paid, currency), formatForeign(share, currency));
+  const [mine, whole] = [formatForeign(-net, currency), formatForeign(cost, currency)];
+  if (who === null) return s.shared.share(mine, whole);
+  const payer = who.paid.length === 1 ? who.paid[0]?.name : null;
+  if (!payer) return s.shared.othersPaid(whole, mine);
+  // Splitwise has full names; the line has room for the first.
+  const name = `\u2068${payer.split(" ")[0] ?? payer}\u2069`;
+  return -net === cost ? s.shared.otherPaidAllYours(name, whole) : s.shared.otherPaid(name, whole, mine);
+}
+
+/** Spec 65: the line above; pointing at it or pressing it shows everyone who paid and everyone it was for. */
+function WhoButton({ shared }: { shared: NonNullable<Row["shared"]> }) {
+  const text = sharedPart(shared);
+  if (shared.who === null) return text;
+  return (
+    <Popover>
+      <PopoverTrigger
+        openOnHover
+        delay={250}
+        className="min-w-0 truncate rounded-sm underline decoration-muted-foreground/50 decoration-dotted underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-[popup-open]:text-foreground"
+      >
+        {text}
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-64 space-y-2.5 text-sm">
+        <Parts title={s.shared.whoPaid} parts={shared.who.paid} currency={shared.currency} />
+        <Parts title={s.shared.whoFor} parts={shared.who.shares} currency={shared.currency} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function Parts({ title, parts, currency }: { title: string; parts: SharedPart[]; currency: string }) {
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">{title}</p>
+      <ul className="mt-0.5 space-y-0.5">
+        {parts.map((p, i) => (
+          <li key={i} className="flex items-baseline justify-between gap-3">
+            <bdi className={cn("min-w-0 truncate", p.name === null && "font-medium")}>{p.name ?? s.shared.you}</bdi>
+            {p.amount === null ? (
+              <span className="shrink-0 text-xs text-muted-foreground">{s.shared.partUnknown}</span>
+            ) : (
+              <span className="num shrink-0" dir="ltr">
+                {formatForeign(p.amount, currency)}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Spec 65: "Payment tracked by CoinLeak", on the row of an expense the user paid. */
+function TrackedSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const why = s.shared.trackedWhy;
+  return (
+    <Hint
+      label={
+        <span className="block max-w-72 space-y-1 text-pretty">
+          <span className="block font-medium">{s.shared.tracked}</span>
+          <span className="block">{why.story}</span>
+          <span className="block">{why.on}</span>
+          <span className="block">{why.off}</span>
+        </span>
+      }
+    >
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={s.shared.tracked}
+        onClick={() => onChange(!on)}
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-1.5 py-0.5 text-foreground/75 transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        <span className={cn("flex h-3 w-5 items-center rounded-full p-0.5 transition-colors", on ? "justify-end bg-primary" : "justify-start bg-foreground/25")}>
+          <span className="size-2 rounded-full bg-background" />
+        </span>
+        <span aria-hidden className="2xl:hidden">
+          {s.shared.trackedShort}
+        </span>
+        <span aria-hidden className="hidden 2xl:inline">
+          {s.shared.tracked}
+        </span>
+      </button>
+    </Hint>
+  );
 }
 
 /** Spec 65: in the account column for rows of a Splitwise group. */
@@ -474,6 +571,8 @@ function Reason({ row, paysCard }: { row: Row; paysCard?: Account }) {
     const label = paysCard ? r.possibleCardBillFor(s.providers[paysCard.provider].short, lastDigits(paysCard)) : r.possibleCardBill;
     return <ReasonChip label={label} hint={r.possibleCardBillHint} warn />;
   }
+  if (row.shared?.tracked === false && row.shared.share === null) return <ReasonChip label={s.shared.noShare} hint={s.shared.noShareHint} />;
+  if (row.flow === "refund" && row.shared) return <span className="text-[11px] text-status-on-track">{s.shared.less}</span>;
   if (row.flow === "refund") return <span className="text-[11px] text-status-on-track">{r.refund}</span>;
   return null;
 }

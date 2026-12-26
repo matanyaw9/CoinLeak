@@ -12,17 +12,19 @@
 // Spec 55: Paid with (row menu, bulk bar and key P).
 // Spec 59: count a charge the bank dropped (row menu, review prompt).
 // Spec 62: each column header holds its filter; the search box is in Description's.
+// Spec 65: Splitwise rows are among the others; whether CoinLeak has a payment is on the row.
 // The pieces live in components/transactions; this page wires them together.
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { ArrowLeftRight, ArrowRight, CircleCheck, Plus, SearchX, Users } from "lucide-react";
+import { useSearchParams } from "react-router";
+import { ArrowLeftRight, CircleCheck, Plus, SearchX } from "lucide-react";
 import type { Category, IsoDate, TransactionFilter, TransactionRow as Row } from "@shared/types";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
 import {
   useAccounts,
   useCashWallet,
+  useSettleUps,
   useSharedGroups,
   useCategories,
   useFirstRun,
@@ -75,13 +77,11 @@ import { rowMenu, sharedPaidWith, type RowMenuActions } from "@/components/trans
 import { useCategorize } from "@/components/transactions/use-categorize";
 import { useDemoShot } from "@/components/transactions/demo-shot";
 import { DateDialog } from "@/components/transactions/date-dialog";
-import { useMatchActions } from "@/components/splitwise/match-actions";
 import { ManualDialog, announceCash } from "@/components/transactions/manual-dialog";
 
 export function TransactionsPage() {
   const { choice, range, showMonth } = usePeriod();
   const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
   const view = useMemo(() => readView(params), [params]);
   const review = view.review;
   const [search, setSearch] = useState("");
@@ -114,7 +114,7 @@ export function TransactionsPage() {
   const walletId = useCashWallet().data?.id ?? null;
   const sharedGroups = useSharedGroups().data;
   const groupNames = useMemo(() => new Map((sharedGroups ?? []).map((g) => [g.accountId, g.name])), [sharedGroups]);
-  const toMatch = (sharedGroups ?? []).reduce((n, g) => n + g.toMatch, 0);
+  const settleUps = useSettleUps().data;
   const summary = usePeriodSummary(range);
 
   // Card bills never count, so they stay out of the way unless asked for.
@@ -171,9 +171,7 @@ export function TransactionsPage() {
   const addCashOn = (date: IsoDate | null) => setCashForm({ open: true, row: null, date });
   // spec 54 (F114): Show it. The month changes, whatever hides the row is cleared, and the
   // row is found once the list has loaded (see the effect below).
-  // A link from another page can ask for a row too (`state.show`, spec 65); it sets the month itself.
-  const asked = (useLocation().state as { show?: number } | null)?.show;
-  const [jump, setJump] = useState<{ id: number } | null>(asked === undefined ? null : { id: asked });
+  const [jump, setJump] = useState<{ id: number } | null>(null);
   const shown = useRef<object | null>(null);
   const showCash = (id: number, date: IsoDate) => {
     setSearch("");
@@ -221,7 +219,6 @@ export function TransactionsPage() {
   const { makeRule, offer, categorize } = useCategorize(selection.clear);
   const onRowCategory = (row: Row, c: Category | null) => categorize([row.id], c, row);
 
-  const matching = useMatchActions();
   const menuActions: RowMenuActions = {
     makeRule: (targets) => void makeRule(targets),
     addKnownPlace,
@@ -233,11 +230,12 @@ export function TransactionsPage() {
     setIgnored: rowActions.setIgnored,
     setGoneCounted: rowActions.setGoneCounted,
     trash: rowActions.trash,
-    choosePayment: () => void navigate("/splitwise?tab=out"),
-    unmatch: (row) => row.match && matching.unmatch(row.match),
+    setTracked: rowActions.setTracked,
+    markPayback: rowActions.markPayback,
+    unmatch: rowActions.unmatch,
     clearSelection: selection.clear,
   };
-  const menuFor = (row: Row) => rowMenu(row, menuTargets(row, selected, rows), index, menuActions);
+  const menuFor = (row: Row) => rowMenu(row, menuTargets(row, selected, rows), index, menuActions, settleUps);
 
   const shot = useDemoShot(rows, {
     select: selection.set,
@@ -300,7 +298,7 @@ export function TransactionsPage() {
             ]}
           />
           {(billCount > 0 || showBills) && (
-            <Hint label={s.cardBills.hint}>
+            <Hint label={hasSettleUps ? s.cardBills.hintWithSplitwise : s.cardBills.hint}>
               <button
                 type="button"
                 aria-pressed={showBills}
@@ -322,17 +320,6 @@ export function TransactionsPage() {
             </Hint>
           )}
         </div>
-        {/* spec 65: expenses paid on Splitwise wait on their own screen, not in this list. */}
-        {toMatch > 0 && (
-          <Link
-            to="/splitwise"
-            className="flex items-center gap-2.5 border-t border-border bg-primary/[0.05] px-6 py-2.5 text-sm transition-colors outline-none hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
-          >
-            <Users className="size-4 text-primary" strokeWidth={2} />
-            <span className="flex-1">{s.match.waiting(toMatch)}</span>
-            <ArrowRight className="size-4 text-muted-foreground" />
-          </Link>
-        )}
         <FilterChips chips={chips} onChange={setView} onClearSearch={() => setSearch("")} onClearAll={clearAll} />
         {/* spec 20: select every row shown, and add a cash row. Spec 31: the
             column headers below it, both staying in view while the list scrolls. */}
@@ -428,6 +415,7 @@ export function TransactionsPage() {
                       selecting={selected.size > 0}
                       onToggle={selection.toggle}
                       onCategory={onRowCategory}
+                      onTracked={(r, tracked) => rowActions.setTracked([r], tracked)}
                       menu={() => menuFor(row)}
                       menuOpen={shot.menuRow === row.id}
                       hintOpen={shot.hintRow === row.id}

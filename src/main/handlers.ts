@@ -44,7 +44,6 @@ import {
   updateRule,
 } from "@core/rules";
 import {
-  endBackRule,
   importShared,
   listSharedGroups,
   matchShared,
@@ -52,12 +51,9 @@ import {
   readSharedFile,
   removeSharedGroup,
   restoreSharedMatches,
-  setSharedBack,
-  setSharedOwn,
   setSharedRate,
-  setSharedCategoryFor,
-  sharedCandidates,
-  sharedItems,
+  setSharedTracked,
+  settleUps,
   unmatchShared,
 } from "@core/import";
 import { getSetting, setSetting } from "@core/settings";
@@ -273,14 +269,10 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     "shared:preview": (input) => previewSharedImport(getDb(), input),
     "shared:import": (input) => importShared(getDb(), input),
     "shared:setRate": ({ accountId, currency, rate }) => setSharedRate(getDb(), accountId, currency, rate),
-    "shared:items": () => sharedItems(getDb()),
-    "shared:candidates": ({ id, ...ask }) => sharedCandidates(getDb(), id, ask),
-    "shared:match": ({ pairs }) => matchShared(getDb(), pairs),
+    "shared:settleUps": () => settleUps(getDb()),
+    "shared:match": ({ id, bankId }) => matchShared(getDb(), id, bankId),
     "shared:unmatch": ({ id }) => unmatchShared(getDb(), id),
-    "shared:setOwn": ({ id, own }) => setSharedOwn(getDb(), id, own),
-    "shared:setBack": ({ id, categoryId, all }) => setSharedBack(getDb(), id, categoryId, all),
-    "shared:endBackRule": ({ id }) => endBackRule(getDb(), id),
-    "shared:setCategoryFor": ({ name, categoryId }) => setSharedCategoryFor(getDb(), name, categoryId),
+    "shared:setTracked": ({ ids, tracked }) => setSharedTracked(getDb(), ids, tracked),
     "shared:restore": ({ states }) => restoreSharedMatches(getDb(), states),
     "shared:remove": ({ accountId }) => removeSharedGroup(getDb(), accountId),
     // spec 24

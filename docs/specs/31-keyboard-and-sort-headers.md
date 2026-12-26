@@ -62,7 +62,7 @@ A single-letter key (no Ctrl, Alt or Meta) never fires when:
 | `Esc` | Transactions, rows selected, no dialog open | clears the selection |
 | `Ctrl+F` | as today | unchanged |
 | `Enter` | confirm dialog | the OK (primary) button, when it is enabled |
-| `Ctrl+Enter` | dialog with a text box | submits; plain `Enter` in a multi-line box is a new line |
+| `Ctrl+Enter` | dialog with a text box | submits. Plain `Enter` does too, also in a note, where `Shift+Enter` is a new line (changed 2026-12-27) |
 | `Esc` | any dialog | Cancel (check what base-ui already does; do not double-handle) |
 
 On macOS `Ctrl` means `Cmd`, as `find.ts` does today. A dialog whose OK

@@ -34,8 +34,7 @@ export const LEDGER_VIEWS: Channel[] = [
   "budgets:status",
   "budgets:plan",
   "shared:groups",
-  "shared:items",
-  "shared:candidates",
+  "shared:settleUps",
   // spec 33: purchases a pay-back may point at
 ];
 

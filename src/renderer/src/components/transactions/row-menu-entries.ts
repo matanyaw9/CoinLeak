@@ -14,7 +14,6 @@ import {
   Eye,
   EyeOff,
   Landmark,
-  Link2,
   Link2Off,
   ListPlus,
   Package,
@@ -25,15 +24,16 @@ import {
   Trash2,
   CircleOff,
   Undo2,
+  Users,
   WalletCards,
   WandSparkles,
   type LucideIcon,
 } from "lucide-react";
-import { PAID_WITH, type Category, type PaidWith, type TransactionRow } from "@shared/types";
+import { PAID_WITH, type Category, type PaidWith, type SharedMatchInfo, type SharedSettleUp, type TransactionRow } from "@shared/types";
 import { s } from "@/strings";
 import type { CategoryIndex } from "@/lib/categories";
-import { formatDateNumeric } from "@/lib/format";
-import { isCountedDropped } from "@/lib/review";
+import { formatDateNumeric, formatDayShort, formatForeign } from "@/lib/format";
+import { isCountedDropped, isGone } from "@/lib/review";
 import { allIgnored } from "@/lib/review-rows";
 import type { MenuEntry, RowMenuModel } from "./row-menu";
 
@@ -53,17 +53,20 @@ export interface RowMenuActions {
   /** Spec 59: rows the bank dropped, counted anyway or not. */
   setGoneCounted(targets: TransactionRow[], counted: boolean, after?: () => void): void;
   trash(targets: TransactionRow[], after: () => void): void;
-  /** Spec 65: opens Match Splitwise for a row with no payment, or undoes a match. */
-  choosePayment(row: TransactionRow): void;
-  unmatch(row: TransactionRow): void;
+  /** Spec 65: whether CoinLeak has the payment of these Splitwise expenses. */
+  setTracked(targets: TransactionRow[], tracked: boolean, after?: () => void): void;
+  /** Spec 65: this bank line is that settle-up, or is not what it was matched to. */
+  markPayback(row: TransactionRow, settleUp: SharedSettleUp): void;
+  unmatch(match: SharedMatchInfo): void;
   clearSelection(): void;
 }
 
 /** The menu for `row`, acting on `targets`: the row alone, or the selection it is in. */
-export function rowMenu(row: TransactionRow, targets: TransactionRow[], index: CategoryIndex, act: RowMenuActions): RowMenuModel {
+export function rowMenu(row: TransactionRow, targets: TransactionRow[], index: CategoryIndex, act: RowMenuActions, settleUps: SharedSettleUp[] = []): RowMenuModel {
   const many = targets.length > 1;
   const ignoredAll = allIgnored(targets);
-  const category = !many && row.categoryId != null ? index.byId.get(row.categoryId) : undefined;
+  // A name typed on Splitwise is no shop (spec 65).
+  const category = !many && !row.shared && row.categoryId != null ? index.byId.get(row.categoryId) : undefined;
   const entries: MenuEntry[] = [
     {
       key: "rule",
@@ -108,20 +111,67 @@ export function rowMenu(row: TransactionRow, targets: TransactionRow[], index: C
       onSelect: () => act.trash(targets, act.clearSelection),
     },
   );
-  const shared = many ? undefined : sharedEntry(row, act);
+  const shared = sharedEntry(targets, settleUps, act);
   if (shared) entries.unshift(shared);
   // First: it is what a right click on a dropped row is for.
   if (targets.every((t) => t.dropped)) entries.unshift(droppedEntry(targets, act));
   return { heading: many ? s.rowMenu.forSelection(targets.length) : undefined, entries };
 }
 
-/** Spec 65: a matched payment can be let go; a Splitwise row marked as not in CoinLeak can still get its payment. */
-function sharedEntry(row: TransactionRow, act: RowMenuActions): MenuEntry | undefined {
-  if (row.match) {
-    return { key: "unmatch", label: s.shared.unmatch, hint: s.shared.unmatchHint, icon: Link2Off, onSelect: () => act.unmatch(row) };
+/** Spec 65: whether CoinLeak has the payment of these Splitwise expenses, and which settle-up a bank line is. */
+function sharedEntry(targets: TransactionRow[], settleUps: SharedSettleUp[], act: RowMenuActions): MenuEntry | undefined {
+  const [row] = targets;
+  if (row && targets.every((t) => t.shared?.tracked != null && !isGone(t))) {
+    const on = !targets.every((t) => t.shared?.tracked);
+    return {
+      key: "tracked",
+      label: on ? s.shared.track(targets.length) : s.shared.untrack(targets.length),
+      hint: on ? s.shared.trackHint : s.shared.untrackHint,
+      icon: on ? CircleCheck : CircleDashed,
+      onSelect: () => act.setTracked(targets, on, targets.length > 1 ? act.clearSelection : undefined),
+    };
   }
-  if (!row.shared || row.dropped || (row.shared.kind === "expense" && row.shared.net <= 0)) return undefined;
-  return { key: "payment", label: s.shared.findPayment, hint: s.shared.findPaymentHint, icon: Link2, onSelect: () => act.choosePayment(row) };
+  if (!row || targets.length > 1) return undefined;
+  const { match } = row;
+  if (match) {
+    const payback = match.kind === "payment";
+    return {
+      key: "unmatch",
+      label: payback ? s.shared.notPayback : s.shared.unmatch,
+      hint: s.shared.unmatchHint,
+      icon: Link2Off,
+      onSelect: () => act.unmatch(match),
+    };
+  }
+  const choices = paybacksFor(row, settleUps);
+  if (choices.length === 0) return undefined;
+  return {
+    key: "payback",
+    label: s.shared.payback,
+    hint: s.shared.paybackHint,
+    icon: Users,
+    onSelect: () => undefined,
+    submenu: choices.map((c) => ({
+      key: `payback-${c.id}`,
+      label: s.shared.paybackChoice(formatForeign(Math.abs(c.money), c.currency), formatDayShort(c.date)),
+      hint: c.group,
+      icon: Users,
+      onSelect: () => act.markPayback(row, c),
+    })),
+  };
+}
+
+const MOST_PAYBACKS = 6;
+
+/** The settle-ups a bank line can be: money the same way, the same amount first, then the nearest day. */
+export function paybacksFor(row: TransactionRow, settleUps: SharedSettleUp[]): SharedSettleUp[] {
+  if (row.shared || row.flow === "internal" || row.flow === "excluded" || isGone(row)) return [];
+  const other = (c: SharedSettleUp) => Number(c.currency !== "ILS" || c.money !== row.amount);
+  const days = (c: SharedSettleUp) => Math.abs(Date.parse(c.date) - Date.parse(row.date));
+  return settleUps
+    .filter((c) => c.money * row.amount > 0)
+    .sort((a, b) => other(a) - other(b) || days(a) - days(b))
+    .slice(0, MOST_PAYBACKS);
 }
 
 /** Spec 59: "Count it anyway", or "Don't count it" when every target already counts. */

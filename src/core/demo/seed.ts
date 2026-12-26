@@ -23,7 +23,7 @@ import {
 } from "../ledger";
 import { addMonths, dayNumber, daysOfMonth, monthBounds, toIsoDate } from "../ledger/dates";
 import { israelToday, spendingUnder } from "../ledger/period";
-import { importShared, matchShared, sharedItems } from "../import";
+import { importShared, setSharedTracked } from "../import";
 import { createRule } from "../rules";
 import { ACCOUNTS, CARD_SPENDS, RULES, type DemoAccount, type DemoRule } from "./shops";
 
@@ -136,8 +136,8 @@ export function seedDemo(db: Db, today: Date): void {
   addBudgets(db, todayIso);
 }
 
-/** spec 65: a flat shared through Splitwise. One bill the user paid is on their card, one
- *  asks for its payment, some others paid, one abroad, one settle-up. */
+/** spec 65: a flat shared through Splitwise: bills on the user's card, one paid with
+ *  something not in CoinLeak, some others paid, one abroad, one settle-up. */
 function addSharedFlat(db: Db, today: IsoDate, now: Date): void {
   const [me, a, b] = ["Dana Demo", "Omer Demo", "Rona Demo"];
   const day = (ago: number) => toIsoDate(dayNumber(today) - ago);
@@ -179,10 +179,9 @@ function addSharedFlat(db: Db, today: IsoDate, now: Date): void {
     { name: "Groceries", categoryId: categoryId(db, "Groceries") },
     { name: "Rent", categoryId: categoryId(db, "Home Rent") },
   ];
-  importShared(db, { text, me, group: "Our flat", startDate: null, categories, rates: [] }, now);
-  // The insurance is matched; Netflix stays a suggestion and the internet asks.
-  const insured = sharedItems(db).find((i) => i.description === "ביטוח דירה" && i.payment);
-  if (insured?.payment) matchShared(db, [{ id: insured.id, bankId: insured.payment.id }]);
+  const { accountId } = importShared(db, { text, me, group: "Our flat", startDate: null, categories, rates: [] }, now);
+  const [internet] = listTransactions(db, { search: "אינטרנט", accountIds: [accountId] });
+  if (internet) setSharedTracked(db, [internet.id], false);
 }
 
 /**

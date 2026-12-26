@@ -16,6 +16,8 @@ export interface FlowFacts {
   internal: boolean;
   /** Matched to a Splitwise settle-up: the expenses behind it are counted already (spec 65). */
   settleUp: boolean;
+  /** A Splitwise expense: money in on it is what the others owe the user, so less spending even without a category (spec 65). */
+  sharedExpense: boolean;
   categoryKind: CategoryKind | null;
 }
 
@@ -25,7 +27,7 @@ export function flowOf(f: FlowFacts): Flow {
   if (f.excluded) return "excluded";
   if (f.internal || f.settleUp) return "internal";
   if (f.categoryKind === "transfer") return "transfer";
-  if (f.amount > 0) return f.categoryKind === "expense" ? "refund" : "income";
+  if (f.amount > 0) return f.categoryKind === "expense" || (f.sharedExpense && f.categoryKind === null) ? "refund" : "income";
   return "spending";
 }
 
@@ -46,7 +48,7 @@ export function flagsOf(f: FlagFacts): ReviewFlag[] {
   if (flow === "gone") return ["gone"];
   const counted = flow === "spending" || flow === "income";
   const flags: ReviewFlag[] = [];
-  if (counted && f.categoryId === null) flags.push("uncategorized");
+  if ((counted || flow === "refund") && f.categoryId === null) flags.push("uncategorized");
   if (counted && f.possibleCardBill && f.categorySource !== "user") flags.push("possible_card_bill");
   return flags;
 }
@@ -58,25 +60,22 @@ export const FLOW_SQL = `(CASE
   WHEN t.excluded = 1 THEN 'excluded'
   WHEN t.internal = 1 OR paid_for.kind = 'payment' THEN 'internal'
   WHEN c.kind = 'transfer' THEN 'transfer'
-  WHEN t.amount > 0 AND c.kind = 'expense' THEN 'refund'
+  WHEN t.amount > 0 AND (c.kind = 'expense' OR (own.kind = 'expense' AND c.kind IS NULL)) THEN 'refund'
   WHEN t.amount > 0 THEN 'income'
   ELSE 'spending'
 END)`;
 
 const COUNTED_SQL = `${FLOW_SQL} IN ('spending', 'income')`;
-const UNCATEGORIZED_SQL = `(${COUNTED_SQL} AND t.category_id IS NULL)`;
+const UNCATEGORIZED_SQL = `(${FLOW_SQL} IN ('spending', 'income', 'refund') AND t.category_id IS NULL)`;
 const CARD_BILL_FLAG_SQL = `(${COUNTED_SQL} AND t.possible_card_bill = 1
   AND (t.category_source IS NULL OR t.category_source <> 'user'))`;
 const GONE_FLAG_SQL = `(${FLOW_SQL} = 'gone')`;
 
 /**
- * Splitwise rows that are no transaction of their own (spec 65): settle-ups and
- * expenses the user paid, matched to their payment or waiting for it on the
- * Match Splitwise screen. The payment is the transaction. Only 'own' ones, whose
- * payment is not in CoinLeak, are listed.
+ * Splitwise rows that are no transaction of their own (spec 65): those linked to
+ * a bank, card or cash row, which stands for both.
  */
-export const HIDDEN_SHARED_SQL = `SELECT transaction_id FROM shared_expenses
-  WHERE (kind = 'payment' OR net > 0) AND matching <> 'own'`;
+export const HIDDEN_SHARED_SQL = "SELECT shared_id FROM shared_links";
 
 /**
  * Every transaction with its flow and review flags. Use as a CTE:
@@ -111,6 +110,7 @@ FROM transactions t
   LEFT JOIN categories cp ON cp.id = c.parent_id
   LEFT JOIN shared_links link ON link.bank_id = t.id
   LEFT JOIN shared_expenses paid_for ON paid_for.transaction_id = link.shared_id
+  LEFT JOIN shared_expenses own ON own.transaction_id = t.id
 WHERE t.id NOT IN (${HIDDEN_SHARED_SQL})`;
 
 /** Flows that make up "spending" in summaries; refunds reduce it. */

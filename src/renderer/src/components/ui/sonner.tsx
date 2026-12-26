@@ -6,15 +6,12 @@ import { Toaster as Sonner } from "sonner";
 import { CircleCheck, Info, LoaderCircle, OctagonX, TriangleAlert } from "lucide-react";
 import { useTheme } from "@/lib/theme";
 
-/** `top`: in the empty middle of the header, for a page with buttons in its bottom corner. */
-export function Toaster({ top }: { top: boolean }) {
+export function Toaster() {
   const { resolved } = useTheme();
   return (
     <Sonner
       theme={resolved}
-      position={top ? "top-center" : "bottom-right"}
-      // Higher and wider there, so one stays inside the header.
-      {...(top && { offset: { top: 6 } })}
+      position="bottom-right"
       className="toaster group"
       icons={{
         success: <CircleCheck className="size-4 text-status-on-track" />,
@@ -28,7 +25,6 @@ export function Toaster({ top }: { top: boolean }) {
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
-          ...(top && { "--width": "460px" }),
           "--border-radius": "calc(var(--radius) * 1.2)",
         } as React.CSSProperties
       }

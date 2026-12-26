@@ -1,6 +1,6 @@
 // Splitwise on the Finance accounts page (spec 65), an account like the banks:
 // drop an export or choose one, and a line per group with what the user owes or
-// is owed, what waits to be matched, its exchange rates, and Remove.
+// is owed, its exchange rates, its rows, and Remove.
 
 import { useEffect, useRef, useState } from "react";
 import { FileUp, Users } from "lucide-react";
@@ -100,12 +100,6 @@ function GroupLine({ group, onRemove }: { group: SharedGroup; onRemove: () => vo
             {s.shared.groupLine(group.rowCount, formatRelative(group.importedAt))}
           </p>
         </div>
-        <Link
-          to={`/splitwise?group=${group.accountId}${group.toMatch > 0 ? "" : "&tab=matched"}`}
-          className={buttonVariants({ variant: group.toMatch > 0 ? "default" : "outline", size: "sm" })}
-        >
-          {group.toMatch > 0 ? s.shared.toMatch(group.toMatch) : s.shared.matched(group.matched)}
-        </Link>
         <div className="shrink-0 text-end text-sm">
           {group.currencies.map((c) => (
             <p key={c.currency} className={cn(c.balance > 0 ? "text-status-on-track" : c.balance === 0 && "text-muted-foreground")}>

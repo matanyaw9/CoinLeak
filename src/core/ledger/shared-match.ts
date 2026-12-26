@@ -1,18 +1,17 @@
-// What a match between a Splitwise expense and the bank, card or cash row that
-// paid it means (spec 65): the row counts as the user's share, or as nothing for
-// a settle-up. `settleShared` runs after every change to the rows. It never makes a match:
-// `suggestedMatches` only offers, and the user decides (import/shared-links.ts).
+// What each Splitwise row counts as (spec 65), worked out again after every change
+// to the rows (`settleShared`). Someone else paid: the user's share. The user paid:
+// what the others owe comes off, since the payment itself counts already, or only
+// the share when the user says CoinLeak did not track the payment. A settle-up
+// counts as nothing, and neither does the bank line it is linked to.
 
-import type { Agorot } from "@shared/types";
+import type { Agorot, IsoDate } from "@shared/types";
 import type { Db } from "../db";
 
 const SHEKEL = "ILS";
 /** A rate is kept in ten-thousandths. */
 export const RATE_ONE = 10_000;
 
-/** People write an expense down late, or a card reports it a little after. */
-const EXPENSE_DAYS = { before: 14, after: 3 };
-const SETTLE_UP_DAYS = { before: 7, after: 7 };
+const SETTLE_UP_DAYS = 7;
 /** A currency's rate is taken from purchases this close to the group's expenses in it. */
 const RATE_DAYS = 14;
 
@@ -20,10 +19,11 @@ const RATE_DAYS = 14;
 export const PAYMENT_SQL = `a.kind IN ('bank', 'card', 'cash') AND b.trashed_at IS NULL
   AND (b.gone_at IS NULL OR b.gone_counted = 1) AND b.excluded = 0 AND b.internal = 0`;
 
-/** Matches that ended, rates and amounts, from what is stored now. Inside a transaction. */
+/** Links that ended or are clear, rates and amounts, from what is stored now. Inside a transaction. */
 export function settleShared(db: Db): void {
   if (db.prepare("SELECT 1 FROM shared_groups LIMIT 1").get() === undefined) return;
   dropDeadMatches(db);
+  linkSettleUps(db);
   saveCounted(db);
   saveAutoRates(db);
   saveAmounts(db);
@@ -37,48 +37,44 @@ function dropDeadMatches(db: Db): void {
     OR shared_id IN (SELECT transaction_id FROM shared_expenses WHERE kind = 'expense' AND net <= 0)`);
 }
 
-export interface SharedPair {
-  /** The Splitwise row. */
-  id: number;
-  /** The bank, card or cash row that paid it. */
-  bankId: number;
+/**
+ * The first day of the card history, or of the bank's with no card: most of what
+ * is shared is paid by card. A later part of an old installment plan says nothing.
+ */
+export function historyStart(db: Db): IsoDate | null {
+  const row = db
+    .prepare(
+      `SELECT COALESCE(MIN(CASE WHEN a.kind = 'card' THEN t.date END), MIN(t.date)) AS day
+       FROM transactions t JOIN accounts a ON a.id = t.account_id
+       WHERE a.kind IN ('bank', 'card') AND COALESCE(t.installment_number, 1) = 1`,
+    )
+    .get() as { day: IsoDate | null };
+  return row.day;
 }
 
 /**
- * The clear ones: the expense fits one free payment, and that payment fits no
- * other expense. Not when several people paid: that is often no payment at all.
- * Saves nothing.
+ * Links a settle-up to its bank line when it is clear: the same money within a
+ * few days, and neither fits anything else. Not one the user took apart ('ask').
  */
-export function suggestedMatches(db: Db): SharedPair[] {
+function linkSettleUps(db: Db): void {
   const pairs = db
     .prepare(
-      `WITH wanted AS (
-         SELECT t.id, t.date, s.currency,
-           CASE s.kind WHEN 'payment' THEN -s.net ELSE -s.paid END AS money,
-           CASE s.kind WHEN 'payment' THEN ${SETTLE_UP_DAYS.before} ELSE ${EXPENSE_DAYS.before} END AS before,
-           CASE s.kind WHEN 'payment' THEN ${SETTLE_UP_DAYS.after} ELSE ${EXPENSE_DAYS.after} END AS after
-         FROM shared_expenses s JOIN transactions t ON t.id = s.transaction_id
-         WHERE s.matching = 'auto' AND t.trashed_at IS NULL AND t.gone_at IS NULL
-           AND (s.kind = 'payment' OR (s.net > 0 AND s.paid = s.cost))
-           AND t.id NOT IN (SELECT shared_id FROM shared_links)
-       )
-       SELECT w.id, b.id AS bankId
-       FROM wanted w JOIN transactions b
-         ON b.date BETWEEN date(w.date, '-' || w.before || ' days') AND date(w.date, '+' || w.after || ' days')
-         AND ((w.currency = '${SHEKEL}' AND b.amount = w.money)
-           OR (w.currency <> '${SHEKEL}' AND b.original_currency = w.currency AND b.original_amount = w.money))
+      `SELECT t.id, b.id AS bankId
+       FROM shared_expenses s JOIN transactions t ON t.id = s.transaction_id
+         JOIN transactions b ON b.date BETWEEN date(t.date, '-${SETTLE_UP_DAYS} days') AND date(t.date, '+${SETTLE_UP_DAYS} days')
+           AND ((s.currency = '${SHEKEL}' AND b.amount = -s.net)
+             OR (s.currency <> '${SHEKEL}' AND b.original_currency = s.currency AND b.original_amount = -s.net))
          JOIN accounts a ON a.id = b.account_id
-       WHERE ${PAYMENT_SQL} AND b.id NOT IN (SELECT bank_id FROM shared_links) AND b.possible_card_bill = 0 AND COALESCE(b.installment_total, 1) = 1
-       ORDER BY w.id, b.id`,
+       WHERE s.kind = 'payment' AND s.matching = 'auto' AND t.trashed_at IS NULL AND t.gone_at IS NULL
+         AND t.id NOT IN (SELECT shared_id FROM shared_links)
+         AND ${PAYMENT_SQL} AND b.id NOT IN (SELECT bank_id FROM shared_links)
+         AND b.possible_card_bill = 0 AND COALESCE(b.installment_total, 1) = 1
+       ORDER BY t.id, b.id`,
     )
-    .all() as unknown as SharedPair[];
-  const times = new Map<string, number>();
-  const count = (key: string) => times.set(key, (times.get(key) ?? 0) + 1);
-  for (const p of pairs) {
-    count(`shared ${p.id}`);
-    count(`bank ${p.bankId}`);
-  }
-  return pairs.filter((p) => times.get(`shared ${p.id}`) === 1 && times.get(`bank ${p.bankId}`) === 1);
+    .all() as { id: number; bankId: number }[];
+  const only = (key: "id" | "bankId", value: number) => pairs.filter((p) => p[key] === value).length === 1;
+  const link = db.prepare("INSERT INTO shared_links (bank_id, shared_id, counted) VALUES (?, ?, 0)");
+  for (const p of pairs) if (only("id", p.id) && only("bankId", p.bankId)) link.run(p.bankId, p.id);
 }
 
 export interface Payment {
@@ -161,20 +157,24 @@ export function autoRate(db: Db, currency: string, first: string, last: string):
 
 /**
  * Each shared row's amount: minus the user's share, the money that moved for a
- * settle-up, or what the user is owed when it is money back. A foreign row without a rate is 0 with its own currency
+ * settle-up, or what the user is owed. A foreign row without a rate is 0 with its own currency
  * beside it, as a card's foreign purchase is before the bank knows the
- * shekels. Settle-ups do not count, nor what waits for its payment or has no known share.
+ * shekels. Marked `internal`, so counted as nothing: settle-ups, and a payment from
+ * before the synced history, which is in no total. A share that is not known is 0,
+ * not `internal`: the row stays in the list where the user switched it off.
  */
 function saveAmounts(db: Db): void {
+  const start = historyStart(db);
   const rows = db
     .prepare(
-      `SELECT t.id, t.amount, t.original_amount, t.original_currency, t.internal, s.kind, s.net, s.paid, s.matching, s.money_back AS moneyBack, s.currency,
+      `SELECT t.id, t.date, t.amount, t.original_amount, t.original_currency, t.internal, s.kind, s.net, s.paid, s.matching, s.money_back AS moneyBack, s.currency,
          COALESCE(c.rate, c.auto_rate) AS rate
        FROM shared_expenses s JOIN transactions t ON t.id = s.transaction_id
          LEFT JOIN shared_currencies c ON c.account_id = t.account_id AND c.currency = s.currency`,
     )
     .all() as unknown as {
     id: number;
+    date: IsoDate;
     amount: Agorot;
     original_amount: number | null;
     original_currency: string | null;
@@ -194,17 +194,30 @@ function saveAmounts(db: Db): void {
     const amount = foreign ? toShekels(mine, r.rate) : mine;
     const original = foreign ? mine : null;
     const currency = foreign ? r.currency : null;
-    const internal = r.kind === "payment" || (r.net > 0 && (r.matching !== "own" || (r.paid === null && !r.moneyBack))) ? 1 : 0;
+    const nothing = r.kind === "payment" || (r.net > 0 && isTracked(r) && isBeforeHistory(r, start));
+    const internal = nothing ? 1 : 0;
     if (r.amount === amount && r.original_amount === original && r.original_currency === currency && r.internal === internal) continue;
     save.run(amount, original, currency, internal, r.id);
   }
 }
 
+/** What the user said about an expense they paid: 'own' with `moneyBack` 0 is "CoinLeak did not track the payment". */
+interface Said {
+  matching: string;
+  moneyBack: number;
+}
+
+export const isTracked = (said: Said): boolean => said.matching !== "own" || said.moneyBack === 1;
+
+/** Nothing here has its payment. One the user answered before by hand ('own') keeps counting. */
+const isBeforeHistory = (e: Said & { date: IsoDate }, start: IsoDate | null): boolean =>
+  e.matching !== "own" && (start === null || e.date < start);
+
 /** In the expense's own currency. With several payers the user's share is not known, so 0. */
-function ownAmount({ kind, net, paid, moneyBack }: Pick<PaidExpense, "kind" | "net" | "paid"> & { moneyBack: number }): number {
-  if (kind === "payment") return -net;
-  if (net <= 0 || moneyBack) return net;
-  return paid === null ? 0 : Math.min(0, net - paid);
+function ownAmount(e: Pick<PaidExpense, "kind" | "net" | "paid"> & Said): number {
+  if (e.kind === "payment") return -e.net;
+  if (e.net <= 0 || isTracked(e)) return e.net;
+  return e.paid === null ? 0 : Math.min(0, e.net - e.paid);
 }
 
 /** Rounded away from zero at the half, the same for money in and out. */

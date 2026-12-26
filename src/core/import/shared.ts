@@ -17,8 +17,7 @@ import { transaction, type Db } from "../db";
 import { isIsoDate } from "../ledger/dates";
 import { normalizeDescription, SequenceCounter } from "../ledger/dedup";
 import { setSharedCategories } from "../ledger/shared-categories";
-import { autoRate, RATE_ONE, settleShared } from "../ledger/shared-match";
-import { copyMoneyBack, matchCounts } from "./shared-links";
+import { autoRate, historyStart, RATE_ONE, settleShared, toShekels } from "../ledger/shared-match";
 import { check, isId } from "../ledger/validate";
 import { applyRulesInTransaction } from "../rules/engine";
 import { readSplitwise, type SharedExpense, type SplitwiseFile } from "./splitwise";
@@ -159,11 +158,23 @@ export function importShared(db: Db, raw: SharedImportInput, now = new Date()): 
     ).run(accountId, input.me, p.start, at, p.exportedOn);
     saveCurrencies(db, accountId, p.balances, input.rates);
     saveRows(db, accountId, p, at);
+    const before = paybacksIn(db, accountId);
     settleShared(db);
     applyRulesInTransaction(db, "all", now);
     setSharedCategories(db, input.categories);
-    return { ...p.counts, accountId, ...matchCounts(db, accountId) };
+    return { ...p.counts, accountId, paybacks: Math.max(0, paybacksIn(db, accountId) - before) };
   });
+}
+
+/** The group's settle-ups that are linked to a bank line. */
+function paybacksIn(db: Db, accountId: number): number {
+  const row = db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM shared_links l JOIN transactions t ON t.id = l.shared_id JOIN shared_expenses s ON s.transaction_id = t.id
+       WHERE t.account_id = ? AND s.kind = 'payment'`,
+    )
+    .get(accountId) as { n: number };
+  return row.n;
 }
 
 function checkInput(db: Db, input: SharedImportInput): SharedImportInput {
@@ -239,7 +250,19 @@ function plan(db: Db, input: SharedImportInput): Plan {
   }
   const remove = [...byKey.values()].filter((r) => r.gone_at === null).map((r) => r.id);
 
-  const rates = new Map([...storedRates(db, accountId), ...input.rates.map((r) => [r.currency, r.rate] as const)]);
+  const typed = new Map([...storedRates(db, accountId), ...input.rates.map((r) => [r.currency, r.rate] as const)]);
+  const foreign = [...new Set(rows.map((r) => r.currency))].filter((c) => c !== SHEKEL);
+  const rates = new Map([[SHEKEL, RATE_ONE], ...foreign.map((c) => [c, typed.get(c) ?? rateFor(db, c, rows)] as const)]);
+  const history = historyStart(db);
+  const linked = new Set((db.prepare("SELECT shared_id AS id FROM shared_links").all() as { id: number }[]).map((r) => r.id));
+  // An expense linked to its payment takes its shekels from there.
+  const counting = [...left, ...[...same, ...change].filter((r) => !linked.has(r.id)).map((r) => r.row)].filter(
+    (e) => e.kind === "expense" && (e.net < 0 || !isOld(e, history)),
+  );
+  const paid = left.filter((e) => e.kind === "expense" && e.net > 0);
+  const owed = paid.filter((e) => !isOld(e, history));
+  const owing = left.filter((e) => e.kind === "expense" && e.net < 0);
+  const shekels = (list: SharedExpense[]) => list.reduce((sum, e) => sum + toShekels(Math.abs(e.net), rates.get(e.currency) ?? null), 0);
   return {
     accountId,
     start,
@@ -256,7 +279,12 @@ function plan(db: Db, input: SharedImportInput): Plan {
       same: same.filter((r) => !r.gone).length,
       beforeStart: mine.length - counted.length,
       notInvolving: file.notInvolving(input.me),
-      waiting: rows.filter((r) => needsRate(r) && !(rates.get(r.currency) ?? rateFor(db, r.currency, rows))).length,
+      waiting: counting.filter((e) => !rates.get(e.currency)).length,
+      comesOff: shekels(owed),
+      paidByMe: owed.length,
+      adds: shekels(owing),
+      paidByOthers: owing.length,
+      beforeHistory: paid.length - owed.length,
       startDate: start,
       alreadyIn: known !== null && known.name !== input.group ? known.name : null,
       older: last != null && file.exportedOn !== null && file.exportedOn < last,
@@ -264,8 +292,8 @@ function plan(db: Db, input: SharedImportInput): Plan {
   };
 }
 
-/** What someone else paid abroad. What the user paid has the shekels of its own payment. */
-const needsRate = (e: SharedExpense): boolean => e.currency !== SHEKEL && e.kind === "expense" && e.net < 0;
+/** From before the synced history, so its payment is in no total. */
+const isOld = (e: SharedExpense, history: IsoDate | null): boolean => history === null || e.date < history;
 
 /** The bank history may reach further back later; it never moves forward on its own. */
 function startDate(db: Db, accountId: number | null, chosen: IsoDate | null): IsoDate {
@@ -380,7 +408,6 @@ function saveRows(db: Db, accountId: number, p: Plan, at: string): void {
   for (const row of p.add) {
     const { lastInsertRowid } = insert.run(accountId, row.date, row.description, row.hash, row.seq, at, at);
     saveFacts(Number(lastInsertRowid), row);
-    copyMoneyBack(db, Number(lastInsertRowid));
   }
 }
 
@@ -397,8 +424,8 @@ export function listSharedGroups(db: Db): SharedGroup[] {
   const currencies = db.prepare(
     `SELECT c.currency, c.balance, c.rate, c.auto_rate AS autoRate,
        (SELECT COUNT(*) FROM transactions t JOIN shared_expenses s ON s.transaction_id = t.id
-        WHERE t.account_id = c.account_id AND s.currency = c.currency AND s.kind = 'expense' AND s.net < 0
-          AND t.trashed_at IS NULL AND t.gone_at IS NULL) AS expenses
+        WHERE t.account_id = c.account_id AND s.currency = c.currency AND s.kind = 'expense' AND t.internal = 0
+          AND t.id NOT IN (SELECT shared_id FROM shared_links) AND t.trashed_at IS NULL AND t.gone_at IS NULL) AS expenses
      FROM shared_currencies c WHERE c.account_id = ? ORDER BY c.currency <> 'ILS', c.currency`,
   );
   return groups.map((g) => ({
@@ -408,7 +435,6 @@ export function listSharedGroups(db: Db): SharedGroup[] {
     startDate: g.start_date,
     importedAt: g.imported_at,
     rowCount: g.n,
-    ...matchCounts(db, g.id),
     currencies: (currencies.all(g.id) as { currency: string; balance: number; rate: number | null; autoRate: number | null; expenses: number }[]).map((c) => ({
       currency: c.currency,
       balance: c.balance,

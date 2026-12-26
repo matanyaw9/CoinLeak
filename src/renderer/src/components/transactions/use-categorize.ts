@@ -1,4 +1,4 @@
-// Sorting rows by hand, on Transactions and on Splitwise: sets the category,
+// Sorting rows by hand on Transactions: sets the category,
 // then says so, or offers "Always put X in Y?" (spec 09, 13).
 
 import { toast } from "sonner";

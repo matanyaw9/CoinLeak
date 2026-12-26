@@ -38,10 +38,13 @@ export function offerBody(preview: RulePreview | null, rowId: number): string {
   return others > 0 ? `${s.rules.offerBody} ${s.rules.offerAlso(others, uncategorized, about)}` : s.rules.offerBody;
 }
 
-/** The preview of the rule the offer would make, or null when it cannot be had. */
-async function previewOffer(row: SortedRow, category: Category): Promise<RulePreview | null> {
+/** The rule the offer would make and its preview, or null when it cannot be had. */
+async function draftOffer(row: SortedRow, category: Category): Promise<{ name: string; preview: RulePreview } | null> {
   try {
-    return await call("rules:preview", await suggestFor([row.id], category));
+    const draft = await suggestFor([row.id], category);
+    // Names on Splitwise repeat with other amounts: by the name alone (spec 65).
+    const rule = row.shared ? { ...draft, conditions: draft.conditions.filter((c) => c.kind === "text") } : draft;
+    return { name: draft.name, preview: await call("rules:preview", rule) };
   } catch {
     return null;
   }
@@ -54,16 +57,22 @@ export async function offerRule(
   answers: { addKnownPlace(): void; makeRule(): void },
   still = false,
 ): Promise<void> {
-  const preview = await previewOffer(row, category);
-  toast(`${s.rules.offerLead}${row.description.trim()}${s.rules.offerInto}${category.name}${s.rules.offerEnd}`, {
-    description: offerBody(preview, row.id),
+  const draft = await draftOffer(row, category);
+  // Typed by hand on Splitwise, so by its main word, and the editor shows what that catches before it is saved.
+  const what = row.shared ? s.rules.offerWord(draft?.name ?? row.description.trim()) : row.description.trim();
+  toast(`${s.rules.offerLead}${what}${s.rules.offerInto}${category.name}${s.rules.offerEnd}`, {
+    description: offerBody(draft?.preview ?? null, row.id),
     duration: still ? Infinity : 8000,
     // spec 17: an X to close it; it still goes away by itself.
     closeButton: true,
     classNames: { closeButton: CLOSE },
     // Hidden screenshot runs never advance transitions; demo shots skip them.
     className: still ? "!transition-none" : undefined,
-    action: { label: s.rulesV2.knownPlaces.offerYes, onClick: answers.addKnownPlace },
-    cancel: { label: s.rulesV2.knownPlaces.offerRule, onClick: answers.makeRule },
+    ...(row.shared
+      ? { action: { label: s.rulesV2.knownPlaces.offerRule, onClick: answers.makeRule } }
+      : {
+          action: { label: s.rulesV2.knownPlaces.offerYes, onClick: answers.addKnownPlace },
+          cancel: { label: s.rulesV2.knownPlaces.offerRule, onClick: answers.makeRule },
+        }),
   });
 }

@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import type { ScrapedTransaction } from "@shared/types";
 import type { Db } from "../db";
 import { importShared } from "../import/shared";
-import { sharedCandidates } from "../import/shared-links";
 import { bank, card, idOf, newDb, NOW, txn } from "../testing/ledger";
 import { addManualTransaction, exportTransactionsCsv, ingest, listTransactions, listTransactionsWithDays, periodSummary, updateTransactions } from ".";
 
@@ -92,16 +91,16 @@ describe("moving a row to another day", () => {
     expect(() => updateTransactions(db, [cash.id], { date: "2026-02-02" }, LATER)).toThrow();
   });
 
-  it("is still matched to Splitwise by the bank's day, and says where it is shown", () => {
+  it("a settle-up is still linked by the bank's day", () => {
     const db = newDb();
     sync(db, [shop]);
     const text = [
       "Date,Description,Category,Cost,Currency,Dana Test,Omer Sample",
-      "2026-01-30,Food,General,50.00,ILS,25.00,-25.00",
-      "2026-03-01,Total balance, , ,ILS,25.00,-25.00",
+      "2026-02-01,Dana paid Omer,Payment,50.00,ILS,50.00,-50.00",
+      "2026-03-01,Total balance, , ,ILS,50.00,-50.00",
     ].join("\n");
-    importShared(db, { text, me: "Dana Test", group: "Flat", startDate: null, categories: [], rates: [] }, NOW);
     updateTransactions(db, [idOf(db, "SHOP")], { date: "2026-03-10" }, LATER);
-    expect(sharedCandidates(db, idOf(db, "Food"))).toMatchObject([{ date: "2026-01-30", shownOn: "2026-03-10", exact: true }]);
+    importShared(db, { text, me: "Dana Test", group: "Flat", startDate: null, categories: [], rates: [] }, NOW);
+    expect(rowsOf(db, "SHOP")).toMatchObject([{ date: "2026-03-10", flow: "internal", match: { date: "2026-02-01" } }]);
   });
 });

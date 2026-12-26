@@ -19,6 +19,10 @@ export const useCashWallet = () => useQuery({ queryKey: queryKey("cash:wallet"),
 export const useSharedGroups = () =>
   useQuery({ queryKey: queryKey("shared:groups"), queryFn: () => call("shared:groups", undefined) });
 
+/** spec 65: settle-ups no bank line is linked to, to pick one for a payback. */
+export const useSettleUps = () =>
+  useQuery({ queryKey: queryKey("shared:settleUps"), queryFn: () => call("shared:settleUps", undefined) });
+
 /**
  * True when there is no money account and no cash wallet yet, so screens
  * greet instead of charting nothing. Undefined while either is loading.

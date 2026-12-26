@@ -14,6 +14,7 @@ import type {
   PaidWith,
   PaidWithSource,
   ReviewFlag,
+  SharedPerson,
   SharedRowInfo,
   ScrapedStatus,
   TransactionFilter,
@@ -28,10 +29,12 @@ import { addMonths, assertMonth, israelMonth } from "./dates";
 import { LEDGER_SQL } from "./flow";
 import { monthRange, NEEDS_REVIEW_SQL, periodSummary, trendPoint } from "./period";
 import { FLOWS, assertIds, assertOptionalDate, check, isId } from "./validate";
+import { whoOf } from "./shared-who";
 import { getCashWallet } from "./cash";
 import { isCashWithdrawal } from "./cash-patterns";
 import { cardBillHintsOf } from "./card-bills";
 import { isPaidWith } from "./paid-with";
+import { isTracked } from "./shared-match";
 
 const WITH_LEDGER = `WITH ledger AS (${LEDGER_SQL})`;
 
@@ -58,6 +61,7 @@ interface LedgerRow {
   excluded: number;
   rule_id: number | null;
   source: TxnSource;
+  internal: number;
   internal_by_user: number;
   card_bill_account_id: number | null;
   flow: Flow;
@@ -72,6 +76,9 @@ interface LedgerRow {
   shared_cost: number;
   shared_net: number;
   shared_paid: number | null;
+  shared_matching: string;
+  shared_money_back: number;
+  shared_people: string;
   counted: Agorot;
   match_kind: SharedRowInfo["kind"] | null;
   match_group: string;
@@ -197,6 +204,7 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
   check(SORTS.includes(sort));
   const sql = `${WITH_LEDGER} SELECT ledger.*, s.kind AS shared_kind, a.name AS shared_group, s.currency AS shared_currency,
       s.cost AS shared_cost, s.net AS shared_net, s.paid AS shared_paid,
+      s.matching AS shared_matching, s.money_back AS shared_money_back, s.people AS shared_people,
       m.kind AS match_kind, ma.name AS match_group, mt.description AS match_description, mt.date AS match_date
     FROM ledger
       LEFT JOIN shared_expenses s ON s.transaction_id = ledger.id
@@ -268,6 +276,24 @@ function movedToCash(r: LedgerRow, wallet: number | null): boolean {
   return r.internal_by_user === 1 && r.card_bill_account_id === null && isCashWithdrawal(r.description, r.amount);
 }
 
+/** What Splitwise says about a row of its own (spec 65). */
+function sharedOf(r: LedgerRow, kind: SharedRowInfo["kind"]): SharedRowInfo {
+  const tracked =
+    kind === "expense" && r.shared_net > 0 ? isTracked({ matching: r.shared_matching, moneyBack: r.shared_money_back }) : null;
+  return {
+    group: r.shared_group,
+    kind,
+    currency: r.shared_currency,
+    cost: r.shared_cost,
+    net: r.shared_net,
+    paid: r.shared_paid,
+    share: r.shared_net < 0 ? -r.shared_net : r.shared_paid === null ? null : Math.max(0, r.shared_paid - r.shared_net),
+    tracked,
+    beforeHistory: tracked === true && r.internal === 1,
+    who: kind === "expense" ? whoOf({ cost: r.shared_cost, net: r.shared_net, people: JSON.parse(r.shared_people) as SharedPerson[] }) : null,
+  };
+}
+
 function toTransactionRow(r: LedgerRow, wallet: number | null, cardBillHint: ReturnType<typeof cardBillHintsOf>): TransactionRow {
   const flags: ReviewFlag[] = [];
   if (r.flag_uncategorized) flags.push("uncategorized");
@@ -307,7 +333,7 @@ function toTransactionRow(r: LedgerRow, wallet: number | null, cardBillHint: Ret
     paidWithSource: r.paid_with_source,
     paysCardAccountId: r.flow === "internal" && r.card_bill_account_id !== wallet ? r.card_bill_account_id : onlyCandidate,
     ...(r.shared_kind !== null && {
-      shared: { group: r.shared_group, kind: r.shared_kind, currency: r.shared_currency, cost: r.shared_cost, net: r.shared_net, shareKnown: r.shared_net < 0 || r.shared_paid !== null },
+      shared: sharedOf(r, r.shared_kind),
     }),
     ...(r.match_kind !== null && {
       match: { id: r.matched_shared_id as number, group: r.match_group, kind: r.match_kind, description: r.match_description, date: r.match_date },
