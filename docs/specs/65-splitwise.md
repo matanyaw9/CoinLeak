@@ -144,12 +144,14 @@ ten-thousandths and each row is rounded to the agora once.
    used anywhere.
 2. "Which one is you?" lists the person columns. "Which group is this?" picks
    a group already here or a new name (suggested from the file name).
-3. The Splitwise categories found, each with a CoinLeak category to choose.
+3. The Splitwise categories found, each with a CoinLeak category to choose. A few obvious
+   ones are filled in: the same name, Rent, the utilities, Dining out, Gas/fuel and Taxi (`USUAL`).
    Remembered; the next import asks only about new ones.
 4. A preview in numbers: new, changed, removed, before the start date, not
    involving me, waiting for a shekel amount, before the history. It also shows both
    sides of the sum: my share of what others paid, and what comes off for what I paid,
-   since a payment CoinLeak does not track would make that too much. Then **Import**.
+   since a payment CoinLeak does not track would make that too much. When Splitwise's own balance is another number, it says
+   that one too and why. The reasons are behind small info points (`InfoPoint`). Then **Import**.
 
 Start date: the oldest bank or card row in the file. With none, ask for a day.
 
@@ -214,7 +216,8 @@ the troubleshooting report. A `shared` account never shows a Sync button.
 - A row others paid says "Omer paid ₪200.00, your share ₪100.00". Pointing at that line, or
   pressing it, lists who paid and what part was for whom (`whoOf`). Where several people
   paid and shared it, the file does not say, and neither does the list.
-- The group's line has Show transactions.
+- The group's line has Show transactions, and says what it adds to spending, what it takes
+  off and the total, as the preview does.
 - The exported CSV has "Counts as" when that is not the amount.
 - A foreign row without a rate says "Needs an exchange rate"; the group's card
   says how many wait.

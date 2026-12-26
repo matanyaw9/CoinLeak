@@ -4,6 +4,7 @@
 
 import { createHash } from "node:crypto";
 import type {
+  Agorot,
   IsoDate,
   SharedFile,
   SharedGroup,
@@ -16,6 +17,7 @@ import { DESCRIPTION_MAX } from "@shared/limits";
 import { transaction, type Db } from "../db";
 import { isIsoDate } from "../ledger/dates";
 import { normalizeDescription, SequenceCounter } from "../ledger/dedup";
+import { LEDGER_SQL } from "../ledger/flow";
 import { setSharedCategories } from "../ledger/shared-categories";
 import { autoRate, historyStart, RATE_ONE, settleShared, toShekels } from "../ledger/shared-match";
 import { check, isId } from "../ledger/validate";
@@ -47,7 +49,7 @@ export function readSharedFile(db: Db, text: string): SharedFile {
   return {
     known,
     people: file.people,
-    categories: [...names].sort().map((name) => ({ name, categoryId: chosen.get(name) ?? sameNameCategory(db, name) })),
+    categories: [...names].sort().map((name) => ({ name, categoryId: chosen.get(name) ?? suggestedCategory(db, name) })),
     currencies: [...new Set(all.map((e) => e.currency))]
       .filter((c) => c !== SHEKEL)
       .sort()
@@ -70,7 +72,28 @@ function rateFor(db: Db, currency: string, expenses: SharedExpense[]): number | 
   return first === undefined || last === undefined ? null : autoRate(db, currency, first, last);
 }
 
-function sameNameCategory(db: Db, name: string): number | null {
+const BILLS = "Bills & Utilities";
+/** The obvious ones among Splitwise's own categories, by the name of the category here. */
+const USUAL: Record<string, string> = {
+  Rent: "Home Rent",
+  Water: BILLS,
+  Electricity: BILLS,
+  "Heat/gas": BILLS,
+  Trash: BILLS,
+  "TV/Phone/Internet": BILLS,
+  "Utilities - Other": BILLS,
+  "Dining out": "Restaurants",
+  "Gas/fuel": "Fuel",
+  Taxi: "Taxi & rides",
+};
+
+/** Only a first choice: the user sees it before the import and can change it. */
+function suggestedCategory(db: Db, name: string): number | null {
+  const usual = USUAL[name];
+  return categoryNamed(db, name) ?? (usual === undefined ? null : categoryNamed(db, usual));
+}
+
+function categoryNamed(db: Db, name: string): number | null {
   const row = db
     .prepare("SELECT id FROM categories WHERE name = ? COLLATE NOCASE AND kind = 'expense' AND archived = 0 ORDER BY id")
     .get(name) as { id: number } | undefined;
@@ -263,6 +286,12 @@ function plan(db: Db, input: SharedImportInput): Plan {
   const owed = paid.filter((e) => !isOld(e, history));
   const owing = left.filter((e) => e.kind === "expense" && e.net < 0);
   const shekels = (list: SharedExpense[]) => list.reduce((sum, e) => sum + toShekels(Math.abs(e.net), rates.get(e.currency) ?? null), 0);
+  const net = (list: SharedExpense[]) => list.reduce((sum, e) => sum + e.net, 0);
+  // Everything older than the history here, left out or counted as nothing.
+  const before = net(mine.filter((e) => e.date < start)) + net(paid.filter((e) => isOld(e, history)));
+  const paybacks = net(left.filter((e) => e.kind === "payment"));
+  const balances = file.balanceOf(input.me);
+  const sayWhy = accountId === null && [...balances.keys()].join() === SHEKEL && (before !== 0 || paybacks !== 0);
   return {
     accountId,
     start,
@@ -271,7 +300,7 @@ function plan(db: Db, input: SharedImportInput): Plan {
     change,
     remove,
     exportedOn: file.exportedOn,
-    balances: file.balanceOf(input.me),
+    balances,
     counts: {
       added: left.length,
       changed: change.length + same.filter((r) => r.gone).length,
@@ -284,6 +313,7 @@ function plan(db: Db, input: SharedImportInput): Plan {
       paidByMe: owed.length,
       adds: shekels(owing),
       paidByOthers: owing.length,
+      splitwise: sayWhy ? { balance: balances.get(SHEKEL) ?? 0, before, paybacks } : null,
       beforeHistory: paid.length - owed.length,
       startDate: start,
       alreadyIn: known !== null && known.name !== input.group ? known.name : null,
@@ -428,7 +458,16 @@ export function listSharedGroups(db: Db): SharedGroup[] {
           AND t.id NOT IN (SELECT shared_id FROM shared_links) AND t.trashed_at IS NULL AND t.gone_at IS NULL) AS expenses
      FROM shared_currencies c WHERE c.account_id = ? ORDER BY c.currency <> 'ILS', c.currency`,
   );
+  // Both sides of what the group does to spending. For a matched payment, what its share leaves out.
+  const effect = db.prepare(
+    `SELECT COALESCE(SUM(MAX(-change, 0)), 0) AS adds, COALESCE(SUM(MAX(change, 0)), 0) AS comesOff FROM (
+       SELECT l.counted AS change FROM (${LEDGER_SQL}) l WHERE l.account_id = ? AND l.flow IN ('spending', 'refund')
+       UNION ALL
+       SELECT l.counted - l.amount FROM (${LEDGER_SQL}) l JOIN transactions t ON t.id = l.matched_shared_id
+       WHERE t.account_id = ? AND l.flow = 'spending')`,
+  );
   return groups.map((g) => ({
+    ...(effect.get(g.id, g.id) as { adds: Agorot; comesOff: Agorot }),
     accountId: g.id,
     name: g.name,
     me: g.me,

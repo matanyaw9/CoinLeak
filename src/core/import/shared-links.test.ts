@@ -103,7 +103,10 @@ describe("what a Splitwise expense counts as (spec 65)", () => {
     load(db, [line("2026-02-01", "Dinner", 600, 400), line("2026-02-02", "Taxi", 50, 25), line("2026-02-03", "Pizza", 200, -100)]);
     const ids = [idOf(db, "Dinner"), idOf(db, "Taxi")];
     expect(spending(db)).toBe(10_000 - 40_000 - 2_500);
+    // The group says what it does to spending, both ways, and follows the switch.
+    expect(listSharedGroups(db)[0]).toMatchObject({ adds: 10_000, comesOff: 42_500 });
     const { before } = setSharedTracked(db, ids, false);
+    expect(listSharedGroups(db)[0]).toMatchObject({ adds: 32_500, comesOff: 0 });
     expect(find(db, "Dinner")).toMatchObject({ amount: -20_000, flow: "spending", shared: { tracked: false } });
     expect(spending(db)).toBe(10_000 + 20_000 + 2_500);
     // The next import keeps the answer.
@@ -156,7 +159,7 @@ describe("what a Splitwise expense counts as (spec 65)", () => {
     const db = dbWith();
     ingest(db, [card("4321", [pay("2026-02-01", -500, "CARD"), pay("2025-06-01", -500, "PLAN", { installment: { number: 9, total: 12 } })])], { now: NOW, judgePending: false });
     const lines = [line("2026-01-10", "Old dinner", 90, 60), line("2026-01-11", "Old pizza", 90, -45), line("2026-02-10", "Dinner", 90, 60)];
-    expect(previewSharedImport(db, inputOf(lines))).toMatchObject({ comesOff: 6_000, paidByMe: 1, adds: 4_500, paidByOthers: 1, beforeHistory: 1 });
+    expect(previewSharedImport(db, inputOf(lines))).toMatchObject({ comesOff: 6_000, paidByMe: 1, adds: 4_500, paidByOthers: 1, beforeHistory: 1, splitwise: { balance: 7_500, before: 6_000, paybacks: 0 } });
     load(db, lines);
     const old = () => find(db, "Old dinner");
     expect(old()).toMatchObject({ amount: 6_000, flow: "internal", flags: [], shared: { tracked: true, beforeHistory: true } });
@@ -168,6 +171,17 @@ describe("what a Splitwise expense counts as (spec 65)", () => {
     expect(old()?.flow).toBe("internal");
     ingest(db, [card("4321", [pay("2026-01-02", -500, "OLDER")])], { now: NOW, judgePending: false });
     expect(old()).toMatchObject({ amount: 6_000, flow: "refund" });
+  });
+
+  it("Splitwise's own balance is explained by paybacks and what is older, and only for a new group in shekels", () => {
+    const db = dbWith();
+    const why = (lines: string[]) => previewSharedImport(db, inputOf(lines)).splitwise;
+    const dinner = line("2026-02-01", "Dinner", 600, 400);
+    expect(why([dinner])).toBeNull();
+    expect(why([dinner, settled("2026-02-03", 300)])).toEqual({ balance: 10_000, before: 0, paybacks: -30_000 });
+    expect(why([dinner, settled("2026-02-03", 300), line("2026-02-04", "Taxi", 20, 10, "CHF")])).toBeNull();
+    load(db, [dinner]);
+    expect(why([dinner, settled("2026-02-03", 300)])).toBeNull();
   });
 
   it("with no bank or card history nothing I paid can be in it", () => {
@@ -289,8 +303,10 @@ describe("matches made by an earlier version stay", () => {
     load(db, [line("2026-02-01", "Dinner", 600, 400)]);
     oldMatch(db, "Dinner", "RESTAURANT");
     expect(spending(db)).toBe(20_000);
+    expect(listSharedGroups(db)[0]).toMatchObject({ adds: 0, comesOff: 40_000 });
     const { before } = unmatchShared(db, find(db, "RESTAURANT")?.match?.id as number);
     expect(find(db, "RESTAURANT")?.counted).toBe(-60_000);
+    expect(listSharedGroups(db)[0]).toMatchObject({ adds: 0, comesOff: 40_000 });
     expect(find(db, "Dinner")?.amount).toBe(40_000);
     expect(spending(db)).toBe(20_000);
     restoreSharedMatches(db, before);

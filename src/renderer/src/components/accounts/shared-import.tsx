@@ -6,7 +6,7 @@ import { useState } from "react";
 import { ChevronDown, TriangleAlert } from "lucide-react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
-import type { SharedFile, SharedGroup, SharedImportCounts } from "@shared/types";
+import type { Agorot, SharedFile, SharedGroup, SharedImportCounts } from "@shared/types";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
 import { formatDateNumeric, ils } from "@/lib/format";
@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/misc";
 import { CategoryBubble } from "@/components/common/chips";
 import { DateField } from "@/components/common/date-field";
 import { CategoryPicker } from "@/components/transactions/category-picker";
+import { InfoPoint } from "@/components/common/info-point";
 import { useImportShared, useSharedPreview } from "./shared-actions";
 import { GROUP_NAME_MAX, inputOf, isBadRate, isRefused, looksLikeOtherGroup, rateText, startForm, type SharedForm } from "./shared-form";
 
@@ -180,12 +181,21 @@ function Form({ file, groups, index, onDone }: { file: OpenedFile; groups: Share
   );
 }
 
+/** "₪300 added to your spending, ₪200 taken off. ₪100 more spending in total." */
+export function SharedEffect({ adds, comesOff }: { adds: Agorot; comesOff: Agorot }) {
+  const change = adds - comesOff;
+  return (
+    <>
+      {s.shared.effect(ils(adds), ils(comesOff))} <span className="font-medium text-foreground">{s.shared.effectTotal(change, ils(Math.abs(change)))}</span>
+    </>
+  );
+}
+
 function Preview({ counts }: { counts: SharedImportCounts }) {
   const w = s.shared.preview;
   const left = [
     counts.beforeStart > 0 && w.beforeStart(counts.beforeStart, formatDateNumeric(counts.startDate)),
     counts.notInvolving > 0 && w.notInvolving(counts.notInvolving),
-    counts.waiting > 0 && w.waiting(counts.waiting),
     counts.beforeHistory > 0 && w.beforeHistory(counts.beforeHistory),
   ].filter((line) => line !== false);
   const warning = counts.alreadyIn !== null ? w.alreadyIn(counts.alreadyIn) : counts.older ? w.older : looksLikeOtherGroup(counts) ? w.otherGroup : null;
@@ -194,21 +204,37 @@ function Preview({ counts }: { counts: SharedImportCounts }) {
       <p className="font-medium">{w.main(counts.added, counts.changed, counts.removed, counts.same)}</p>
       {counts.adds + counts.comesOff > 0 && !isRefused(counts) && (
         <>
-          <dl className="mt-1.5 grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5">
-            <dt>{w.adds(counts.paidByOthers)}</dt>
-            <dd className="num text-end">+{ils(counts.adds)}</dd>
-            <dt>{w.comesOff(counts.paidByMe)}</dt>
-            <dd className="num text-end">-{ils(counts.comesOff)}</dd>
-            <dt className="font-medium">{w.change}</dt>
-            <dd className="num text-end font-medium">
-              {counts.adds >= counts.comesOff ? "+" : "-"}
-              {ils(Math.abs(counts.adds - counts.comesOff))}
-            </dd>
-          </dl>
-          <p className="mt-1 text-xs text-pretty text-muted-foreground">{w.why}</p>
+          <p className="mt-1 text-pretty">
+            <SharedEffect adds={counts.adds} comesOff={counts.comesOff} />{" "}
+            <InfoPoint label={w.whyLabel}>
+              <p>{w.adds(counts.paidByOthers, ils(counts.adds))}</p>
+              <p>{w.comesOff(counts.paidByMe, ils(counts.comesOff))}</p>
+              <p className="text-muted-foreground">{w.why}</p>
+            </InfoPoint>
+          </p>
+          {counts.splitwise && (
+            <p className="mt-0.5 flex items-center gap-1 text-muted-foreground">
+              {w.balance(counts.splitwise.balance, ils(Math.abs(counts.splitwise.balance)))}
+              <InfoPoint label={w.balanceLabel}>
+                <p>{w.balanceWhy}</p>
+                {counts.splitwise.before !== 0 && <p>{w.balanceBefore(counts.splitwise.before, ils(Math.abs(counts.splitwise.before)))}</p>}
+                {counts.splitwise.paybacks !== 0 && <p>{w.balancePaybacks(counts.splitwise.paybacks, ils(Math.abs(counts.splitwise.paybacks)))}</p>}
+              </InfoPoint>
+            </p>
+          )}
         </>
       )}
-      {left.length > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{left.join(" ")}</p>}
+      {counts.waiting > 0 && <p className="mt-0.5 text-muted-foreground">{w.waiting(counts.waiting)}</p>}
+      {left.length > 0 && (
+        <p className="mt-0.5 flex items-center gap-1 text-muted-foreground">
+          {w.notCounted(counts.beforeStart + counts.notInvolving + counts.beforeHistory)}
+          <InfoPoint label={w.notCountedLabel}>
+            {left.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </InfoPoint>
+        </p>
+      )}
       {warning && (
         <p className="mt-2 flex items-start gap-2 rounded-lg bg-status-heads-up/14 px-3 py-2 text-xs">
           <TriangleAlert className="mt-px size-3.5 shrink-0 text-status-heads-up" />

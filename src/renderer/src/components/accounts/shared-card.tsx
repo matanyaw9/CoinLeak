@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { useRemoveShared, useSetSharedRate, useSharedGroups } from "./shared-actions";
 import { isBadRate, parseRate, rateText } from "./shared-form";
 import { useSharedFile } from "./shared-file";
-import { RateInput } from "./shared-import";
+import { RateInput, SharedEffect } from "./shared-import";
 import { SHOT_FILE } from "./shared-shot";
 
 export function SharedCard() {
@@ -99,6 +99,11 @@ function GroupLine({ group, onRemove }: { group: SharedGroup; onRemove: () => vo
           <p className="text-xs text-muted-foreground">
             {s.shared.groupLine(group.rowCount, formatRelative(group.importedAt))}
           </p>
+          {group.adds + group.comesOff > 0 && (
+            <p className="mt-1 text-sm text-pretty text-muted-foreground">
+              <SharedEffect adds={group.adds} comesOff={group.comesOff} />
+            </p>
+          )}
         </div>
         <div className="shrink-0 text-end text-sm">
           {group.currencies.map((c) => (

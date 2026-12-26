@@ -1290,6 +1290,12 @@ export interface SharedImportCounts {
   adds: Agorot;
   /** How many those are. */
   paidByOthers: number;
+  /**
+   * Why Splitwise's own balance is not `comesOff - adds`: it is that plus `before` plus
+   * `paybacks`. Above zero, the others owe the user. Null when the two agree, and when
+   * it cannot be said in one sum: a group already here, or other currencies.
+   */
+  splitwise: { balance: Agorot; before: Agorot; paybacks: Agorot } | null;
   /** New ones the user paid before the synced history, which count as nothing. */
   beforeHistory: number;
   startDate: IsoDate;
@@ -1314,6 +1320,10 @@ export interface SharedGroup {
   /** ISO UTC. */
   importedAt: string;
   rowCount: number;
+  /** What its rows add to spending: the user's share of what others paid. */
+  adds: Agorot;
+  /** What they take off: the others' part of what the user paid. */
+  comesOff: Agorot;
   currencies: {
     currency: string;
     /** Above zero: others owe the user. Hundredths of `currency`. */

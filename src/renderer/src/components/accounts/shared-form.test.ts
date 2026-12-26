@@ -16,9 +16,11 @@ const GROUP: SharedGroup = {
   startDate: "2026-01-01",
   importedAt: "2026-02-01T00:00:00Z",
   rowCount: 3,
+  adds: 0,
+  comesOff: 0,
   currencies: [{ currency: "CHF", balance: 0, rate: 42_500, autoRate: null, waiting: 0 }],
 };
-const COUNTS = { added: 0, changed: 0, removed: 0, same: 0, beforeStart: 0, notInvolving: 0, waiting: 0, comesOff: 0, paidByMe: 0, adds: 0, paidByOthers: 0, beforeHistory: 0, startDate: "2026-01-01", alreadyIn: null, older: false };
+const COUNTS = { added: 0, changed: 0, removed: 0, same: 0, beforeStart: 0, notInvolving: 0, waiting: 0, comesOff: 0, paidByMe: 0, adds: 0, paidByOthers: 0, splitwise: null, beforeHistory: 0, startDate: "2026-01-01", alreadyIn: null, older: false };
 
 describe("the import form (spec 65)", () => {
   it("names the group after the file", () => {

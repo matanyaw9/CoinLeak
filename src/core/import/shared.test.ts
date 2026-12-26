@@ -120,6 +120,8 @@ describe("importing a group (spec 65)", () => {
       // My share of the water, the vegetables and the transfer.
       adds: 10_000 + 3_000 + 20_000,
       paidByOthers: 3,
+      // 390 owed to me on Splitwise: 320 less 330, and 400 for the electricity before the history.
+      splitwise: { balance: 39_000, before: 40_000, paybacks: 0 },
       beforeHistory: 0,
       startDate: "2026-01-04",
       alreadyIn: null,
@@ -289,7 +291,10 @@ describe("categories of shared rows", () => {
     const db = dbWithBank();
     const suggested = (name: string) => readSharedFile(db, SPLITWISE_CSV).categories.find((c) => c.name === name)?.categoryId;
     expect(suggested("Groceries")).toBe(categoryId(db, "Groceries"));
-    expect(suggested("Electricity")).toBeNull();
+    // A few of Splitwise's names have an obvious place here, when that category exists.
+    expect(suggested("Electricity")).toBe(categoryId(db, "Bills & Utilities"));
+    expect(suggested("Dining out")).toBe(categoryId(db, "Restaurants"));
+    expect(suggested("Furniture")).toBeNull();
     importShared(db, input(db), NOW);
     expect(suggested("Electricity")).toBe(categoryId(db, "Home & Bills"));
   });
