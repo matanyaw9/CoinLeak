@@ -139,7 +139,10 @@ export interface IpcContract {
   "summary:monthlyNet": { args: DateRange; result: MonthlyNet };
   /** `mode` defaults to quick (spec 32). */
   "sync:start": { args: { provider: ProviderId; mode?: SyncMode }; result: SyncResult };
-  "sync:cancel": { args: undefined; result: null };
+  /** Stops one provider's sync; the others go on. */
+  "sync:cancel": { args: { provider: ProviderId }; result: null };
+  /** Throws when the open file cannot sync now. Sync all asks once before it starts several (spec 63). */
+  "sync:check": { args: undefined; result: null };
   /** Rules in evaluation order. Every change below reapplies all rules to all rows. */
   "rules:list": { args: undefined; result: Rule[] };
   "rules:update": { args: { id: number; rule: RuleInput }; result: Rule };
@@ -319,6 +322,7 @@ export const CHANNELS = [
   "summary:monthlyNet",
   "sync:start",
   "sync:cancel",
+  "sync:check",
   "rules:list",
   "rules:update",
   "rules:delete",

@@ -58,7 +58,8 @@ const defaultDeps: SyncDeps = {
   now: () => new Date(),
 };
 
-let running = false;
+/** One sync per provider. Different providers run side by side, each in its own browser and profile (spec 63). */
+const running = new Set<ProviderId>();
 
 export async function runSync(
   provider: ProviderId,
@@ -67,14 +68,14 @@ export async function runSync(
 ): Promise<SyncDownload> {
   // Unsupported providers would need the password in our process: refused here.
   if (!isEnabledProvider(provider)) throw new CodedError("BAD_REQUEST");
-  if (running) throw new CodedError("SYNC_IN_PROGRESS");
-  running = true;
+  if (running.has(provider)) throw new CodedError("SYNC_IN_PROGRESS");
+  running.add(provider);
   try {
     return await syncOnce(provider, options, { ...defaultDeps, ...deps });
   } catch (e) {
     throw toCodedError(e);
   } finally {
-    running = false;
+    running.delete(provider);
   }
 }
 

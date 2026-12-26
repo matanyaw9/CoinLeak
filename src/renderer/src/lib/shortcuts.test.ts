@@ -86,6 +86,12 @@ describe("keys on the window", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("Y opens the Sync panel, not while typing (spec 63)", () => {
+    expect(shortcutFor(press("y"), pc)).toBe("syncPanel");
+    expect(shortcutFor(press("y"), { ...pc, typing: true })).toBeNull();
+    expect(s.keys.does["syncPanel"]).toBeTruthy();
+  });
+
   it("the window listens for each key once", () => {
     const listened = SHORTCUTS.filter((k) => k.key && !k.listed && k.group !== "dialogs").map((k) => `${k.mod ? "mod+" : ""}${k.key}`);
     expect(new Set(listened).size).toBe(listened.length);

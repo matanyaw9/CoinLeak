@@ -53,7 +53,7 @@ export function AddProviderDialog({ shown, showWhy }: { shown: readonly Provider
         {view.name === "added" ? (
           <Added
             provider={view.provider}
-            busy={sync.provider != null}
+            busy={sync.runs[view.provider] !== undefined}
             onSync={() => syncNow(view.provider)}
             onLater={close}
           />

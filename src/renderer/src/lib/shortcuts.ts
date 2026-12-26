@@ -17,6 +17,7 @@ export type ShortcutId =
   | "fileNew"
   | "fileSaveCopy"
   | "recentRemove"
+  | "syncPanel"
   | "update"
   | "find"
   | "listMove"
@@ -91,6 +92,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "help", group: "anywhere", key: "?" },
   // spec 51: presses the sidebar Update button, when it is there.
   { id: "update", group: "anywhere", key: "u" },
+  // spec 63: opens the Sync panel, with Sync all focused.
+  { id: "syncPanel", group: "anywhere", key: "y" },
   { id: "find", group: "anywhere", key: "f", mod: true },
   // spec 56: the File menu.
   { id: "fileOpen", group: "anywhere", key: "o", mod: true, typing: true },

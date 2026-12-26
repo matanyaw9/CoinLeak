@@ -24,11 +24,9 @@ describe("sync clock", () => {
     expect(elapsedMs(onClock(clock, { type: "stage", stage: "saving", at: 20_000 }), 60_000)).toBe(8000);
   });
 
-  it("shows nothing before a start or after the sync ends", () => {
+  it("shows nothing before a start", () => {
     expect(elapsedMs(IDLE, 5000)).toBeNull();
     expect(ticking(IDLE)).toBe(false);
-    const ended = run([{ type: "start", at: 1000 }, { type: "stage", stage: "done", at: 2000 }, { type: "end" }]);
-    expect(elapsedMs(ended, 5000)).toBeNull();
     expect(run([{ type: "cancel", at: 5 }])).toEqual(IDLE);
   });
 

@@ -1,4 +1,4 @@
-// runSync with the browser and library faked: stages, one-at-a-time, error
+// runSync with the browser and library faked: stages, one per provider, error
 // precedence, and that no library text reaches errors or the console.
 
 import type { ScraperScrapingResult } from "israeli-bank-scrapers";
@@ -164,15 +164,20 @@ describe("runSync", () => {
     expect(download.since).toBe("2026-10-02");
   });
 
-  it("allows one sync at a time", async () => {
+  it("allows one sync per provider, and different providers side by side (spec 63)", async () => {
     let finish: (r: ScraperScrapingResult) => void = () => {};
     const first = runSync("discount", {}, {
       withSyncBrowser: fakeBrowser(),
       createScraper: fakeScraper(() => new Promise((resolve) => (finish = resolve))),
     });
-    await expect(runSync("visaCal", {}, { withSyncBrowser: fakeBrowser() })).rejects.toMatchObject({
+    await expect(runSync("discount", {}, { withSyncBrowser: fakeBrowser() })).rejects.toMatchObject({
       code: "SYNC_IN_PROGRESS",
     });
+    const other = await runSync("visaCal", {}, {
+      withSyncBrowser: fakeBrowser(),
+      createScraper: fakeScraper(loggedInThen(libraryAccounts)),
+    });
+    expect(other.accounts[0]?.provider).toBe("visaCal");
     finish(libraryAccounts);
     await first;
     const again = await runSync("discount", {}, {

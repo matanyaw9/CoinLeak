@@ -11,8 +11,7 @@ export interface SyncClock {
 export type ClockEvent =
   | { type: "start"; at: number }
   | { type: "stage"; stage: SyncStage; at: number }
-  | { type: "cancel"; at: number }
-  | { type: "end" };
+  | { type: "cancel"; at: number };
 
 export const IDLE: SyncClock = { startedAt: null, stoppedAt: null };
 
@@ -24,8 +23,6 @@ export function onClock(clock: SyncClock, event: ClockEvent): SyncClock {
       return event.stage === "done" || event.stage === "failed" ? stop(clock, event.at) : clock;
     case "cancel":
       return stop(clock, event.at);
-    case "end":
-      return IDLE;
   }
 }
 

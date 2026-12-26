@@ -1,5 +1,5 @@
 // Sync building blocks shared by the top bar and the Money accounts page: the
-// stage stepper, the live note, the "log in now" note, and one row per provider with its
+// stage stepper, the live note, the "log in now" note, Sync all (spec 63), and one row per provider with its
 // Sync and Cancel buttons, "Download everything again" (spec 32) and a tooltip
 // of its money accounts' last syncs.
 
@@ -15,6 +15,7 @@ import { ProviderBadge, lastDigits } from "@/components/common/chips";
 import { ProviderTag } from "@/components/accounts/provider-tag";
 import { syncedText } from "@/components/accounts/sync-time";
 import { useFileState } from "@/components/files/use-file";
+import { runningProviders } from "./sync-runs";
 import { formatRangeDay, scopeText, useQuickStart, useSyncStart } from "./sync-range";
 
 const STEPS: SyncStage[] = ["opening_browser", "waiting_for_login", "downloading", "saving"];
@@ -58,7 +59,7 @@ export function SyncSteps({ stage, className }: { stage: SyncStage; className?: 
 }
 
 /** Shown while the bank's login page waits for the user. */
-export function LoginNote({ className }: { className?: string }) {
+export function LoginNote({ title = s.sync.loginTitle, className }: { title?: string; className?: string }) {
   return (
     <div
       role="status"
@@ -66,7 +67,7 @@ export function LoginNote({ className }: { className?: string }) {
     >
       <AppWindow className="mt-0.5 size-4 shrink-0 text-primary" strokeWidth={1.75} />
       <div className="min-w-0">
-        <p className="text-sm leading-snug font-medium text-pretty">{s.sync.loginTitle}</p>
+        <p className="text-sm leading-snug font-medium text-pretty">{title}</p>
         <p className="mt-1 text-xs leading-relaxed text-pretty text-muted-foreground">{s.sync.loginBody}</p>
       </div>
     </div>
@@ -85,8 +86,8 @@ export function LiveDot({ className }: { className?: string }) {
 
 /** While a sync runs (spec 18): who, how long so far, and to keep the bank window open. */
 export function LiveNote({ provider, className }: { provider: ProviderId; className?: string }) {
-  const elapsed = useSyncElapsed();
-  const { scope } = useSync();
+  const elapsed = useSyncElapsed(provider);
+  const scope = useSync().runs[provider]?.scope;
   return (
     <div className={cn("rounded-2xl border border-border bg-muted/50 px-3.5 py-3", className)}>
       <div className="flex items-center gap-2.5">
@@ -120,6 +121,39 @@ export function SyncTimes({ provider, accounts }: { provider: ProviderId; accoun
   );
 }
 
+/**
+ * Sync all (spec 63): one press starts every provider not already syncing. It
+ * shows from two providers up. While several sync, the notes the rows would
+ * each repeat are said here once.
+ */
+export function SyncAll({ providers, className }: { providers: readonly ProviderId[]; className?: string }) {
+  const sync = useSync();
+  // The demo never syncs; main refuses too (spec 19).
+  const demo = useFileState().data?.open?.demo ?? false;
+  if (providers.length < 2) return null;
+  const idle = providers.filter((p) => !sync.runs[p]);
+  const several = runningProviders(sync.runs).length > 1;
+  const waiting = Object.values(sync.runs).some((r) => r.stage === "waiting_for_login");
+  return (
+    <div className={className}>
+      <div className="flex items-center gap-3">
+        <Button
+          disabled={demo || idle.length === 0}
+          title={demo ? s.file.syncOff : undefined}
+          onClick={() => sync.startAll(idle)}
+        >
+          <RefreshCw />
+          {s.syncAll.button}
+        </Button>
+        <p role="status" className="min-w-0 flex-1 text-xs leading-relaxed text-pretty text-muted-foreground">
+          {several ? s.syncAll.keepOpen : s.syncAll.hint}
+        </p>
+      </div>
+      {several && waiting && <LoginNote title={s.syncAll.loginTitle} className="mt-4" />}
+    </div>
+  );
+}
+
 export function ProviderSyncRow({
   provider,
   accounts,
@@ -141,12 +175,15 @@ export function ProviderSyncRow({
   const start = useSyncStart(provider);
   const quickStart = useQuickStart(provider);
   const sync = useSync();
-  const mine = sync.provider === provider;
-  const busy = sync.provider != null;
+  const run = sync.runs[provider];
+  const elapsed = useSyncElapsed(provider);
+  // With several running, a row is one line and SyncAll holds the notes (spec 63).
+  const several = runningProviders(sync.runs).length > 1;
   // The demo never syncs; main refuses too (spec 19).
   const demo = useFileState().data?.open?.demo ?? false;
   const when = lastSync(accounts, provider);
-  const stage = mine ? sync.stage : null;
+  const stage = run?.stage ?? null;
+  const stageLine = stage && s.sync.stageShort[stage] + (several && elapsed ? ` · ${elapsed}` : "");
   const head = (
     <div className="flex items-center gap-3">
       <ProviderBadge provider={provider} size={36} className="text-base" />
@@ -155,8 +192,8 @@ export function ProviderSyncRow({
           <span className="truncate text-sm font-medium">{s.providers[provider].name}</span>
           <ProviderTag provider={provider} />
         </div>
-        <div className="truncate text-xs text-muted-foreground">
-          {stage ? s.sync.stageShort[stage] : when ? s.sync.lastSynced(formatRelative(when)) : s.sync.never}
+        <div className={cn("truncate text-xs text-muted-foreground", several && stage === "waiting_for_login" && "font-medium text-primary")}>
+          {stageLine ? stageLine : when ? s.sync.lastSynced(formatRelative(when)) : s.sync.never}
         </div>
         {showStart && start && (
           <div className="truncate text-xs text-muted-foreground">
@@ -164,12 +201,12 @@ export function ProviderSyncRow({
           </div>
         )}
         {/* After the first sync, Sync is quick; this is the slower full download (spec 32). */}
-        {!mine && quickStart && start && (
+        {!run && quickStart && start && (
           <Button
             variant="link"
             size="xs"
             className="-ms-0.5 h-auto px-0.5 py-0.5 text-xs font-normal"
-            disabled={busy || demo}
+            disabled={demo}
             title={demo ? s.file.syncOff : s.quickSync.everythingTitle(formatRangeDay(start))}
             onClick={() => sync.start(provider, "full")}
           >
@@ -177,10 +214,10 @@ export function ProviderSyncRow({
           </Button>
         )}
       </div>
-      {mine ? (
+      {run ? (
         stage &&
         CANCELLABLE.includes(stage) && (
-          <Button variant="outline" size="sm" onClick={sync.cancel}>
+          <Button variant="outline" size="sm" onClick={() => sync.cancel(provider)}>
             {s.sync.cancel}
           </Button>
         )
@@ -188,7 +225,7 @@ export function ProviderSyncRow({
         <Button
           variant="outline"
           size="sm"
-          disabled={busy || demo}
+          disabled={demo}
           title={demo ? s.file.syncOff : undefined}
           onClick={() => sync.start(provider)}
         >
@@ -210,9 +247,9 @@ export function ProviderSyncRow({
       ) : (
         head
       )}
-      {stage && STEPS.includes(stage) && <LiveNote provider={provider} className="mt-4 ms-12" />}
-      {stage && stage !== "failed" && <SyncSteps stage={stage} className="mt-4 ms-12" />}
-      {stage === "waiting_for_login" && <LoginNote className="mt-4 ms-12" />}
+      {!several && stage && STEPS.includes(stage) && <LiveNote provider={provider} className="mt-4 ms-12" />}
+      {!several && stage && stage !== "failed" && <SyncSteps stage={stage} className="mt-4 ms-12" />}
+      {!several && stage === "waiting_for_login" && <LoginNote className="mt-4 ms-12" />}
     </div>
   );
 }
