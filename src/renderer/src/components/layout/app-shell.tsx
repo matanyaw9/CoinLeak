@@ -2,7 +2,7 @@
 // the right. Pages render their own top bar through <Page>. Spec 31: the
 // keys that work anywhere (a letter per page, ? for the list, Ctrl+F).
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
 import { TRANSACTIONS_PATH, requestFind } from "@/components/transactions/find";
 import { PAGE_KEYS } from "@/lib/shortcuts";
@@ -21,7 +21,7 @@ export function AppShell() {
   // Screenshot aid (dev start route only): `?shot=keys` opens with the shortcuts list shown.
   const [keysOpen, setKeysOpen] = useState(() => params.get("shot") === "keys");
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
   }, [pathname]);
 

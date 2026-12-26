@@ -221,10 +221,14 @@
 
 /* Spec 54 (F114): the row Show it jumps to glows softly, then fades. */
 @keyframes cash-flash {
-  from {
-    background-color: color-mix(in oklch, var(--primary) 26%, transparent);
+  0%,
+  35% {
+    background-color: color-mix(in oklch, var(--primary) 30%, transparent);
   }
-  to {
+  18% {
+    background-color: color-mix(in oklch, var(--primary) 12%, transparent);
+  }
+  100% {
     background-color: transparent;
   }
 }
