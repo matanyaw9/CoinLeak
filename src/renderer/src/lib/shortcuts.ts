@@ -26,6 +26,8 @@ export type ShortcutId =
   | "listTab"
   | "matchPanes"
   | "matchEnter"
+  | "matchCash"
+  | "matchUndo"
   | "selectAll"
   | "clearSelection"
   | "rangeClick"
@@ -109,6 +111,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   // spec 65: the two lists of Match Splitwise.
   { id: "matchPanes", group: "lists", listed: true, label: "← →" },
   { id: "matchEnter", group: "lists", listed: true, label: "Enter" },
+  { id: "matchCash", group: "lists", listed: true, label: "Shift+Enter" },
+  { id: "matchUndo", group: "lists", key: "z", mod: true, listed: true },
   // spec 56: the recent files on the start screen and in Open recent.
   { id: "recentRemove", group: "lists", listed: true, label: "Delete" },
   { id: "selectAll", group: "rows", key: "a", mod: true },

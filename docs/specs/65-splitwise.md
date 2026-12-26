@@ -74,7 +74,8 @@ own price for francs.
 **An expense I paid, or a settle-up, is never a transaction of its own.** Until it is
 matched its payment counts in full, as any bank row does, and the expense waits
 on the Match Splitwise screen. The exception is one the user marks **Not in
-CoinLeak** (`matching = 'own'`): it becomes a transaction with my share. A
+CoinLeak** (`matching = 'own'`): it becomes a transaction with my share. The other
+is one whose payment is here but not picked: it becomes money back, see below. A
 settle-up, or an expense with an unknown share, then counts as nothing.
 `HIDDEN_SHARED_SQL` is that rule.
 
@@ -209,10 +210,10 @@ the troubleshooting report. A `shared` account never shows a Sync button.
   "You owe ₪120", when it was last imported, Import again, Remove.
 - A matched row shows my share, "your share of ₪600.00" under it, and the
   expense's name on Splitwise. A row others paid says "Your share: ₪100 of ₪200".
-- The group's line has a **Match 35** button (or "12 matched") that opens the screen
+- The group's line has a **Answer 35** button (or "12 matched") that opens the screen
   for that group, and Show transactions, which lists what others paid and the
   payments matched to the group.
-- Transactions has one line, "35 Splitwise expenses to match", that opens it too.
+- Transactions has one line, "35 Splitwise expenses to answer", that opens it too.
 - The exported CSV has "Counts as" when that is not the amount.
 - A foreign row without a rate says "Needs an exchange rate"; the group's card
   says how many wait.
@@ -221,14 +222,46 @@ the troubleshooting report. A `shared` account never shows a Sync button.
 
 ## Part B: matching
 
-### The screen (`/splitwise`)
+### One question (`answer-panel.tsx`)
+
+For the total it does not matter which purchase it was, only whether the payment is
+already counted in CoinLeak. So the right side asks **How did you pay for this?**
+
+| Answer | What is added | 300 paid, 100 mine |
+|---|---|---|
+| **With a card or account in CoinLeak**, also when it was several purchases | What the others owe me comes off, in the expense's category (`setSharedBack`) | 300 - 200 |
+| **In cash, or with something not in CoinLeak** | My share only, in the expense's category (`setSharedOwn`) | 100 |
+
+- **The category** is on the expense's card, on the left, and both answers use it. It
+  starts as the one chosen for Splitwise's own category (`shared_categories`), and the
+  answer keeps what the card shows (`category_source = 'user'`). With none, both answers
+  wait until one is chosen, unless there is nothing to count. A pick that is not the one
+  for its Splitwise category offers it for all of them, "Put everything Splitwise calls
+  "Dining out" in Restaurants?" (`setSharedCategoryFor`), later imports too; rows a
+  person or a rule sorted stay. A matched expense has its payment's category, and a
+  settle-up has none.
+- **Why does it matter?** explains it with that example, on hover or keyboard focus.
+- A payment CoinLeak found is not offered here, since it broke the flow (a user report).
+  It is in **Look at all** above the lists, and ticked in Find the payment.
+- **Find the payment** opens the list below, for who wants to be exact. A match also
+  puts the reduction in the category and month of the purchase itself.
+- A settle-up goes straight to the list. Which payment it was does matter there: it
+  would count as income otherwise. **It was in cash** counts nothing.
+- **Before the history**: an expense older than the first card transaction (the first
+  bank one, with no card) is gray, waits for nothing and is not counted as waiting,
+  unless its payment was found (`historyFrom`). It can still be answered. When a later
+  sync reaches further back, it waits like the others.
+- Without a match lists what was answered without picking a payment. **Change this
+  answer** asks again.
+
+### The lists (`/splitwise`)
 
 In the sidebar as **Splitwise**, under Transactions, with the number that wait (key
-`W`). It opens on To match. **Add spreadsheet**, or dropping the file anywhere on the
+`W`). It opens on To answer. **Add spreadsheet**, or dropping the file anywhere on the
 page, imports a group; with none yet, the page says how to get the file.
 
-Left: what I paid on Splitwise and the settle-ups, filtered by To match (the default),
-Matched, Not in CoinLeak or All. Each line says for whom it was, who else paid, the
+Left: what I paid on Splitwise and the settle-ups, filtered by To answer (the default),
+Matched, Without a match or All. Each line says for whom it was, who else paid, the
 category and the group; the chosen one lists every amount. Right: the payments it can
 be, within 45 days, or any date with a search by name or amount.
 
@@ -243,8 +276,6 @@ be, within 45 days, or any date with a search by name or amount.
   and days together (`scoreOf`).
 - The user can stop at any point: each answer is saved at once, a line says how many
   are done, and the page opens again on the line they were on (`match-place.ts`).
-- An expense that was not for me at all, with no suggested payment, says "Less
-  spending?".
 - Settle-ups I received are here too, though I paid nothing: without a match the
   money coming in would count as income.
 - Payments matched to another expense are hidden, with a line saying how many and
@@ -252,20 +283,24 @@ be, within 45 days, or any date with a search by name or amount.
   match here** takes one. The other expense waits again.
 - "Same amount" and "₪4.87 apart" say how close each is. The suggestion, or a
   free payment of the same amount, is chosen to start with.
-- **Match**, **Not in CoinLeak** and **Undo match** go on to the next expense. Each can
-  be undone from its toast.
+- Each answer and **Undo match** go on to the next expense. Its toast names the answer,
+  the amount and the expense, with the icon of the button it came from. **Undo**, or
+  Ctrl+Z (one answer back each time, this visit's), takes it back and returns to that
+  line. Toasts are at the top on this page, so none covers a button.
 - **Look at all 12** opens the clear suggestions side by side, each Splitwise line and
   the payment beside it, all ticked. The user clears the wrong ones and presses
   Match. Nothing can be accepted unseen.
 - The chosen Splitwise line is shown large on top of its list, with who paid and for
   whom. An arrow between the panes says which way it goes: new from Splitwise, into
   what is already in CoinLeak.
-- **Add as cash**: when no payment fits, one press adds a cash transaction of what was
-  paid that day and matches it (`addSharedCash`), so it counts as my share. One Undo
-  takes both back. Not offered when the file cannot say what I paid.
 - After an import with something to match, the screen opens by itself.
-- Keys: arrow keys choose an expense, Enter or Right goes to the payments, arrow
-  keys choose there, Enter matches, Left goes back.
+- Keys, so nothing needs the mouse: arrow keys choose an expense. **Enter** answers
+  with the card; **Shift+Enter** answers with cash (not
+  Backspace: a slip while fixing the search would add cash). They press the buttons on
+  the right, and only once there is a category. Without one, the category search opens
+  by itself after an answer or a click, when Tab reaches it, and on Enter when the
+  arrows got there. It opens over the answers, so the list stays in sight. Right
+  goes to the answers and Left goes back. In the payments list Enter matches.
 
 ### Less spending
 
@@ -273,17 +308,16 @@ Some lines have no payment behind them: roommates who do not pay the same rent w
 "Rent balance, 200" each month, paid by the two with small rooms, owed in full by the
 third. Nobody pays anything; the debt is a discount on their rent.
 
-- Offered when the file says I am owed all I put in, or when several people paid and
-  it cannot say (`CAN_BE_BACK_SQL`). The user picks the category, such as rent, and
-  the Splitwise row becomes money back in it: plus what I am owed, flow `refund`.
-- A dialog then asks whether every line of that name is like this: **Only this one**,
+- This is the first answer too: "none of this was for you". The Splitwise row becomes
+  money back in the category: plus what I am owed, flow `refund`.
+- For these, and when more of the same name wait, a dialog then asks whether every line of that name is like this: **Only this one**,
   or all of them and new ones. Only the second makes a rule (`back_rule`, migration
   0025) that later imports follow (`copyMoneyBack`). **Ask me again for new ones** ends
   it, and Undo takes it back too.
 - The later settle-up of that debt counts as neither, as always, so it is not
   counted twice.
 - Stored as `matching = 'own'` with `money_back = 1` (migration 0023). Listed under
-  Not in CoinLeak, where each can be put back.
+  Without a match, where each can be put back.
 
 Example: 6,000 rent paid every three months, and 100 owed each month: 1,900 a month.
 
@@ -355,5 +389,8 @@ this computer and never in the `.coinleak` file, and a Forget key button.
 
 - An expense where I paid exactly my own share looks like one I am not in, and
   is left out. Its payment counts in full, which is my share.
-- A purchase paid in installments is several bank rows; only one can be matched.
+- A purchase paid in installments or in several parts is several bank rows; only one can
+  be matched. The first answer needs no match and is right for it.
+- That answer is wrong when the payment is not in CoinLeak: spending is then too low.
+  CoinLeak cannot know about a card that was never added.
 - One bank transfer that settles two groups can be matched to only one of them.

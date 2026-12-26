@@ -2,19 +2,21 @@
 // paid and the settle-ups. One Tab stop; arrow keys move and choose, Enter or
 // Right goes to the payments.
 
-import { Check, CircleHelp, CircleSlash, PiggyBank, Sparkles } from "lucide-react";
+import { Banknote, Check, CircleHelp, History, PiggyBank, Sparkles } from "lucide-react";
 import type { SharedItem } from "@shared/types";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
 import { formatDateNumeric } from "@/lib/format";
 import { useRoving } from "@/lib/roving";
-import { itemAmount, notForMe, whoLine } from "./match-view";
+import { itemAmount, whoLine } from "./match-view";
 
 export function ItemList({
   items,
   current,
   showGroup,
   onChoose,
+  onClickItem,
+  onEnter,
   onToPayments,
 }: {
   items: SharedItem[];
@@ -22,6 +24,9 @@ export function ItemList({
   /** Several groups are listed, so each line names its own. */
   showGroup: boolean;
   onChoose: (item: SharedItem, index: number) => void;
+  /** With the mouse, once it is the chosen one. */
+  onClickItem: () => void;
+  onEnter: (shift: boolean) => void;
   onToPayments: () => void;
 }) {
   const { list, item: roving } = useRoving(items.map((i) => i.id));
@@ -45,15 +50,23 @@ export function ItemList({
               onChoose(item, i);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === "ArrowRight") {
+              if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                e.preventDefault();
+                // A held key answers one, not the whole list.
+                if (!e.repeat) onEnter(e.shiftKey);
+              } else if (e.key === "ArrowRight") {
                 e.preventDefault();
                 onToPayments();
               } else keys.onKeyDown(e);
             }}
-            onClick={() => onChoose(item, i)}
+            onClick={() => {
+              onChoose(item, i);
+              onClickItem();
+            }}
             className={cn(
               "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start transition-colors outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset",
               on && "bg-primary/10 hover:bg-primary/12",
+              item.historyFrom !== null && "opacity-50",
             )}
           >
             <Mark item={item} />
@@ -74,7 +87,7 @@ export function ItemList({
                   </span>
                 )}
                 {item.kind === "expense" && <span className="truncate">{item.category}</span>}
-                {item.state === "open" && notForMe(item) && !item.payment && <span className="shrink-0 rounded-full bg-status-on-track/15 px-2 text-[11px] font-medium text-foreground/80">{s.match.lessAsk}</span>}
+                {item.historyFrom !== null && <span className="shrink-0 rounded-full bg-secondary px-2 text-[11px] font-medium">{s.match.ask.oldChip}</span>}
                 {item.moneyBack && <span className="truncate">{s.match.less}</span>}
                 {item.payment && (
                   <span dir="auto" className="truncate">
@@ -97,9 +110,10 @@ export function ItemList({
 }
 
 function Mark({ item }: { item: SharedItem }) {
+  if (item.historyFrom !== null) return <History className="size-4 shrink-0 text-muted-foreground" strokeWidth={2} aria-label={s.match.ask.oldChip} />;
+  if (item.moneyBack) return <PiggyBank className="size-4 shrink-0 text-status-on-track" strokeWidth={2} aria-label={s.match.less} />;
   if (item.state === "matched") return <Check className="size-4 shrink-0 text-status-on-track" strokeWidth={2.5} aria-label={s.match.tab.matched} />;
-  if (item.state === "out") return <CircleSlash className="size-4 shrink-0 text-muted-foreground" strokeWidth={2} aria-label={s.match.tab.out} />;
-  if (notForMe(item) && !item.payment) return <PiggyBank className="size-4 shrink-0 text-status-on-track" strokeWidth={2} aria-label={s.match.lessAsk} />;
+  if (item.state === "out") return <Banknote className="size-4 shrink-0 text-muted-foreground" strokeWidth={2} aria-label={s.match.tab.out} />;
   return item.payment ? (
     <Sparkles className="size-4 shrink-0 text-primary" strokeWidth={2} aria-label={s.match.suggested} />
   ) : (

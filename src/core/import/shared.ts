@@ -18,7 +18,7 @@ import { isIsoDate } from "../ledger/dates";
 import { normalizeDescription, SequenceCounter } from "../ledger/dedup";
 import { setSharedCategories } from "../ledger/shared-categories";
 import { autoRate, RATE_ONE, settleShared } from "../ledger/shared-match";
-import { copyMoneyBack, MINE_SQL } from "./shared-links";
+import { copyMoneyBack, matchCounts } from "./shared-links";
 import { check, isId } from "../ledger/validate";
 import { applyRulesInTransaction } from "../rules/engine";
 import { readSplitwise, type SharedExpense, type SplitwiseFile } from "./splitwise";
@@ -417,17 +417,6 @@ export function listSharedGroups(db: Db): SharedGroup[] {
       waiting: c.currency !== SHEKEL && c.rate === null && c.autoRate === null ? c.expenses : 0,
     })),
   }));
-}
-
-/** Of the user's own payments and settle-ups: how many are matched, and how many wait on the Match Splitwise screen. */
-function matchCounts(db: Db, accountId: number): { matched: number; toMatch: number } {
-  return db
-    .prepare(
-      `SELECT COUNT(l.bank_id) AS matched, COUNT(*) FILTER (WHERE l.bank_id IS NULL AND s.matching <> 'own') AS toMatch
-       FROM shared_expenses s JOIN transactions t ON t.id = s.transaction_id LEFT JOIN shared_links l ON l.shared_id = t.id
-       WHERE t.account_id = ? AND ${MINE_SQL}`,
-    )
-    .get(accountId) as { matched: number; toMatch: number };
 }
 
 /** Shekels for one unit of a group's currency; null goes back to the rate of the user's own purchases, if any. */

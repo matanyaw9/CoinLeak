@@ -16,9 +16,12 @@ export const inGroup = (items: SharedItem[], group: number | null): SharedItem[]
 export const inTab = (items: SharedItem[], tab: MatchTab): SharedItem[] =>
   tab === "all" ? items : items.filter((i) => i.state === tab);
 
+/** Those the user has yet to answer. What is older than the synced history does not wait. */
+export const waiting = (items: SharedItem[]): SharedItem[] => items.filter((i) => i.state === "open" && i.historyFrom === null);
+
 /** Under All an answered line stays in the list, so the next one that waits is chosen: below it, else from the top. */
 export function nextOpen(items: SharedItem[], from: number): { id: number; index: number } | null {
-  const waits = items.flatMap((i, index) => (i.state === "open" && index !== from ? [{ id: i.id, index }] : []));
+  const waits = items.flatMap((i, index) => (waiting([i]).length > 0 && index !== from ? [{ id: i.id, index }] : []));
   return waits.find((w) => w.index > from) ?? waits[0] ?? null;
 }
 

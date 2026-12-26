@@ -289,10 +289,10 @@ export interface IpcContract {
   "shared:setBack": { args: { id: number; categoryId: number; all: boolean }; result: { before: SharedMatchState[] } };
   /** Later ones of its name wait for the user again. */
   "shared:endBackRule": { args: { id: number }; result: { before: SharedMatchState[] } };
-  /** Paid in cash: adds a cash transaction of what was paid that day and matches it. `added` is its id. */
-  "shared:addCash": { args: { id: number }; result: { before: SharedMatchState[]; added: number } };
-  /** Undo of the six above. `added`: the cash transaction to take out again. */
-  "shared:restore": { args: { states: SharedMatchState[]; added: number | null }; result: null };
+  /** Sorts everything Splitwise calls `name`, later imports too. `before`: the old choice, for Undo. */
+  "shared:setCategoryFor": { args: { name: string; categoryId: number | null }; result: { before: number | null } };
+  /** Undo of the five that give `SharedMatchState[]`. */
+  "shared:restore": { args: { states: SharedMatchState[] }; result: null };
   /** Deletes the group and its rows. The window asks first. */
   "shared:remove": { args: { accountId: number }; result: { deleted: number } };
   // ---- spec 51: in-app updates (F108). Nothing downloads or installs without a click. ----
@@ -420,7 +420,7 @@ export const CHANNELS = [
   "shared:setOwn",
   "shared:setBack",
   "shared:endBackRule",
-  "shared:addCash",
+  "shared:setCategoryFor",
   "shared:restore",
   "shared:remove",
   "diag:report",

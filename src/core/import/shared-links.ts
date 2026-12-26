@@ -2,11 +2,11 @@
 // the payments each can be, and what the user decides about them. Every
 // decision returns how things were, for Undo.
 
+import { setSharedCategories } from "../ledger/shared-categories";
 import { PAYMENT_SORTS, type Agorot, type IsoDate, type PaymentSort, type SharedItem, type SharedMatchState, type SharedPayment, type SharedPerson } from "@shared/types";
 import { transaction, type Db } from "../db";
-import { addManualInTransaction } from "../ledger/cash";
 import { dayNumber, daysApart, toIsoDate } from "../ledger/dates";
-import { countedOf, PAYMENT_SQL, RATE_ONE, settleShared, suggestedMatches, toShekels, type PaidExpense, type SharedPair } from "../ledger/shared-match";
+import { countedOf, PAYMENT_SQL, RATE_ONE, settleShared, suggestedMatches, type PaidExpense, type SharedPair } from "../ledger/shared-match";
 import { check, isId } from "../ledger/validate";
 import { applyRulesInTransaction } from "../rules/engine";
 
@@ -18,11 +18,31 @@ const MOST_CANDIDATES = 60;
 export const MINE_SQL = "(s.kind = 'payment' OR s.net > 0) AND t.trashed_at IS NULL AND t.gone_at IS NULL";
 
 /**
- * Rows `s` that may be a way to even things out, with no payment behind them
- * (roommates who do not pay the same rent): the user is owed all they put in,
- * or several people paid and the file cannot say.
+ * The first day of the card history, or of the bank's with no card: most of what
+ * is shared is paid by card. A later part of an old installment plan says nothing.
  */
-export const CAN_BE_BACK_SQL = "(s.kind = 'expense' AND s.net > 0 AND (s.paid IS NULL OR s.paid <= s.net))";
+const HISTORY_SQL = `SELECT COALESCE(MIN(CASE WHEN ha.kind = 'card' THEN h.date END), MIN(h.date)) AS day
+  FROM transactions h JOIN accounts ha ON ha.id = h.account_id
+  WHERE ha.kind IN ('bank', 'card') AND COALESCE(h.installment_number, 1) = 1`;
+
+const historyStart = (db: Db): IsoDate | null => (db.prepare(HISTORY_SQL).get() as { day: IsoDate | null }).day;
+
+/**
+ * Of the user's own payments and settle-ups in a group: how many are matched, and
+ * how many wait for an answer. One from before the history does not wait, unless
+ * its payment was found.
+ */
+export function matchCounts(db: Db, accountId: number): { matched: number; toMatch: number } {
+  const found = JSON.stringify(suggestedMatches(db).map((p) => p.id));
+  return db
+    .prepare(
+      `SELECT COUNT(l.bank_id) AS matched, COUNT(*) FILTER (WHERE l.bank_id IS NULL AND s.matching <> 'own'
+           AND (t.date >= COALESCE((${HISTORY_SQL}), '') OR t.id IN (SELECT value FROM json_each(?)))) AS toMatch
+       FROM shared_expenses s JOIN transactions t ON t.id = s.transaction_id LEFT JOIN shared_links l ON l.shared_id = t.id
+       WHERE t.account_id = ? AND ${MINE_SQL}`,
+    )
+    .get(found, accountId) as { matched: number; toMatch: number };
+}
 
 const shiftDay = (date: IsoDate, days: number): IsoDate => toIsoDate(dayNumber(date) + days);
 
@@ -40,15 +60,19 @@ interface Expense extends PaidExpense {
   moneyBack: number;
   backRule: number;
   categoryId: number | null;
+  categorySource: SharedMatchState["categorySource"];
+  categoryForAll: number | null;
   bankId: number | null;
   rate: number | null;
 }
 
 const EXPENSES = `SELECT t.id, t.account_id AS accountId, a.name AS "group", t.date, t.description, s.kind, s.currency, s.cost, s.net, s.paid, s.category, s.people,
-    s.matching, s.money_back AS moneyBack, s.back_rule AS backRule, t.category_id AS categoryId, l.bank_id AS bankId, COALESCE(c.rate, c.auto_rate) AS rate
+    s.matching, s.money_back AS moneyBack, s.back_rule AS backRule, t.category_id AS categoryId, t.category_source AS categorySource,
+    m.category_id AS categoryForAll, l.bank_id AS bankId, COALESCE(c.rate, c.auto_rate) AS rate
   FROM shared_expenses s JOIN transactions t ON t.id = s.transaction_id JOIN accounts a ON a.id = t.account_id
     LEFT JOIN shared_links l ON l.shared_id = t.id
     LEFT JOIN shared_currencies c ON c.account_id = t.account_id AND c.currency = s.currency
+    LEFT JOIN shared_categories m ON m.name = s.category
   WHERE ${MINE_SQL}`;
 
 type StoredPayment = Omit<SharedPayment, "exact" | "matchedTo"> & { toId: number | null; toDescription: string };
@@ -65,6 +89,7 @@ export function sharedItems(db: Db): SharedItem[] {
   const expenses = db.prepare(`${EXPENSES} ORDER BY t.date DESC, t.id DESC`).all() as unknown as Expense[];
   const suggested = new Map(suggestedMatches(db).map((p) => [p.id, p.bankId]));
   const payment = db.prepare(`${PAYMENTS} WHERE b.id = ?`);
+  const start = historyStart(db);
   const alike = new Map<string, number>();
   const ruled = new Set(expenses.filter((e) => e.backRule === 1).map(nameKey));
   for (const e of expenses) if (isOpenBack(e)) alike.set(nameKey(e), (alike.get(nameKey(e)) ?? 0) + 1);
@@ -84,11 +109,13 @@ export function sharedItems(db: Db): SharedItem[] {
       cost: e.cost,
       share: e.kind === "expense" && e.paid !== null ? Math.max(0, e.paid - e.net) : null,
       owed: e.kind === "expense" ? e.net : null,
-      cash: e.bankId === null ? cashAmount(e) : null,
+      historyFrom: start !== null && e.date < start && bankId === undefined && e.matching !== "own" ? start : null,
       moneyBack: e.moneyBack === 1,
       backRule: ruled.has(nameKey(e)),
       alike: isOpenBack(e) ? (alike.get(nameKey(e)) as number) : 0,
       categoryId: e.categoryId,
+      categorySource: e.categorySource,
+      categoryForAll: e.categoryForAll,
       state: e.bankId !== null ? "matched" : e.matching === "own" ? "out" : "open",
       payment: bankId === undefined ? null : toPayment(e, payment.get(bankId) as unknown as StoredPayment),
     };
@@ -111,9 +138,9 @@ function byMatch(db: Db, expenses: Expense[], suggested: Map<number, number>): E
 
 const nameKey = (e: Expense): string => JSON.stringify([e.accountId, e.description]);
 
-/** The same as CAN_BE_BACK_SQL, for one the user has not answered. */
+/** The others owe the user for it, and the user has not answered. */
 const isOpenBack = (e: Expense): boolean =>
-  e.kind === "expense" && e.net > 0 && (e.paid === null || e.paid <= e.net) && e.bankId === null && e.matching !== "own";
+  e.kind === "expense" && e.net > 0 && e.bankId === null && e.matching !== "own";
 
 /**
  * The payments an expense can be. With nothing asked for, those from around
@@ -235,6 +262,9 @@ function expenseOf(db: Db, id: number): Expense {
 
 // ---- What the user decides ----
 
+/** What an answer changes; the category goes by itself (`setCategory`). */
+type Answer = Omit<SharedMatchState, "categoryId" | "categorySource">;
+
 type Before = { before: SharedMatchState[] };
 
 /**
@@ -243,44 +273,20 @@ type Before = { before: SharedMatchState[] };
  * one waits again.
  */
 export function matchShared(db: Db, pairs: SharedPair[]): Before {
-  return transaction(db, () => matchInTransaction(db, pairs));
-}
-
-function matchInTransaction(db: Db, pairs: SharedPair[]): Before {
-  check(Array.isArray(pairs) && pairs.length > 0 && pairs.every((p) => typeof p === "object" && p !== null && isId(p.id) && isId(p.bankId)));
-  check(new Set(pairs.map((p) => p.id)).size === pairs.length && new Set(pairs.map((p) => p.bankId)).size === pairs.length);
-  const holder = db.prepare("SELECT shared_id FROM shared_links WHERE bank_id = ?");
-  const losing = pairs.flatMap((p) => (holder.get(p.bankId) as { shared_id: number } | undefined)?.shared_id ?? []);
-  const before = statesOf(db, [...pairs.map((p) => p.id), ...losing]);
-  const payment = db.prepare(`${PAYMENTS} WHERE b.id = ? AND ${PAYMENT_SQL}`);
-  for (const { id, bankId } of pairs) {
-    const row = payment.get(bankId) as unknown as StoredPayment | undefined;
-    check(row !== undefined && fits(expenseOf(db, id), row));
-  }
-  for (const p of pairs) save(db, { ...p, matching: "auto", moneyBack: false, backRule: false });
-  settleShared(db);
-  return { before };
-}
-
-/** What moved, in shekels; null when the file or a missing rate cannot say. */
-function cashAmount(e: Expense): Agorot | null {
-  const money = moneyOf(e);
-  const shekels = money === null || e.currency === "ILS" ? money : toShekels(money, e.rate);
-  return shekels || null;
-}
-
-/**
- * "I paid it in cash": a cash transaction of what was paid that day, matched to
- * the expense, so it counts as the user's share. One step, and one Undo.
- */
-export function addSharedCash(db: Db, id: number, now = new Date()): Before & { added: number } {
   return transaction(db, () => {
-    const expense = expenseOf(db, id);
-    const amount = cashAmount(expense);
-    check(amount !== null && expense.bankId === null);
-    const categoryId = expense.kind === "expense" ? expense.categoryId : null;
-    const cash = addManualInTransaction(db, { date: expense.date, amount, description: expense.description, categoryId, note: null }, now);
-    return { ...matchInTransaction(db, [{ id, bankId: cash.id }]), added: cash.id };
+    check(Array.isArray(pairs) && pairs.length > 0 && pairs.every((p) => typeof p === "object" && p !== null && isId(p.id) && isId(p.bankId)));
+    check(new Set(pairs.map((p) => p.id)).size === pairs.length && new Set(pairs.map((p) => p.bankId)).size === pairs.length);
+    const holder = db.prepare("SELECT shared_id FROM shared_links WHERE bank_id = ?");
+    const losing = pairs.flatMap((p) => (holder.get(p.bankId) as { shared_id: number } | undefined)?.shared_id ?? []);
+    const before = statesOf(db, [...pairs.map((p) => p.id), ...losing]);
+    const payment = db.prepare(`${PAYMENTS} WHERE b.id = ? AND ${PAYMENT_SQL}`);
+    for (const { id, bankId } of pairs) {
+      const row = payment.get(bankId) as unknown as StoredPayment | undefined;
+      check(row !== undefined && fits(expenseOf(db, id), row));
+    }
+    for (const p of pairs) save(db, { ...p, matching: "auto", moneyBack: false, backRule: false });
+    settleShared(db);
+    return { before };
   });
 }
 
@@ -292,27 +298,31 @@ export function unmatchShared(db: Db, id: number): Before {
   });
 }
 
-/** "Not in CoinLeak": the Splitwise row becomes the transaction and counts the share. False: it waits again. */
+/** "Cash, or not in CoinLeak": the Splitwise row becomes the transaction and counts the share. False: it waits again. */
 export function setSharedOwn(db: Db, id: number, own: boolean): Before {
   check(typeof own === "boolean");
   return transaction(db, () => {
-    expenseOf(db, id);
+    const { categoryId } = expenseOf(db, id);
     const done = decide(db, { id, bankId: null, matching: own ? "own" : "ask", moneyBack: false, backRule: false });
-    // It was out of the rules' sight until now.
-    if (own) applyRulesInTransaction(db, { ids: [id] });
+    if (own) {
+      // The category the user saw beside the answer is their choice; with none, the rules may know.
+      if (categoryId !== null) setCategory(db, id, categoryId);
+      applyRulesInTransaction(db, { ids: [id] });
+    }
     return done;
   });
 }
 
 /**
- * "No payment, it only evens things out": what the user is owed counts as less
- * spending in that category. `all` is the user's answer to "every one of this
+ * "The payment is in CoinLeak", wherever it is, or there was none and it only evens
+ * things out (roommates who do not pay the same rent): the whole payment counts
+ * already, so what the others owe the user is taken off in that category. `all` is the user's answer to "every one of this
  * name?": the other open ones too, and new ones in later imports (`copyMoneyBack`).
  */
 export function setSharedBack(db: Db, id: number, categoryId: number, all: boolean): Before {
   check(isId(categoryId) && typeof all === "boolean");
   return transaction(db, () => {
-    check(db.prepare("SELECT 1 FROM categories WHERE id = ? AND kind = 'expense'").get(categoryId) !== undefined);
+    check(isSpending(db, categoryId));
     const expense = expenseOf(db, id);
     check(isOpenBack(expense));
     const ids = all ? sameName(db, expense).filter(isOpenBack).map((e) => e.id) : [id];
@@ -325,6 +335,21 @@ export function setSharedBack(db: Db, id: number, categoryId: number, all: boole
     return { before };
   });
 }
+
+/** The category for everything Splitwise calls `name`, now and in later imports. Rows the user or a rule sorted stay. */
+export function setSharedCategoryFor(db: Db, name: string, categoryId: number | null): { before: number | null } {
+  check(typeof name === "string" && (categoryId === null || isId(categoryId)));
+  return transaction(db, () => {
+    check(db.prepare("SELECT 1 FROM shared_expenses WHERE category = ? AND kind = 'expense'").get(name) !== undefined);
+    check(categoryId === null || isSpending(db, categoryId));
+    const old = db.prepare("SELECT category_id AS id FROM shared_categories WHERE name = ?").get(name) as { id: number | null } | undefined;
+    setSharedCategories(db, [{ name, categoryId }]);
+    return { before: old?.id ?? null };
+  });
+}
+
+const isSpending = (db: Db, categoryId: number): boolean =>
+  db.prepare("SELECT 1 FROM categories WHERE id = ? AND kind = 'expense'").get(categoryId) !== undefined;
 
 /** New ones of this name wait for the user again. Those already answered stay. */
 export function endBackRule(db: Db, id: number): Before {
@@ -347,7 +372,7 @@ export function copyMoneyBack(db: Db, id: number): void {
   const rule = db
     .prepare(
       `SELECT ot.category_id AS categoryId
-       FROM transactions t JOIN shared_expenses s ON s.transaction_id = t.id AND ${CAN_BE_BACK_SQL}
+       FROM transactions t JOIN shared_expenses s ON s.transaction_id = t.id AND s.kind = 'expense' AND s.net > 0
          JOIN transactions ot ON ot.account_id = t.account_id AND ot.description = t.description AND ot.id <> t.id
          JOIN shared_expenses o ON o.transaction_id = ot.id AND o.back_rule = 1
        WHERE t.id = ? AND ot.category_id IS NOT NULL ORDER BY ot.date DESC, ot.id DESC LIMIT 1`,
@@ -358,29 +383,30 @@ export function copyMoneyBack(db: Db, id: number): void {
   setCategory(db, id, rule.categoryId);
 }
 
-/** Undo: puts every named row back as it was, and takes out the cash transaction `addSharedCash` made. */
-export function restoreSharedMatches(db: Db, states: SharedMatchState[], added: number | null = null): null {
-  check(added === null || isId(added));
+/** Undo: puts every named row back as it was. */
+export function restoreSharedMatches(db: Db, states: SharedMatchState[]): null {
   check(Array.isArray(states) && states.every(isState));
   return transaction(db, () => {
     // All let go first, since a payment may go from one of them to another.
     for (const s of states) save(db, { ...s, bankId: null });
     const known = db.prepare("SELECT 1 FROM transactions WHERE id = ?");
     for (const s of states) if (s.bankId === null || known.get(s.bankId) !== undefined) save(db, s);
-    if (added !== null) db.prepare("DELETE FROM transactions WHERE id = ? AND source = 'manual'").run(added);
+    // A category deleted since is not put back.
+    const sort = db.prepare("UPDATE transactions SET category_id = ?1, category_source = ?2 WHERE id = ?3 AND (?1 IS NULL OR ?1 IN (SELECT id FROM categories))");
+    for (const s of states) sort.run(s.categoryId, s.categorySource, s.id);
     settleShared(db);
     return null;
   });
 }
 
-function decide(db: Db, next: SharedMatchState): Before {
+function decide(db: Db, next: Answer): Before {
   const before = statesOf(db, [next.id]);
   save(db, next);
   settleShared(db);
   return { before };
 }
 
-function save(db: Db, { id, bankId, matching, moneyBack, backRule }: SharedMatchState): void {
+function save(db: Db, { id, bankId, matching, moneyBack, backRule }: Answer): void {
   db.prepare("DELETE FROM shared_links WHERE shared_id = ? OR bank_id = ?").run(id, bankId);
   db.prepare("UPDATE shared_expenses SET matching = ?, money_back = ?, back_rule = ? WHERE transaction_id = ?").run(matching, Number(moneyBack), Number(backRule), id);
   // `settleShared` fills in what it counts as.
@@ -390,8 +416,9 @@ function save(db: Db, { id, bankId, matching, moneyBack, backRule }: SharedMatch
 function statesOf(db: Db, ids: number[]): SharedMatchState[] {
   const rows = db
     .prepare(
-      `SELECT s.transaction_id AS id, l.bank_id AS bankId, s.matching, s.money_back AS moneyBack, s.back_rule AS backRule
-       FROM shared_expenses s LEFT JOIN shared_links l ON l.shared_id = s.transaction_id
+      `SELECT s.transaction_id AS id, l.bank_id AS bankId, s.matching, s.money_back AS moneyBack, s.back_rule AS backRule,
+         t.category_id AS categoryId, t.category_source AS categorySource
+       FROM shared_expenses s JOIN transactions t ON t.id = s.transaction_id LEFT JOIN shared_links l ON l.shared_id = s.transaction_id
        WHERE s.transaction_id IN (SELECT value FROM json_each(?)) ORDER BY id`,
     )
     .all(JSON.stringify(ids)) as unknown as (Omit<SharedMatchState, "moneyBack" | "backRule"> & { moneyBack: number; backRule: number })[];
@@ -401,5 +428,6 @@ function statesOf(db: Db, ids: number[]): SharedMatchState[] {
 function isState(value: unknown): value is SharedMatchState {
   if (typeof value !== "object" || value === null) return false;
   const s = value as Partial<SharedMatchState>;
-  return isId(s.id) && typeof s.moneyBack === "boolean" && typeof s.backRule === "boolean" && (s.bankId === null || isId(s.bankId)) && (s.matching === "auto" || s.matching === "ask" || s.matching === "own");
+  const sorted = (s.categoryId === null || isId(s.categoryId)) && (s.categorySource === null || s.categorySource === "user" || s.categorySource === "rule");
+  return sorted && isId(s.id) && typeof s.moneyBack === "boolean" && typeof s.backRule === "boolean" && (s.bankId === null || isId(s.bankId)) && (s.matching === "auto" || s.matching === "ask" || s.matching === "own");
 }

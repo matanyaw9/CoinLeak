@@ -44,7 +44,6 @@ import {
   updateRule,
 } from "@core/rules";
 import {
-  addSharedCash,
   endBackRule,
   importShared,
   listSharedGroups,
@@ -56,6 +55,7 @@ import {
   setSharedBack,
   setSharedOwn,
   setSharedRate,
+  setSharedCategoryFor,
   sharedCandidates,
   sharedItems,
   unmatchShared,
@@ -280,8 +280,8 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     "shared:setOwn": ({ id, own }) => setSharedOwn(getDb(), id, own),
     "shared:setBack": ({ id, categoryId, all }) => setSharedBack(getDb(), id, categoryId, all),
     "shared:endBackRule": ({ id }) => endBackRule(getDb(), id),
-    "shared:addCash": ({ id }) => addSharedCash(getDb(), id),
-    "shared:restore": ({ states, added }) => restoreSharedMatches(getDb(), states, added),
+    "shared:setCategoryFor": ({ name, categoryId }) => setSharedCategoryFor(getDb(), name, categoryId),
+    "shared:restore": ({ states }) => restoreSharedMatches(getDb(), states),
     "shared:remove": ({ accountId }) => removeSharedGroup(getDb(), accountId),
     // spec 24
     "accounts:balanceChecks": () => balanceChecks(getDb()),

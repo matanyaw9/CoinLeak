@@ -1321,15 +1321,18 @@ export interface SharedItem {
   share: number | null;
   /** What the others owe the user for it; null for a settle-up. */
   owed: number | null;
-  /** The amount of the cash transaction Add as cash would make; null when that cannot be known, or it is matched. */
-  cash: Agorot | null;
+  /** Set when it is from before the synced history, which starts on this day: nothing waits for the user. */
+  historyFrom: IsoDate | null;
   /** It counts as less spending, by what the user is owed. */
   moneyBack: boolean;
   /** The user said every one of this name in the group is money back, new ones too. */
   backRule: boolean;
-  /** How many open ones of its name there are, itself too; 0 when it cannot be money back. */
+  /** How many open ones of its name there are, itself too; 0 for a settle-up or an answered one. */
   alike: number;
   categoryId: number | null;
+  categorySource: CategorySource | null;
+  /** The category the user chose for everything of its Splitwise category. */
+  categoryForAll: number | null;
   /** `open` waits for the user, `out` has no payment in CoinLeak. */
   state: "open" | "matched" | "out";
   /** Its payment when matched, else the one clear suggestion, if there is one. */
@@ -1366,4 +1369,6 @@ export interface SharedMatchState {
   matching: "auto" | "ask" | "own";
   moneyBack: boolean;
   backRule: boolean;
+  categoryId: number | null;
+  categorySource: CategorySource | null;
 }

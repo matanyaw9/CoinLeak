@@ -1,6 +1,7 @@
 // The window's root: query cache, the open file, hash router, month and sync state,
 // the rule editor, tooltips and toasts.
 
+import { useSyncExternalStore } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createHashRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
@@ -48,6 +49,8 @@ const router = createHashRouter([
 ]);
 
 export function App() {
+  // The toasts live outside the router, so they ask it where the user is.
+  const path = useSyncExternalStore(router.subscribe, () => router.state.location.pathname);
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
@@ -63,7 +66,7 @@ export function App() {
         </FileHost>
         {/* "Install CoinLeak?" on the first run of an AppImage (spec 58). */}
         <InstallPrompt />
-        <Toaster />
+        <Toaster top={path === "/splitwise"} />
       </TooltipProvider>
     </QueryClientProvider>
   );

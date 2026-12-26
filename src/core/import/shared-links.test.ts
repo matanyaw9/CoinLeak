@@ -20,7 +20,7 @@ import { countedOf, toShekels } from "../ledger/shared-match";
 import { bank, card, categoryId, idOf, newDb, NOW, snapshot, txn } from "../testing/ledger";
 import { createRule } from "../rules";
 import { importShared, listSharedGroups, removeSharedGroup } from "./shared";
-import { addSharedCash, endBackRule, matchShared, restoreSharedMatches, setSharedBack, setSharedOwn, sharedCandidates, sharedItems, unmatchShared } from "./shared-links";
+import { setSharedCategoryFor, endBackRule, matchShared, restoreSharedMatches, setSharedBack, setSharedOwn, sharedCandidates, sharedItems, unmatchShared } from "./shared-links";
 
 const YEAR = { from: "2026-01-01", to: "2026-12-31" };
 
@@ -453,39 +453,67 @@ describe("what the user decides", () => {
     expect(sharedItems(db).some((i) => i.backRule)).toBe(false);
   });
 
-  it("paid in cash: one step adds the cash transaction and matches it, and one Undo takes both back", () => {
-    const db = dbWith();
-    load(db, [line("2026-02-01", "Plumber", 900, 600), line("2026-02-09", "x", 50, -50, "ILS", "Payment"), line("2026-02-03", "Taxi", 20, 10, "EUR")], [{ currency: "EUR", rate: 40_000 }]);
-    const [settle, taxi, plumber] = itemsByDate(db) as [SharedItem, SharedItem, SharedItem];
-    expect([settle.cash, taxi.cash, plumber.cash]).toEqual([5_000, -8_000, -90_000]);
-
-    const { before, added } = addSharedCash(db, plumber.id, NOW);
-    expect(listTransactions(db).find((r) => r.id === added)).toMatchObject({ date: "2026-02-01", amount: -90_000, counted: -30_000, source: "manual", match: { id: plumber.id } });
-    expect(spending(db)).toBe(30_000);
-    expect(() => addSharedCash(db, plumber.id, NOW)).toThrow();
-    restoreSharedMatches(db, before, added);
-    expect(spending(db)).toBe(0);
-    expect(listTransactions(db).some((r) => r.id === added)).toBe(false);
-    expect(state(db, "Plumber")).toBe("open");
-
-    addSharedCash(db, taxi.id, NOW);
-    expect(spending(db)).toBe(4_000);
-    addSharedCash(db, settle.id, NOW);
+  it("the payment is in CoinLeak but not found, or is several: what the others owe is taken off", () => {
+    const db = dbWith(pay("2026-01-28", -50_000, "TAPS"), pay("2026-01-30", -40_000, "WIRES"));
+    load(db, [line("2026-02-01", "Plumber and wires", 900, 600), line("2026-02-02", "Pizza", 200, -100)]);
+    const [home, plumber] = [makeRent(db), idOf(db, "Plumber and wires")];
+    expect(spending(db)).toBe(90_000 + 10_000);
+    const { before } = setSharedBack(db, plumber, home, false);
+    expect(find(db, "Plumber and wires")).toMatchObject({ amount: 60_000, flow: "refund", categoryId: home });
+    expect(spending(db)).toBe(30_000 + 10_000);
     expect(income(db)).toBe(0);
-    // Undo never deletes a synced row.
-    restoreSharedMatches(db, [], idOf(db, "FEE"));
-    expect(find(db, "FEE")).toBeDefined();
+    restoreSharedMatches(db, before);
+    // Paid in cash instead: nothing was counted, so only the share is added.
+    setSharedOwn(db, plumber, true);
+    expect(find(db, "Plumber and wires")).toMatchObject({ amount: -30_000, flow: "spending" });
+    expect(() => setSharedBack(db, idOf(db, "Pizza"), home, false)).toThrow();
+    setSharedOwn(db, plumber, false);
+    expect(() => setSharedBack(db, plumber, categoryId(db, "Salary"), false)).toThrow();
   });
 
-  it("less spending is only for an expense the user may be owed in full, in a spending category", () => {
+  it("both answers use the expense's category: Splitwise's own to start with, or what the user set", () => {
     const db = dbWith();
-    load(db, [line("2026-02-01", "Dinner", 600, 400), line("2026-02-02", "Pizza", 200, -100), line("2026-02-03", "Loan", 100, 100)]);
-    const [rent, dinner, loan] = [makeRent(db), idOf(db, "Dinner"), idOf(db, "Loan")];
-    expect(() => setSharedBack(db, dinner, rent, false)).toThrow();
-    expect(() => setSharedBack(db, idOf(db, "Pizza"), rent, false)).toThrow();
-    expect(() => setSharedBack(db, loan, categoryId(db, "Salary"), false)).toThrow();
-    setSharedBack(db, loan, rent, false);
-    expect(spending(db)).toBe(10_000 - 10_000);
+    load(db, [line("2026-02-01", "Pizza", 90, 60), line("2026-02-02", "Sushi", 90, 60), line("2026-02-03", "Soup", 90, 60)]);
+    const [food, home] = [categoryId(db, "Food"), categoryId(db, "Home & Bills")];
+    const [pizza, sushi, soup] = ["Pizza", "Sushi", "Soup"].map((d) => idOf(db, d)) as [number, number, number];
+    const name = sharedItems(db)[0]?.category as string;
+    const of = (id: number) => sharedItems(db).find((i) => i.id === id);
+
+    // One set by hand stays when the rest of its Splitwise category is sorted at once.
+    updateTransactions(db, [soup], { categoryId: home });
+    const { before } = setSharedCategoryFor(db, name, food);
+    expect(of(pizza)).toMatchObject({ categoryId: food, categorySource: null, categoryForAll: food });
+    expect(of(soup)).toMatchObject({ categoryId: home, categorySource: "user" });
+
+    setSharedOwn(db, pizza, true);
+    setSharedBack(db, sushi, food, false);
+    expect(find(db, "Pizza")).toMatchObject({ amount: -3_000, categoryId: food });
+    expect(find(db, "Sushi")).toMatchObject({ amount: 6_000, flow: "refund", categoryId: food });
+
+    // Undo of an answer gives the category back too.
+    const undo = setSharedBack(db, soup, food, false);
+    restoreSharedMatches(db, undo.before);
+    expect(of(soup)).toMatchObject({ state: "open", categoryId: home });
+    // The choice for all can be undone; what the user answered stays.
+    setSharedCategoryFor(db, name, before);
+    expect(of(pizza)).toMatchObject({ categoryId: food, categoryForAll: before });
+    expect(() => setSharedCategoryFor(db, "No such", food)).toThrow();
+    expect(() => setSharedCategoryFor(db, name, categoryId(db, "Salary"))).toThrow();
+  });
+
+  it("does not wait for an answer about what is older than the card history", () => {
+    const db = dbWith();
+    const lines = [line("2026-01-10", "Before the card", 90, 60), line("2026-02-10", "After", 90, 60), line("2026-01-05", "Found", 77, 50)];
+    add(db, pay("2026-01-05", -7_700, "SHOP"));
+    ingest(db, [card("4321", [pay("2026-02-01", -500, "CARD"), pay("2025-06-01", -500, "PLAN", { installment: { number: 9, total: 12 } })])], { now: NOW, judgePending: false });
+    expect(load(db, lines)).toMatchObject({ toMatch: 2 });
+    const from = () => Object.fromEntries(sharedItems(db).map((i) => [i.description, i.historyFrom]));
+    expect(from()).toEqual({ "Before the card": "2026-02-01", After: null, Found: null });
+    expect(state(db, "Before the card")).toBe("open");
+    // The history reaches further back after another sync.
+    ingest(db, [card("4321", [pay("2026-01-02", -500, "OLDER")])], { now: NOW, judgePending: false });
+    expect(from()["Before the card"]).toBeNull();
+    expect(listSharedGroups(db)[0]).toMatchObject({ toMatch: 3 });
   });
 
   it("matches all or none, and refuses rows that cannot be a pair", () => {

@@ -2,7 +2,7 @@
 // card and cash transactions it can be on the right. Nothing counts differently
 // until the user accepts it here.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { ArrowRight, FileInput, FileUp, Sparkles, Users } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
 import type { PaymentSort, SharedItem } from "@shared/types";
@@ -22,9 +22,12 @@ import { useSharedFile } from "@/components/accounts/shared-file";
 import { ItemDetails } from "@/components/splitwise/item-details";
 import { ItemList } from "@/components/splitwise/item-list";
 import { ListTools, PaneTitle } from "@/components/splitwise/list-tools";
-import { useMatchActions, useSharedItems } from "@/components/splitwise/match-actions";
-import { currentItem, findItems, inGroup, inTab, itemSize, MATCH_TABS, nextOpen, readTab, SORTS, sorted, suggestionsIn, type MatchTab, type Sort, type Suggestion } from "@/components/splitwise/match-view";
+import { useItemCategory, useMatchActions, useSharedItems } from "@/components/splitwise/match-actions";
+import { currentItem, findItems, inGroup, inTab, itemSize, MATCH_TABS, nextOpen, readTab, SORTS, sorted, suggestionsIn, waiting, type MatchTab, type Sort, type Suggestion } from "@/components/splitwise/match-view";
 import { readPlace, savePlace } from "@/components/splitwise/match-place";
+import { formatDateNumeric } from "@/lib/format";
+import { isMac, isMod, letterOf } from "@/lib/shortcuts";
+import { AnswerPanel } from "@/components/splitwise/answer-panel";
 import { PaymentPanel } from "@/components/splitwise/payment-panel";
 
 export function SplitwisePage() {
@@ -36,17 +39,21 @@ export function SplitwisePage() {
   const groups = groupsQuery.data ?? [];
   const accounts = useAccounts().data;
   const accountById = useMemo(() => new Map((accounts ?? []).map((a) => [a.id, a])), [accounts]);
-  const actions = useMatchActions();
+  const [chosen, setChosen] = useState(readPlace);
+  // After an answer the next line takes focus, once the list has changed.
+  const goOn = useRef(false);
+  const actions = useMatchActions((id) => {
+    goOn.current = true;
+    setChosen({ id, index: 0 });
+  });
+  const sorting = useItemCategory();
   const { showMonth } = usePeriod();
   const navigate = useNavigate();
   const picker = useSharedFile();
-  const [chosen, setChosen] = useState(readPlace);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<Sort>("newest");
   const [paymentSort, setPaymentSort] = useState<PaymentSort>("match");
   const root = useRef<HTMLDivElement>(null);
-  // After an answer the next line takes focus, once the list has changed.
-  const goOn = useRef(false);
 
   // A group removed since the link was made shows all of them.
   const group = groups.some((g) => g.accountId === groupId) ? groupId : null;
@@ -56,7 +63,13 @@ export function SplitwisePage() {
   const current = currentItem(shown, chosen);
   const suggestions = suggestionsIn(mine);
   const [reviewing, setReviewing] = useState<Suggestion[] | null>(null);
-  const done = mine.length - inTab(mine, "open").length;
+  const toAnswer = waiting(mine).length;
+  const old = inTab(mine, "open").filter((i) => i.historyFrom !== null);
+  const all = mine.length - old.length;
+  const done = all - toAnswer;
+  // The expense whose payment is being looked for in the full list.
+  const [finding, setFinding] = useState<number | null>(null);
+  const asks = current?.kind === "expense" && current.state !== "matched" && finding !== current.id;
 
   const set = (key: "tab" | "group", value: string | null) => {
     setChosen(null);
@@ -69,14 +82,22 @@ export function SplitwisePage() {
       { replace: true },
     );
   };
-  const focusItem = () => root.current?.querySelector<HTMLElement>('[data-match-item][aria-selected="true"]')?.focus();
+  const selectedItem = () => root.current?.querySelector<HTMLElement>('[data-match-item][aria-selected="true"]') ?? null;
+  const focusItem = () => selectedItem()?.focus();
   // The payments may still be loading; the panel takes focus once they are there.
   const toPayments = useRef(false);
   const focusPayment = () => {
     const list = root.current?.querySelector("[data-match-payments]");
-    const row = list?.querySelector<HTMLElement>('[aria-selected="true"]') ?? list?.querySelector<HTMLElement>('[role="option"]');
+    // The question: its first answer that can be pressed, else the category it needs.
+    const first = root.current?.querySelector<HTMLElement>("[data-answer]:not(:disabled)") ?? (asks ? root.current?.querySelector<HTMLElement>("[data-item-category] [data-category-picker]") : null);
+    const row = first ?? list?.querySelector<HTMLElement>('[aria-selected="true"]') ?? list?.querySelector<HTMLElement>('[role="option"]');
     toPayments.current = !row;
     row?.focus();
+  };
+  /** To the full list, or back to the question. Focus goes along. */
+  const goTo = (find: boolean) => {
+    setFinding(find && current ? current.id : null);
+    setTimeout(focusPayment);
   };
   const answer = (send: () => void) => {
     goOn.current = true;
@@ -84,12 +105,60 @@ export function SplitwisePage() {
     // Read before the answer lands; under the other tabs the line leaves by itself.
     if (tab === "all" && current) setChosen((was) => nextOpen(shown, shown.indexOf(current)) ?? was);
   };
+  const openSearch = () => root.current?.querySelector<HTMLElement>("[data-item-category] [data-category-picker]")?.click();
+  const needsCategory = asks && current.state === "open" && current.categoryId === null;
+  // Enter right after a pick waits until the category is saved.
+  const pressed = useRef<"card" | "cash" | null>(null);
+  /** Enter on a line presses its answer: the card. With Shift, cash. Without a category it asks for one. */
+  const press = (cash: boolean) => {
+    if (sorting.busy) {
+      pressed.current = cash ? "cash" : "card";
+      return;
+    }
+    if (!asks || current.state !== "open") return focusPayment();
+    if (needsCategory) return openSearch();
+    root.current?.querySelector<HTMLElement>(`[data-answer="${cash ? "cash" : "card"}"]`)?.click();
+  };
+  const pressNow = useEffectEvent(press);
+  useEffect(() => {
+    if (sorting.busy || pressed.current === null) return;
+    const cash = pressed.current === "cash";
+    pressed.current = null;
+    pressNow(cash);
+  }, [sorting.busy]);
+  /** The next line: ready for its category, or for Enter. One older than the history needs neither. */
+  const start = useEffectEvent(() => {
+    selectedItem()?.focus();
+    if (needsCategory && current.historyFrom === null) openSearch();
+  });
   const currentId = current?.id;
   useEffect(() => {
     if (!goOn.current) return;
     goOn.current = false;
-    focusItem();
+    start();
   }, [currentId]);
+  const undoKey = useEffectEvent((e: KeyboardEvent) => {
+    if (!isMod(e, isMac()) || e.shiftKey || e.altKey || e.repeat || letterOf(e) !== "z") return;
+    // Text being typed keeps its own undo; the next line's empty category search does not need it.
+    if (e.target instanceof HTMLInputElement && e.target.value !== "") return;
+    if (document.querySelector('[data-slot="dialog-content"]')) return;
+    e.preventDefault();
+    actions.undoLast();
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => undoKey(e);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const [clicks, setClicks] = useState(0);
+  useEffect(() => {
+    if (clicks > 0) start();
+  }, [clicks]);
+  // Opening the page: the keys work at once.
+  const hasItems = currentId !== undefined;
+  useEffect(() => {
+    if (hasItems) selectedItem()?.focus({ preventScroll: true });
+  }, [hasItems]);
 
   useEffect(() => {
     if (currentId === undefined) return;
@@ -104,7 +173,7 @@ export function SplitwisePage() {
   useEffect(() => {
     if ((shot !== "match-ask" && shot !== "match-less") || !ready) return;
     const id = setTimeout(() => {
-      const index = shown.findIndex((i) => (shot === "match-less" ? i.alike > 0 : i.payment === null && i.kind === "expense"));
+      const index = shown.findIndex((i) => (shot === "match-less" ? i.share === 0 : i.payment === null && i.kind === "expense"));
       const item = shown[index];
       if (item) setChosen({ id: item.id, index });
     }, 300);
@@ -169,9 +238,10 @@ export function SplitwisePage() {
       {mine.length > 0 && (
         <div className="mt-3 flex min-h-9 items-center gap-3 text-sm text-muted-foreground">
           <div className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-secondary" aria-hidden>
-            <div className="h-full rounded-full bg-primary" style={{ width: `${(100 * done) / mine.length}%` }} />
+            <div className="h-full rounded-full bg-primary" style={{ width: `${(100 * done) / Math.max(1, all)}%` }} />
           </div>
-          {s.match.progress(done, mine.length)}
+          {s.match.progress(done, all)}
+          {old.length > 0 && old[0]?.historyFrom && <span>{s.match.ask.oldCount(old.length, formatDateNumeric(old[0].historyFrom))}</span>}
           {suggestions.length > 0 && (
             <span className="ms-auto flex items-center gap-3">
               <span className="flex items-center gap-2 font-medium text-foreground">
@@ -193,7 +263,7 @@ export function SplitwisePage() {
           onClose={() => setReviewing(null)}
           onMatch={(pairs) => {
             setReviewing(null);
-            answer(() => actions.match(pairs));
+            answer(() => actions.matchAll(pairs));
           }}
         />
       )}
@@ -224,8 +294,10 @@ export function SplitwisePage() {
                   key={current.id}
                   item={current}
                   busy={actions.busy}
-                  onLess={(category, all) => answer(() => actions.setBack(current.id, category, all))}
                   onEndRule={() => actions.endRule(current.id)}
+                  sorting={sorting}
+                  // Not when focus is on a line already, or on its way to the next one.
+                  onClosed={() => !goOn.current && !document.activeElement?.closest("[data-match-item]") && selectedItem()}
                 />
               )}
                 <ListTools
@@ -252,30 +324,46 @@ export function SplitwisePage() {
                   toPayments.current = false;
                   setChosen({ id: item.id, index });
                 }}
+                onClickItem={() => setClicks((n) => n + 1)}
+                onEnter={press}
                 onToPayments={focusPayment}
               />
             </Card>
             <Card className="flex min-h-0 flex-col p-0">
-              {current && <PaymentPanel
-                key={current.id}
-                item={current}
-                accountById={accountById}
-                busy={actions.busy}
-                sort={paymentSort}
-                onSort={setPaymentSort}
-                onMatch={(bankId) => answer(() => actions.match([{ id: current.id, bankId }]))}
-                onUnmatch={() => answer(() => actions.unmatch(current.id))}
-                onOwn={(own) => answer(() => actions.setOwn(current.id, own))}
-                onLoaded={() => {
+              {current &&
+                (asks ? (
+                  <AnswerPanel
+                    key={current.id}
+                    item={current}
+                    busy={actions.busy || sorting.busy}
+                    onTakeOff={(category, all) => answer(() => actions.setBack(current, category, all))}
+                    onOwn={(own, category) => answer(() => actions.setOwn(current, own, category))}
+                    onFind={() => goTo(true)}
+                    onCashKey={() => press(true)}
+                    onBack={focusItem}
+                  />
+                ) : (
+                  <PaymentPanel
+                    key={current.id}
+                    item={current}
+                    accountById={accountById}
+                    busy={actions.busy}
+                    sort={paymentSort}
+                    onSort={setPaymentSort}
+                    onMatch={(bankId) => answer(() => actions.match(current, bankId))}
+                    onUnmatch={() => answer(() => actions.unmatch(current))}
+                    onOwn={(own) => answer(() => actions.setOwn(current, own))}
+                    onLoaded={() => {
                   if (toPayments.current) focusPayment();
-                }}
-                onCash={() => answer(() => actions.addCash(current.id))}
-                onShow={(payment) => {
+                    }}
+                    onQuestion={current.kind === "expense" ? () => goTo(false) : undefined}
+                    onShow={(payment) => {
                   showMonth(payment.shownOn.slice(0, 7));
                   void navigate("/transactions", { state: { show: payment.id } });
-                }}
-                onBack={focusItem}
-              />}
+                    }}
+                    onBack={focusItem}
+                  />
+                ))}
             </Card>
           </div>
         )}
@@ -290,7 +378,7 @@ function TabLabel({ tab, items }: { tab: MatchTab; items: SharedItem[] }) {
   return (
     <>
       {s.match.tab[tab]}
-      <span className="text-xs text-muted-foreground tabular-nums">{inTab(items, tab).length}</span>
+      <span className="text-xs text-muted-foreground tabular-nums">{tab === "open" ? waiting(items).length : inTab(items, tab).length}</span>
     </>
   );
 }

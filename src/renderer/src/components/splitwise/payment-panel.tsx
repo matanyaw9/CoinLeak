@@ -1,9 +1,9 @@
-// The right side of the Match Splitwise screen (spec 65): the payments the chosen
-// expense can be, those matched to another one included, and the answers. In the
+// Find the payment, on the right of the Splitwise page (spec 65): the payments the
+// chosen expense can be, those matched to another one included, and the answers. In the
 // list, arrow keys choose, Enter matches, Left goes back, and Tab reaches the
 // line's category and Show in Transactions.
 
-import { Banknote, ChevronDown, ListChecks, SquareArrowOutUpRight } from "lucide-react";
+import { ChevronDown, ListChecks, SquareArrowOutUpRight } from "lucide-react";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { PAYMENT_SORTS, type Account, type PaymentSort, type SharedItem, type SharedPayment } from "@shared/types";
 import { s } from "@/strings";
@@ -24,7 +24,7 @@ import { CategoryFilter } from "@/components/transactions/column-filters";
 import { FilterPopup } from "@/components/transactions/filter-popup";
 import { Hint } from "@/components/ui/tooltip";
 import { ListTools, PaneTitle } from "./list-tools";
-import { firstChoice, notForMe } from "./match-view";
+import { firstChoice } from "./match-view";
 
 export function PaymentPanel({
   item,
@@ -35,7 +35,7 @@ export function PaymentPanel({
   onMatch,
   onUnmatch,
   onOwn,
-  onCash,
+  onQuestion,
   onLoaded,
   onShow,
   onBack,
@@ -49,7 +49,8 @@ export function PaymentPanel({
   onMatch: (bankId: number) => void;
   onUnmatch: () => void;
   onOwn: (own: boolean) => void;
-  onCash: () => void;
+  /** Back to how it was paid; not for a settle-up, which always needs its payment. */
+  onQuestion?: () => void;
   /** The payments are on screen. */
   onLoaded: () => void;
   /** Opens Transactions on this payment. */
@@ -198,24 +199,11 @@ export function PaymentPanel({
             {s.match.unmatch}
           </Button>
         ) : (
-          <>
-            <span className="text-xs text-muted-foreground">{s.match.noMatch}</span>
-            {item.cash !== null && (
-              <Hint label={s.match.addCashHint(ils(Math.abs(item.cash)), formatDateNumeric(item.date), item.share === null ? null : formatForeign(item.share, item.currency))}>
-                <Button variant="outline" disabled={busy} onClick={onCash}>
-                  <Banknote />
-                  {s.match.addCash}
-                </Button>
-              </Hint>
-            )}
-            <Hint label={outHint(item)}>
-              <Button variant="ghost" className="px-2.5" disabled={busy} onClick={() => onOwn(true)}>
-                {s.match.out}
-              </Button>
-            </Hint>
-          </>
+          <Button variant="ghost" disabled={busy} onClick={() => (onQuestion ? onQuestion() : onOwn(true))}>
+            {onQuestion ? s.match.ask.back : s.match.ask.settledCash}
+          </Button>
         )}
-        <span className="min-w-0 flex-1 text-xs text-pretty text-muted-foreground">{item.state === "matched" && s.match.unmatchHint}</span>
+        <span className="min-w-0 flex-1 text-xs text-pretty text-muted-foreground">{item.state === "matched" ? s.match.unmatchHint : item.kind === "payment" && item.state === "open" && s.match.ask.settled}</span>
         <Button disabled={busy || !chosen || already} onClick={() => chosen && match(chosen)}>
           {already ? s.match.tab.matched : chosen?.matchedTo ? s.match.move : s.match.match}
         </Button>
@@ -259,12 +247,6 @@ function CategoryName({ id, index }: { id: number | null; index: CategoryIndex }
       <span className="truncate" title={category && pathOf(index, category)}>{category ? category.name : s.transactions.chooseCategory}</span>
     </>
   );
-}
-
-function outHint(item: SharedItem): string {
-  if (item.kind === "payment") return s.match.outHintSettleUp;
-  if (notForMe(item)) return s.match.outHintNone;
-  return item.share === null ? s.match.outHintUnknown : s.match.outHint(formatForeign(item.share, item.currency));
 }
 
 /** Why this one: what it is matched to, else that it is suggested or how far its amount is. */

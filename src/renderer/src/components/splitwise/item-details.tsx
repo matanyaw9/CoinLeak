@@ -1,33 +1,27 @@
 // On top of the Splitwise transactions (spec 65): all the file says about the chosen
-// one, to help remember what it was, and Less spending when nothing was paid.
+// one, to help remember what it was, and what it counts as once answered.
 
-import { useMemo, useState } from "react";
-import type { Category, SharedItem } from "@shared/types";
+import type { SharedItem } from "@shared/types";
 import { s } from "@/strings";
-import { cn } from "@/lib/utils";
 import { formatDateNumeric, formatForeign } from "@/lib/format";
-import { useCategories } from "@/lib/hooks";
-import { indexCategories, pathOf } from "@/lib/categories";
-import { CategoryBubble } from "@/components/common/chips";
-import { CategoryPicker } from "@/components/transactions/category-picker";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { itemAmount, notForMe, whoWasIn, type Part } from "./match-view";
-
-/** `all`: every one of this name, new ones too. */
-type LessAnswer = (category: Pick<Category, "id" | "name">, all: boolean) => void;
+import { ItemCategory } from "./item-category";
+import type { ItemSorting } from "./match-actions";
+import { itemAmount, whoWasIn, type Part } from "./match-view";
 
 /** Everything the file says, to help remember what it was. */
 export function ItemDetails({
   item,
   busy,
-  onLess,
   onEndRule,
+  sorting,
+  onClosed,
 }: {
   item: SharedItem;
   busy: boolean;
-  onLess: LessAnswer;
   onEndRule: () => void;
+  sorting: ItemSorting;
+  onClosed: () => HTMLElement | null | false;
 }) {
   const day = formatDateNumeric(item.date);
   const { payers, receivers, complete } = whoWasIn(item);
@@ -79,63 +73,8 @@ export function ItemDetails({
           </Button>
         </p>
       )}
-      {item.alike > 0 && <LessSpending item={item} busy={busy} onLess={onLess} />}
-    </div>
-  );
-}
-
-/** For an expense no payment is behind, such as roommates evening out the rent. */
-function LessSpending({ item, busy, onLess }: { item: SharedItem; busy: boolean; onLess: LessAnswer }) {
-  const categories = useCategories().data;
-  const index = useMemo(() => indexCategories(categories ?? []), [categories]);
-  const [asking, setAsking] = useState(false);
-  const [picked, setPicked] = useState(item.categoryId);
-  const category = picked === null ? undefined : index.byId.get(picked);
-  const answer = (chosen: Category, all: boolean) => {
-    setAsking(false);
-    onLess(chosen, all);
-  };
-  return (
-    <div className="mt-2 border-t border-primary/20 pt-2 text-sm">
-      <p className="text-xs text-pretty text-muted-foreground">
-        <span className="font-medium text-foreground">{notForMe(item) ? s.match.notForYou : s.match.lessTitle}</span>{" "}
-        {(notForMe(item) ? s.match.notForYouBody : s.match.lessBody)(formatForeign(item.owed ?? 0, item.currency))}
-      </p>
-      <div className="mt-1.5 flex items-center gap-2">
-        <CategoryPicker
-          index={index}
-          value={picked}
-          onSelect={(c) => setPicked(c?.kind === "expense" ? c.id : null)}
-          triggerClassName="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg bg-card px-2.5 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
-        >
-          {category && <CategoryBubble category={category} size={20} />}
-          <span className={cn("min-w-0 flex-1 truncate text-start", !category && "text-muted-foreground")}>
-            {category ? pathOf(index, category) : s.rules.editor.chooseCategory}
-          </span>
-        </CategoryPicker>
-        <Button size="sm" variant="outline" disabled={busy || !category} onClick={() => setAsking(true)}>
-          {s.match.less}
-        </Button>
-      </div>
-      {category && (
-        <Dialog open={asking} onOpenChange={setAsking}>
-          <DialogContent className="max-w-md p-7">
-            <DialogTitle>{s.match.askAll(item.description)}</DialogTitle>
-            <DialogDescription className="mt-2 leading-relaxed text-pretty">{s.match.askAllBody(category.name, item.alike)}</DialogDescription>
-            <div className="mt-6 flex flex-wrap justify-end gap-2">
-              <Button variant="ghost" onClick={() => setAsking(false)}>
-                {s.shared.cancel}
-              </Button>
-              <Button variant="outline" disabled={busy} onClick={() => answer(category, true)}>
-                {s.match.answerAll(item.alike)}
-              </Button>
-              <Button disabled={busy} onClick={() => answer(category, false)}>
-                {s.match.answerOne}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
+      {/* A matched one has its payment's category, and a settle-up counts as nothing. */}
+      {item.kind === "expense" && item.state !== "matched" && <ItemCategory item={item} sorting={sorting} onClosed={onClosed} />}
     </div>
   );
 }

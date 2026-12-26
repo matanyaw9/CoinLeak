@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { SharedItem, SharedPayment } from "@shared/types";
-import { currentItem, findItems, firstChoice, inGroup, inTab, itemSize, nextOpen, readTab, sorted, whoLine, whoWasIn, suggestionsIn } from "./match-view";
+import { currentItem, findItems, firstChoice, inGroup, inTab, itemSize, waiting, nextOpen, readTab, sorted, whoLine, whoWasIn, suggestionsIn } from "./match-view";
 
 const payment = (id: number, more: Partial<SharedPayment> = {}): SharedPayment => ({
   id, accountId: 1, date: "2026-02-01", description: "SHOP", amount: -100, originalAmount: null, originalCurrency: null, shownOn: "2026-02-01", categoryId: null, categorySource: null, exact: true, matchedTo: null, ...more,
 });
 const item = (id: number, more: Partial<SharedItem> = {}): SharedItem => ({
-  id, accountId: 9, group: "Flat", kind: "expense", date: "2026-02-01", description: "Lunch", category: "Dining out", people: [{ name: "Omer Sample", net: -50 }], currency: "ILS", money: -100, cost: 100, share: 50, owed: 50, cash: null, moneyBack: false, backRule: false, alike: 0, categoryId: null, state: "open", payment: null, ...more,
+  id, accountId: 9, group: "Flat", kind: "expense", date: "2026-02-01", description: "Lunch", category: "Dining out", people: [{ name: "Omer Sample", net: -50 }], currency: "ILS", money: -100, cost: 100, share: 50, owed: 50, historyFrom: null, moneyBack: false, backRule: false, alike: 0, categoryId: null, categorySource: null, categoryForAll: null, state: "open", payment: null, ...more,
 });
 
 describe("the Match Splitwise screen (spec 65)", () => {
@@ -16,6 +16,12 @@ describe("the Match Splitwise screen (spec 65)", () => {
     const items = [item(1, { payment: payment(11) }), item(2), item(3, { state: "matched", payment: payment(13) }), item(4, { accountId: 8, payment: payment(14) })];
     expect(suggestedPairs(items)).toEqual([{ id: 1, bankId: 11 }, { id: 4, bankId: 14 }]);
     expect(suggestedPairs(inGroup(items, 9))).toEqual([{ id: 1, bankId: 11 }]);
+  });
+
+  it("what is older than the history does not wait", () => {
+    const items = [item(1), item(2, { historyFrom: "2026-03-01" }), item(3, { state: "out" })];
+    expect(waiting(items).map((i) => i.id)).toEqual([1]);
+    expect(nextOpen(items, 0)).toBeNull();
   });
 
   it("goes on to the next line when the chosen one leaves", () => {

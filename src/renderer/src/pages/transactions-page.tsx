@@ -234,7 +234,7 @@ export function TransactionsPage() {
     setGoneCounted: rowActions.setGoneCounted,
     trash: rowActions.trash,
     choosePayment: () => void navigate("/splitwise?tab=out"),
-    unmatch: (row) => row.match && matching.unmatch(row.match.id),
+    unmatch: (row) => row.match && matching.unmatch(row.match),
     clearSelection: selection.clear,
   };
   const menuFor = (row: Row) => rowMenu(row, menuTargets(row, selected, rows), index, menuActions);
