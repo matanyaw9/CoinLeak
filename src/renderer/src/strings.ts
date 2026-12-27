@@ -1668,6 +1668,32 @@ export const s = {
     reportHint: "Lists the version, your system, counts and the last events, with no transactions, amounts or names. You read it first. CoinLeak never sends it.",
   },
 
+  // spec 69: once after an update. Same order as the icons in whats-new.tsx.
+  whatsNew: {
+    open: "What's new",
+    eyebrow: (version: string) => `New in CoinLeak ${version}`,
+    title: "Split the bill. Count only your share.",
+    body: "Splitwise is here! Drop in your group's spreadsheet, and dinners, trips and rent count as what they really cost you.",
+    picture: {
+      bill: "Dinner for three",
+      total: "₪240",
+      parts: [
+        { who: "You", share: "₪80" },
+        { who: "A friend", share: "₪80" },
+        { who: "Another friend", share: "₪80" },
+      ],
+    },
+    items: [
+      { title: "Transactions got fast", body: "Open, sort and tag a whole year without the wait." },
+      { title: "Search by amount", body: "Remember the price but not the shop? Type the number." },
+      { title: "Move a bill to its real month", body: "Choose Change date in a transaction's menu. A sync won't move it back." },
+    ],
+    otherComputer: "Do you open the same CoinLeak file on another computer? Update CoinLeak there too.",
+    all: "All versions",
+    start: "Let's go",
+    close: "Close",
+  },
+
   // spec 42 B
   chooserOwnRows: {
     notCounted: (name: string) => `${name}'s own rows are not counted`,

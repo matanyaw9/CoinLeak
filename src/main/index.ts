@@ -2,12 +2,12 @@
 
 import { app, BrowserWindow, dialog, Menu, nativeTheme, session } from "electron";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ingest } from "@core/ledger";
 import { ERROR_MESSAGES, toAppError } from "@shared/errors";
-import type { DevBuild } from "@shared/types";
+import { NEWS_VERSION, type DevBuild } from "@shared/types";
 import { createDocuments, fileFromArgs, type Documents } from "./documents";
 import { createHandlers } from "./handlers";
 import { createInstaller } from "./install";
@@ -22,6 +22,7 @@ import { registerAppScheme, serveAppFiles } from "./protocol";
 import { hardenAllWebContents, hardenSession } from "./security";
 import { openAtStartup } from "./startup";
 import { createUpdates, loadElectronUpdater, updaterSupported } from "./updates";
+import { createWhatsNew } from "./whats-new";
 
 const dev = !app.isPackaged;
 // Set at build time (electron.vite.config.ts): true only in release workflow builds.
@@ -43,6 +44,8 @@ const dataDir =
     ? mkdtempSync(join(tmpdir(), "coinleak-shot-"))
     : (process.env["COINLEAK_DATA_DIR"] ?? join(app.getPath("userData"), "data"));
 
+// Before anything writes there: a data folder means CoinLeak ran here before (spec 69).
+const ranBefore = existsSync(dataDir);
 initLog(dataDir, app.getVersion());
 // Log where an uncaught error came from (our own frames only). The monitor
 // only watches: it does not stop Electron from handling the error as before.
@@ -170,6 +173,9 @@ function start(): void {
     build: __COINLEAK_BUILD__,
     sync,
     updates,
+    whatsNew: screenshotRun
+      ? undefined
+      : createWhatsNew({ path: join(app.getPath("userData"), "whats-new.json"), newsVersion: NEWS_VERSION, ranBefore }),
     documents: docs,
     installer: installer(docs, () => sync.isRunning()),
     reloadWindow: () => mainWindow?.webContents.reload(),

@@ -3,7 +3,7 @@
 // (F27, F28), the licence and the credits.
 
 import { useEffect, useRef, useState } from "react";
-import { Bug, ClipboardList, Copy, Download, Star, type LucideIcon } from "lucide-react";
+import { Bug, ClipboardList, Copy, Download, Sparkles, Star, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { AppLink, UpdateState } from "@shared/types";
 import { s } from "@/strings";
@@ -16,6 +16,7 @@ import { Card, Label } from "@/components/common/card";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { checkResultText, useUpdateState } from "@/components/layout/update-button";
+import { WhatsNewDialog } from "@/components/whats-new/whats-new";
 import { ReportDialog } from "./report-dialog";
 
 const a = s.about;
@@ -39,6 +40,7 @@ export function AboutSection() {
   const ref = useRef<HTMLDivElement>(null);
   const shot = useShot();
   const [reporting, setReporting] = useState(shot === "report");
+  const [newsOpen, setNewsOpen] = useState(false);
   const update = useUpdateState();
   const [autoCheck, setAutoCheck] = useState(true);
   // What the last press of "Check for updates" found; null until pressed.
@@ -87,6 +89,7 @@ export function AboutSection() {
         testBuild={info.data && !info.data.release ? { commit: info.data.build?.commit ?? null } : undefined}
         macBuild={isMac() && info.data?.release === true}
         onReport={() => setReporting(true)}
+        onWhatsNew={() => setNewsOpen(true)}
         updates={{
           supported: update.kind !== "unsupported",
           busy: asked?.kind === "checking" || update.kind === "checking" || update.kind === "downloading" || update.kind === "ready",
@@ -97,6 +100,7 @@ export function AboutSection() {
         }}
       />
       {reporting && <ReportDialog onClose={() => setReporting(false)} />}
+      {newsOpen && <WhatsNewDialog onClose={() => setNewsOpen(false)} />}
     </div>
   );
 }
@@ -121,12 +125,14 @@ const NO_UPDATES: UpdateControls = { supported: false, busy: false, autoCheck: t
 export function AboutCard({
   version,
   onReport,
+  onWhatsNew,
   updates = NO_UPDATES,
   testBuild,
   macBuild = false,
 }: {
   version: string;
   onReport: () => void;
+  onWhatsNew: () => void;
   updates?: UpdateControls;
   testBuild?: { commit: string | null };
   macBuild?: boolean;
@@ -135,6 +141,10 @@ export function AboutCard({
     <Card className="p-7">
       <Label>{a.title}</Label>
       <p className="mt-2 text-sm font-medium">{a.version(version)}</p>
+      <Button variant="outline" size="sm" className="mt-3" onClick={onWhatsNew}>
+        <Sparkles />
+        {s.whatsNew.open}
+      </Button>
       {testBuild ? (
         <p className="mt-5 text-sm text-muted-foreground">{a.testBuild(testBuild.commit)}</p>
       ) : macBuild ? (

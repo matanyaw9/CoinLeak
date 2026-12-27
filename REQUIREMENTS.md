@@ -261,6 +261,7 @@ migrations are never edited.
 | 31 | `63-sync-all` | Built 2026-12-26. Sync all: every provider at the same time, each in its own browser; Y opens the Sync panel |
 | 31 | `64-honest-sync-results` | Built 2026-12-26. A login page that answers with an error stays open; an account the bank left out says so |
 | 32 | `65-splitwise` | Built 2026-12-26, tested by the owner 2026-12-27. Shared expenses from a Splitwise export, imported from the Sync panel or Finance accounts: its rows are among the others and only the user's share counts; settle-ups count as neither. Part C (without exporting by hand) is not built |
+| 32 | `69-whats-new` | Built 2026-12-27. A small window says what is new, once after an update, and again from About |
 | later | | Net worth and investments (F67; a design note first), Hebrew UI, pockets, AI helper (opt-in) |
 
 ## 9. Open questions

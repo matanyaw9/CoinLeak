@@ -1146,6 +1146,9 @@ export interface ReportSaved {
 /** A version the updater may show or log: three plain numbers, never text from the network. */
 export const UPDATE_VERSION = /^\d+\.\d+\.\d+$/;
 
+/** Spec 69: the version "What's new" is about. Leave it alone in a version with nothing to tell. */
+export const NEWS_VERSION = "0.3.0";
+
 /** Where the update stands. `unsupported`: dev runs and anything but the installed Windows app. */
 export type UpdateState =
   | { kind: "unsupported" }

@@ -26,9 +26,10 @@ function buttons(node: ReactNode): { words: string; press: () => void }[] {
 }
 
 const onReport = vi.fn();
+const onWhatsNew = vi.fn();
 const onCheck = vi.fn();
 const controls: UpdateControls = { supported: true, busy: false, autoCheck: true, line: null, onAutoCheck: vi.fn(), onCheck };
-const card = () => buttons(AboutCard({ version: "1.2.3", onReport, updates: controls }));
+const card = () => buttons(AboutCard({ version: "1.2.3", onReport, onWhatsNew, updates: controls }));
 
 beforeEach(() => {
   vi.mocked(call).mockReset().mockResolvedValue(null);
@@ -52,7 +53,7 @@ describe("About CoinLeak", () => {
   });
 
   it("has these buttons and no others", () => {
-    expect(card().map((b) => b.words)).toEqual([s.about.updates, s.about.allVersions, s.about.feedback, s.about.star, s.about.report]);
+    expect(card().map((b) => b.words)).toEqual([s.whatsNew.open, s.about.updates, s.about.allVersions, s.about.feedback, s.about.star, s.about.report]);
   });
 
   it("opens the troubleshooting report without asking main for anything yet", () => {
@@ -92,21 +93,21 @@ function texts(node: ReactNode): string[] {
 
 describe("spec 53: About on Linux", () => {
   it("an AppImage (supported) shows the same controls as Windows, without the download hint", () => {
-    const words = texts(AboutCard({ version: "1.2.3", onReport, updates: controls }));
+    const words = texts(AboutCard({ version: "1.2.3", onReport, onWhatsNew, updates: controls }));
     expect(words).toContain(s.about.autoCheck);
     expect(words).not.toContain(s.about.updatesHint);
   });
 
   it("any other Linux run (unsupported) keeps the Releases page way and says so", () => {
-    const words = texts(AboutCard({ version: "1.2.3", onReport, updates: { ...controls, supported: false } }));
+    const words = texts(AboutCard({ version: "1.2.3", onReport, onWhatsNew, updates: { ...controls, supported: false } }));
     expect(words).toContain(s.about.updatesHint);
-    const press = buttons(AboutCard({ version: "1.2.3", onReport, updates: { ...controls, supported: false } }));
+    const press = buttons(AboutCard({ version: "1.2.3", onReport, onWhatsNew, updates: { ...controls, supported: false } }));
     expect(press.map((b) => b.words)).toContain(s.about.allVersions);
   });
 });
 
 describe("spec 60: a build made on this Mac", () => {
-  const mac = () => AboutCard({ version: "1.2.3", onReport, updates: controls, macBuild: true });
+  const mac = () => AboutCard({ version: "1.2.3", onReport, onWhatsNew, updates: controls, macBuild: true });
 
   afterEach(() => vi.unstubAllGlobals());
 
@@ -116,7 +117,7 @@ describe("spec 60: a build made on this Mac", () => {
     expect(words).toContain(s.about.macCommand);
     expect(words).not.toContain(s.about.autoCheck);
     expect(words).not.toContain(s.about.updatesHint);
-    expect(buttons(mac()).map((b) => b.words)).toEqual([s.about.macCopy, s.about.feedback, s.about.star, s.about.report]);
+    expect(buttons(mac()).map((b) => b.words)).toEqual([s.whatsNew.open, s.about.macCopy, s.about.feedback, s.about.star, s.about.report]);
   });
 
   const pressCopy = () =>
@@ -146,7 +147,7 @@ describe("spec 60: a build made on this Mac", () => {
 
 describe("a test build (owner, 2026-12-13)", () => {
   it("never offers updates and says to update with git, naming the commit", () => {
-    const card = AboutCard({ version: "1.2.3", onReport, updates: controls, testBuild: { commit: "abc1234+" } });
+    const card = AboutCard({ version: "1.2.3", onReport, onWhatsNew, updates: controls, testBuild: { commit: "abc1234+" } });
     const words = texts(card);
     expect(words).toContain(s.about.testBuild("abc1234+"));
     expect(words).not.toContain(s.about.autoCheck);

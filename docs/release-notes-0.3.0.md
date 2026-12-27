@@ -22,6 +22,8 @@
   it back.
 - **Search by amount** on Transactions. A Splitwise expense is found by the
   whole bill or by your share.
+- **What's new.** After an update, a small window shows what changed. It is
+  also in Settings, About.
 - **Open after Save a copy.** The message now has an Open button, also with
   `Ctrl+O`.
 

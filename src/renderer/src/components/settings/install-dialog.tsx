@@ -1,7 +1,7 @@
 // "Install CoinLeak?" (spec 58): asked once on the first run of an AppImage,
 // and again from Settings. Enter installs, Esc is Not now.
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { InstallProblem } from "@shared/types";
@@ -67,11 +67,12 @@ export function InstallDialog({ onClose, onNotNow }: { onClose: () => void; onNo
   );
 }
 
-/** The first-run question, over whatever screen is up. */
-export function InstallPrompt() {
+/** The first-run question, over whatever screen is up. `children` wait until there is none to ask. */
+export function InstallPrompt({ children }: { children?: ReactNode }) {
   const state = useInstallState();
   const [answered, setAnswered] = useState(false);
-  if (answered || state?.kind !== "appImage" || !state.ask) return null;
+  if (state === undefined) return null;
+  if (answered || state.kind !== "appImage" || !state.ask) return children;
   return (
     <InstallDialog
       onClose={() => setAnswered(true)}

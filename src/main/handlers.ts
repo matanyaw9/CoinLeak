@@ -71,6 +71,7 @@ import { diagHandlers, type DiagDeps } from "./report";
 import { syncRanges } from "./sync-range";
 import type { SyncService } from "./sync-service";
 import { createUpdates, type UpdatesService } from "./updates";
+import { NO_NEWS, type WhatsNewService } from "./whats-new";
 import type { Installer } from "./install";
 
 export interface HandlerDeps {
@@ -96,6 +97,8 @@ export interface HandlerDeps {
   openExternal?: (url: string) => Promise<void>;
   /** Spec 51: the updater; one that is never supported unless main passes the real one. */
   updates?: UpdatesService;
+  /** Spec 69: What's new after an update; nothing to show unless main passes the real one. */
+  whatsNew?: WhatsNewService;
   /** Spec 58: install and uninstall; one with nothing to offer unless main passes the real one. */
   installer?: Installer;
   /** Spec 47: the clipboard and the system facts; the real ones unless a test passes fakes. */
@@ -104,7 +107,7 @@ export interface HandlerDeps {
 }
 
 export function createHandlers(deps: HandlerDeps): Handlers {
-  const { version, dataDir, dev, sync, documents, releaseBuild = false, build = null } = deps;
+  const { version, dataDir, dev, sync, documents, releaseBuild = false, build = null, whatsNew = NO_NEWS } = deps;
   const getDb = (): Db => documents.getDb();
   const now = deps.now ?? (() => new Date());
   const dialogs = deps.dialogs ?? electronDialogs;
@@ -157,6 +160,12 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     },
     // spec 51: in-app updates
     ...updateHandlers(deps.updates ?? unsupportedUpdates()),
+    // spec 69: What's new after an update
+    "news:due": () => whatsNew.due(),
+    "news:seen": () => {
+      whatsNew.seen();
+      return null;
+    },
     // spec 58: install and uninstall
     ...installHandlers(deps.installer ?? NO_INSTALLER),
     "app:info": () => ({ version, dataDir, dev, release: releaseBuild, build }),

@@ -245,3 +245,26 @@
     background-color: color-mix(in oklch, var(--primary) 16%, transparent);
   }
 }
+
+/* Spec 69: the bill on top of What's new starts as one piece, then comes apart. */
+@keyframes split-bill {
+  from {
+    margin-inline-start: 0;
+    border-radius: 0;
+  }
+}
+.split-part {
+  border-radius: var(--radius-lg);
+  animation: split-bill 0.6s cubic-bezier(0.3, 1.4, 0.5, 1) 0.45s backwards;
+}
+.split-part + .split-part {
+  margin-inline-start: 0.5rem;
+}
+.split-bill[data-still] .split-part {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .split-part {
+    animation: none;
+  }
+}

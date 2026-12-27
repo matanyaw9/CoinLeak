@@ -299,6 +299,10 @@ export interface IpcContract {
   /** Turns the automatic check (10 s after start, then every 4 hours) on or off. */
   "updates:setAutoCheck": { args: { on: boolean }; result: null };
   "updates:autoCheck": { args: undefined; result: boolean };
+  // ---- spec 69: What's new after an update ----
+  /** True until the user closes the window, after an update that has news. */
+  "news:due": { args: undefined; result: boolean };
+  "news:seen": { args: undefined; result: null };
   // ---- spec 58: install and uninstall ----
   /** What this run can install or uninstall. */
   "install:state": { args: undefined; result: InstallState };
@@ -424,6 +428,9 @@ export const CHANNELS = [
   "updates:install",
   "updates:setAutoCheck",
   "updates:autoCheck",
+  // spec 69
+  "news:due",
+  "news:seen",
   // spec 58
   "install:state",
   "install:run",

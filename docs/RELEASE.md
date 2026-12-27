@@ -87,6 +87,7 @@ The download link never changes and always gives the newest version:
 It only works for a normal release, so never tick "Set as a pre-release".
 
 1. `dev` is tested by the owner and merged into `main`.
+   With something new to tell, "What's new" is changed too (spec 69).
 2. Set the version in `package.json` and `package-lock.json`
    (`npm version 0.1.0 --no-git-tag-version`), commit `chore: version 0.1.0`
    on `main`. `docs/release-notes-0.1.0.md` must exist: the workflow uses

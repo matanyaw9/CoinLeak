@@ -10,6 +10,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { FileHost } from "@/components/files/file-host";
 import { InstallPrompt } from "@/components/settings/install-dialog";
+import { WhatsNewPrompt } from "@/components/whats-new/whats-new";
 import { AppShell } from "@/components/layout/app-shell";
 import { RuleEditorProvider } from "@/components/rules/rule-editor-provider";
 import { HomePage } from "@/pages/home-page";
@@ -60,7 +61,10 @@ export function App() {
           </MonthProvider>
         </FileHost>
         {/* "Install CoinLeak?" on the first run of an AppImage (spec 58). */}
-        <InstallPrompt />
+        <InstallPrompt>
+          {/* Once after an update (spec 69). */}
+          <WhatsNewPrompt />
+        </InstallPrompt>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
