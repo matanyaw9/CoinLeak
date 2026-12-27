@@ -7,7 +7,7 @@ import type { Args, Channel } from "@shared/ipc";
 import { s } from "@/strings";
 import { call } from "@/lib/api";
 import { showFailure } from "@/lib/failure";
-import { savedFileToast } from "@/components/common/saved-file-toast";
+import { copyToastShown, savedCopyToast, savedFileToast } from "@/components/common/saved-file-toast";
 
 const failed = s.file.failed;
 
@@ -16,6 +16,9 @@ function run<C extends Channel>(channel: C, args: Args<C>, what: string): void {
 }
 
 export const openFile = () => run("file:open", undefined, failed.open);
+const openCopy = () => run("file:openCopy", undefined, failed.open);
+/** Ctrl+O: the copy just saved while its message shows, else the Open dialog. */
+export const openFromKey = () => (copyToastShown() ? openCopy() : openFile());
 export const openRecent = (index: number) => run("file:openRecent", { index }, failed.open);
 export const removeRecent = (index: number) => run("file:removeRecent", { index }, failed.recent);
 export const tryDemo = () => run("file:tryDemo", undefined, failed.demo);
@@ -27,7 +30,7 @@ export const saveOldProfile = (id: string) => run("file:saveOldProfile", { id },
 export async function saveCopy(): Promise<void> {
   try {
     const saved = await call("file:saveCopy", undefined);
-    if (saved) savedFileToast(s.file.copySaved(saved.transactions), saved.fileName);
+    if (saved) savedCopyToast(s.file.copySaved(saved.transactions), saved.fileName, openCopy);
   } catch (e) {
     showFailure(e, failed.saveCopy);
   }

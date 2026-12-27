@@ -15,7 +15,7 @@ import { savedFileToast } from "@/components/common/saved-file-toast";
 import { pressUpdateButton } from "@/components/layout/update-button";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { FileWindowsContext, openFile, openRecent, removeRecent, saveCopy, type FileWindows } from "./file-actions";
+import { FileWindowsContext, openFromKey, openRecent, removeRecent, saveCopy, type FileWindows } from "./file-actions";
 import { NewFileDialog } from "./new-file-dialog";
 import { RecentList } from "./recent-list";
 import { StartScreen } from "./start-screen";
@@ -48,7 +48,7 @@ export function FileHost({ children }: { children: ReactNode }) {
 
   const open = state?.open ?? null;
   useShortcuts({
-    fileOpen: openFile,
+    fileOpen: openFromKey,
     fileNew: windows.startNew,
     // On the start screen the sidebar is not there to hear U.
     ...((!open || atStart) && { update: pressUpdateButton }),

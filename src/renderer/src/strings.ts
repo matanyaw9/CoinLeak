@@ -1296,7 +1296,7 @@ export const s = {
     does: {
       help: "Show this list",
       // spec 56
-      fileOpen: "Open a CoinLeak file",
+      fileOpen: "Open a CoinLeak file, or the copy you just saved while its message shows",
       fileNew: "Start a new file",
       fileSaveCopy: "Save a copy of the file",
       // spec 54
@@ -1499,6 +1499,7 @@ export const s = {
     csvButton: "Export CSV",
     plainTitle: "CoinLeak files are not encrypted",
     exported: (n: number) => `Exported ${plural(n, "transaction", "transactions")}`,
+    openCopy: "Open",
     showInFolder: "Show in folder",
     showInFolderFailed: "Could not open the folder.",
     failedCsv: "Failed to export the transactions.",

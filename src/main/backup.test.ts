@@ -239,6 +239,23 @@ describe("Save a copy", () => {
     expect(await ask("backup:exportCsv", undefined)).toBeNull();
   });
 
+  it("opens the copy saved last when asked, not a CSV saved after it, and nothing before a save or during a sync", async () => {
+    const ask = setup();
+    toOpen = otherFile("Home", "rent", "coffee");
+    await ask("file:open", undefined);
+    expect(await code(ask("file:openCopy", undefined))).toBe("BAD_REQUEST");
+    chosen = join(outside, "b.coinleak");
+    await ask("file:saveCopy", undefined);
+    chosen = join(outside, "t.csv");
+    await ask("backup:exportCsv", undefined);
+    syncing = true;
+    expect(await code(ask("file:openCopy", undefined))).toBe("SYNC_IN_PROGRESS");
+    expect(documents.path()).toBe(toOpen);
+    syncing = false;
+    expect(await ask("file:openCopy", undefined)).toBeNull();
+    expect(documents.path()).toBe(join(outside, "b.coinleak"));
+  });
+
   it("never saves into the data folder, where it could replace a working copy", async () => {
     const ask = setup();
     await ask("file:tryDemo", undefined);
