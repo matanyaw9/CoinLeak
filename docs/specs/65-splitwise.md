@@ -1,6 +1,6 @@
 # Spec 65: Shared expenses from Splitwise (F95)
 
-Status: built 2026-12-26 on `spec/splitwise`; owner to test. Part C is not built.
+Status: built 2026-12-26, merged into `dev` 2026-12-27; owner to test. Part C is not built.
 An earlier version had a page where the user matched every expense by hand. It was
 replaced the same day, since nearly every payment is on a tracked card and going over
 them one by one was too much work. The git tag `splitwise-tab` keeps it. No migration was
