@@ -70,6 +70,9 @@ describe("the import form (spec 65)", () => {
     expect(inputOf({ ...form, rates: { CHF: "x" } }, FILE, "")).toBeNull();
     expect(inputOf({ ...form, rates: { CHF: "" } }, FILE, "")?.rates).toEqual([{ currency: "CHF", rate: null }]);
     const noBank = { ...FILE, bankStart: null };
+    // A group already here starts from its own day.
+    expect(startForm(noBank, "trip.csv", [GROUP]).startDate).toBe("2026-01-01");
+    expect(startForm(noBank, "other.csv", [GROUP]).startDate).toBe("");
     expect(inputOf(form, noBank, "")).toBeNull();
     expect(inputOf({ ...form, startDate: "2026-02-01" }, noBank, "")?.startDate).toBe("2026-02-01");
   });

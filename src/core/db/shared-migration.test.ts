@@ -51,3 +51,19 @@ describe("migration 0022 (shared expenses)", () => {
     expect(() => add("cash", "cash", "other", 0)).toThrow();
   });
 });
+
+describe("migration 0027 (payback choices)", () => {
+  it("keeps the links from before as the user's own", () => {
+    const db = databaseAt21();
+    for (const m of MIGRATIONS.filter((x) => x.version > 21 && x.version < 27)) {
+      db.exec(`BEGIN; ${m.sql}; COMMIT`);
+      db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, '')").run(m.version);
+    }
+    db.exec(`
+      INSERT INTO shared_expenses (transaction_id, kind, category, currency, cost, net) VALUES (2, 'payment', 'Payment', 'ILS', 1000, 1000);
+      INSERT INTO shared_links (bank_id, shared_id, counted) VALUES (1, 2, 0);`);
+    migrate(db);
+    expect(db.prepare("SELECT bank_id, shared_id, by_hand FROM shared_links").all()).toEqual([{ bank_id: 1, shared_id: 2, by_hand: 1 }]);
+    expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  });
+});

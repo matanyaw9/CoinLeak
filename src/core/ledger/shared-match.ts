@@ -19,6 +19,10 @@ const RATE_DAYS = 14;
 export const PAYMENT_SQL = `a.kind IN ('bank', 'card', 'cash') AND b.trashed_at IS NULL
   AND (b.gone_at IS NULL OR b.gone_counted = 1) AND b.excluded = 0 AND b.internal = 0`;
 
+/** Bank row `b` moved exactly the money of settle-up `s`. */
+const SAME_MONEY_SQL = `((s.currency = '${SHEKEL}' AND b.amount = -s.net)
+  OR (s.currency <> '${SHEKEL}' AND b.original_currency IS s.currency AND b.original_amount IS -s.net))`;
+
 /** Links that ended or are clear, rates and amounts, from what is stored now. Inside a transaction. */
 export function settleShared(db: Db): void {
   if (db.prepare("SELECT 1 FROM shared_groups LIMIT 1").get() === undefined) return;
@@ -29,12 +33,20 @@ export function settleShared(db: Db): void {
   saveAmounts(db);
 }
 
-/** A side that is gone frees the other one. A trashed payment keeps its match, so its expense stays away too. */
+/**
+ * A side that is gone frees the other one, and so does an edit after which the
+ * money goes the other way, or no longer agrees when CoinLeak made the link. A
+ * trashed payment keeps its match, so its expense stays away too.
+ */
 function dropDeadMatches(db: Db): void {
   db.exec(`DELETE FROM shared_links WHERE
     bank_id IN (SELECT id FROM transactions WHERE gone_at IS NOT NULL AND gone_counted = 0)
     OR shared_id IN (SELECT id FROM transactions WHERE gone_at IS NOT NULL OR trashed_at IS NOT NULL)
-    OR shared_id IN (SELECT transaction_id FROM shared_expenses WHERE kind = 'expense' AND net <= 0)`);
+    OR shared_id IN (SELECT transaction_id FROM shared_expenses WHERE kind = 'expense' AND net <= 0)
+    OR bank_id IN (
+      SELECT b.id FROM shared_links l JOIN shared_expenses s ON s.transaction_id = l.shared_id JOIN transactions b ON b.id = l.bank_id
+      WHERE COALESCE(NULLIF(b.amount, 0), b.original_amount, 0) * s.net > 0
+        OR (s.kind = 'payment' AND l.by_hand = 0 AND NOT ${SAME_MONEY_SQL}))`);
 }
 
 /**
@@ -54,7 +66,8 @@ export function historyStart(db: Db): IsoDate | null {
 
 /**
  * Links a settle-up to its bank line when it is clear: the same money within a
- * few days, and neither fits anything else. Not one the user took apart ('ask').
+ * few days, and neither fits anything else. Not a settle-up ('ask') or a line (`shared_freed`)
+ * the user took apart.
  */
 function linkSettleUps(db: Db): void {
   const pairs = db
@@ -62,12 +75,11 @@ function linkSettleUps(db: Db): void {
       `SELECT t.id, b.id AS bankId
        FROM shared_expenses s JOIN transactions t ON t.id = s.transaction_id
          JOIN transactions b ON b.date BETWEEN date(t.date, '-${SETTLE_UP_DAYS} days') AND date(t.date, '+${SETTLE_UP_DAYS} days')
-           AND ((s.currency = '${SHEKEL}' AND b.amount = -s.net)
-             OR (s.currency <> '${SHEKEL}' AND b.original_currency = s.currency AND b.original_amount = -s.net))
+           AND ${SAME_MONEY_SQL}
          JOIN accounts a ON a.id = b.account_id
        WHERE s.kind = 'payment' AND s.matching = 'auto' AND t.trashed_at IS NULL AND t.gone_at IS NULL
          AND t.id NOT IN (SELECT shared_id FROM shared_links)
-         AND ${PAYMENT_SQL} AND b.id NOT IN (SELECT bank_id FROM shared_links)
+         AND ${PAYMENT_SQL} AND b.id NOT IN (SELECT bank_id FROM shared_links) AND b.id NOT IN (SELECT bank_id FROM shared_freed)
          AND b.possible_card_bill = 0 AND COALESCE(b.installment_total, 1) = 1
        ORDER BY t.id, b.id`,
     )

@@ -48,6 +48,8 @@ describe("display helpers", () => {
     expect(awaitingShekels({ ...base, status: "completed" })).toBe(false);
     expect(awaitingShekels({ ...base, amount: -18600 })).toBe(false);
     expect(awaitingShekels({ ...base, originalCurrency: "ILS" })).toBe(false);
+    // A Splitwise expense whose share is zero or not known has nothing to convert.
+    expect(awaitingShekels({ ...base, originalAmount: 0 })).toBe(false);
     expect(awaitingShekels({ ...base, originalCurrency: null })).toBe(false);
     expect(formatForeign(-5000, "USD")).toBe("$50.00");
   });

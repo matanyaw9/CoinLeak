@@ -46,10 +46,12 @@ export function readSharedFile(db: Db, text: string): SharedFile {
       (c) => [c.name, c.category_id],
     ),
   );
+  // "No category" is a choice too.
+  const categoryOf = (name: string) => (chosen.has(name) ? (chosen.get(name) ?? null) : suggestedCategory(db, name));
   return {
     known,
     people: file.people,
-    categories: [...names].sort().map((name) => ({ name, categoryId: chosen.get(name) ?? suggestedCategory(db, name) })),
+    categories: [...names].sort().map((name) => ({ name, categoryId: categoryOf(name) })),
     currencies: [...new Set(all.map((e) => e.currency))]
       .filter((c) => c !== SHEKEL)
       .sort()
@@ -114,6 +116,8 @@ function bankStart(db: Db): IsoDate | null {
 /**
  * The group here that this file is of, whatever either is called: at least half
  * of its rows are in the file. A newer export of a group has all of its past.
+ * When the user's name is not in it, they may have changed it on Splitwise: `me`
+ * is then the person whose numbers fit best, or the old name when two fit alike.
  */
 function groupOfFile(db: Db, file: SplitwiseFile): { name: string; me: string } | null {
   const groups = db.prepare("SELECT a.id, a.name, g.me FROM shared_groups g JOIN accounts a ON a.id = g.account_id ORDER BY a.id").all() as {
@@ -122,10 +126,16 @@ function groupOfFile(db: Db, file: SplitwiseFile): { name: string; me: string } 
     me: string;
   }[];
   for (const { id, name, me } of groups) {
-    if (!file.people.includes(me)) continue;
-    const inFile = new Set(file.expensesOf(me).map((e) => hashOf({ ...e, description: storedDescription(e) })));
     const here = storedRows(db, id).filter((r) => r.gone_at === null);
-    if (here.length > 0 && here.filter((r) => inFile.has(r.dedup_hash)).length * 2 >= here.length) return { name, me };
+    const people = (file.people.includes(me) ? [me] : file.people)
+      .map((person) => {
+        const inFile = new Set(file.expensesOf(person).map((e) => hashOf({ ...e, description: storedDescription(e) })));
+        return { person, found: here.filter((r) => inFile.has(r.dedup_hash)).length };
+      })
+      .sort((a, b) => b.found - a.found);
+    const [best, next] = people;
+    if (!best || best.found === 0 || best.found * 2 < here.length) continue;
+    return { name, me: next?.found === best.found ? me : best.person };
   }
   return null;
 }
@@ -181,6 +191,7 @@ export function importShared(db: Db, raw: SharedImportInput, now = new Date()): 
     ).run(accountId, input.me, p.start, at, p.exportedOn);
     saveCurrencies(db, accountId, p.balances, input.rates);
     saveRows(db, accountId, p, at);
+    dropOldCurrencies(db, accountId, p.balances);
     const before = paybacksIn(db, accountId);
     settleShared(db);
     applyRulesInTransaction(db, "all", now);
@@ -325,14 +336,17 @@ function plan(db: Db, input: SharedImportInput): Plan {
 /** From before the synced history, so its payment is in no total. */
 const isOld = (e: SharedExpense, history: IsoDate | null): boolean => history === null || e.date < history;
 
-/** The bank history may reach further back later; it never moves forward on its own. */
+/**
+ * With a bank history, its first day: it may reach further back later, and never
+ * moves forward on its own. With none, the day the user chose, else the last one.
+ */
 function startDate(db: Db, accountId: number | null, chosen: IsoDate | null): IsoDate {
   const saved = db.prepare("SELECT start_date FROM shared_groups WHERE account_id = ?").get(accountId) as
     | { start_date: IsoDate }
     | undefined;
-  const days = [saved?.start_date, bankStart(db)].filter((d) => d != null).sort();
-  const start = days[0] ?? chosen;
-  check(start !== null);
+  const bank = bankStart(db);
+  const start = bank === null ? (chosen ?? saved?.start_date) : [bank, saved?.start_date ?? bank].sort()[0];
+  check(start !== undefined);
   return start;
 }
 
@@ -399,6 +413,16 @@ function saveCurrencies(db: Db, accountId: number, balances: Map<string, number>
   for (const [currency, balance] of balances) save.run(accountId, currency, balance);
   const setRate = db.prepare("UPDATE shared_currencies SET rate = ? WHERE account_id = ? AND currency = ?");
   for (const r of rates) setRate.run(r.rate, accountId, r.currency);
+}
+
+/** A currency the file no longer has is owed nothing. It goes, unless a row left behind still needs its rate. */
+function dropOldCurrencies(db: Db, accountId: number, balances: Map<string, number>): void {
+  const current = JSON.stringify([...balances.keys()]);
+  db.prepare(
+    `DELETE FROM shared_currencies WHERE account_id = ? AND currency NOT IN (SELECT value FROM json_each(?))
+       AND currency NOT IN (SELECT s.currency FROM shared_expenses s JOIN transactions t ON t.id = s.transaction_id WHERE t.account_id = ?)`,
+  ).run(accountId, current, accountId);
+  db.prepare("UPDATE shared_currencies SET balance = 0 WHERE account_id = ? AND currency NOT IN (SELECT value FROM json_each(?))").run(accountId, current);
 }
 
 function saveRows(db: Db, accountId: number, p: Plan, at: string): void {

@@ -50,6 +50,9 @@ function dropTransactions(db: Db): void {
     DELETE FROM balance_snapshots;
     DELETE FROM trash_tombstones;
     DELETE FROM transactions;
+    -- Splitwise (spec 65): the user's name there, balances and rates, also of a group whose account stays for a rule.
+    DELETE FROM shared_groups;
+    DELETE FROM shared_categories;
     DELETE FROM sync_runs;
     DELETE FROM settings WHERE key = 'addedProviders';
     DELETE FROM accounts
@@ -81,6 +84,8 @@ function useDefaultCategories(db: Db): number {
     DELETE FROM categories;
     -- The other places that hold category ids or their budgets.
     DELETE FROM settings WHERE key IN ('budgetTotal', 'homeCurveCategories');
+    -- Suggested again by name; left empty they would read as the user's "No category" (spec 65).
+    DELETE FROM shared_categories;
   `);
   const defaults = addDefaultCategories(db);
 

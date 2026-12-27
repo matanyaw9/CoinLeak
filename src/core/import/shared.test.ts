@@ -3,6 +3,7 @@ import type { SharedImportInput } from "@shared/types";
 import type { Db } from "../db";
 import {
   deleteCategory,
+  deleteGoneRows,
   emptyTrash,
   exportTransactionsCsv,
   ingest,
@@ -174,6 +175,42 @@ describe("importing a group (spec 65)", () => {
     importShared(db, input(db, { group: "Trip", text: SPLITWISE_TRIP_CSV }), NOW);
   });
 
+  it("knows the group when I have another name on Splitwise now", () => {
+    const db = dbWithBank();
+    importShared(db, input(db), NOW);
+    const text = SPLITWISE_CSV.replace("Dana Test", "Dana Demo");
+    expect(readSharedFile(db, text).known).toEqual({ name: "Flat", me: "Dana Demo" });
+    expect(previewSharedImport(db, input(db, { text, me: "Dana Demo", group: "our-home" })).alreadyIn).toBe("Flat");
+    const before = snapshot(db);
+    expect(importShared(db, input(db, { text, me: "Dana Demo" }), NOW)).toMatchObject({ added: 0, removed: 0 });
+    expect(snapshot(db)).toEqual(before);
+    expect(listSharedGroups(db)[0]?.me).toBe("Dana Demo");
+  });
+
+  it("with no bank history the day I choose counts, also an earlier one later", () => {
+    const db = newDb();
+    importShared(db, input(db, { startDate: "2026-01-10" }), NOW);
+    expect(previewSharedImport(db, input(db, { startDate: "2026-01-01" }))).toMatchObject({ added: 5, beforeStart: 0, startDate: "2026-01-01" });
+    // Asked for nothing, it keeps the day from last time.
+    expect(previewSharedImport(db, input(db))).toMatchObject({ added: 0, startDate: "2026-01-10" });
+  });
+
+  it("forgets a currency the group no longer has", () => {
+    const db = dbWithBank();
+    const head = "Date,Description,Category,Cost,Currency,Dana Test,Omer Sample";
+    const shekels = "2026-02-01,Lunch,Dining out,20.00,ILS,10.00,-10.00";
+    const total = "2026-02-28,Total balance, , ,ILS,10.00,-10.00";
+    const euros = ["2026-02-02,Tram,Taxi,160.00,EUR,80.00,-80.00", "2026-02-28,Total balance, , ,EUR,80.00,-80.00"];
+    importShared(db, input(db, { text: [head, shekels, ...euros, total].join("\n"), rates: [{ currency: "EUR", rate: 40_000 }] }), NOW);
+    expect(listSharedGroups(db)[0]?.currencies.map((c) => [c.currency, c.balance])).toEqual([["ILS", 1_000], ["EUR", 8_000]]);
+    importShared(db, input(db, { text: [head, shekels, total].join("\n") }), NOW);
+    // The Tram row waits for the user as gone, and may count anyway, so its rate stays; nothing is owed.
+    expect(listSharedGroups(db)[0]?.currencies.map((c) => [c.currency, c.balance])).toEqual([["ILS", 1_000], ["EUR", 0]]);
+    deleteGoneRows(db, listTransactions(db, { flows: ["gone"] }).map((r) => r.id));
+    importShared(db, input(db, { text: [head, shekels, total].join("\n") }), NOW);
+    expect(listSharedGroups(db)[0]?.currencies.map((c) => c.currency)).toEqual(["ILS"]);
+  });
+
   it("is not a bank account anywhere", () => {
     const db = dbWithBank();
     const { accountId } = importShared(db, input(db), NOW);
@@ -297,6 +334,13 @@ describe("categories of shared rows", () => {
     expect(suggested("Furniture")).toBeNull();
     importShared(db, input(db), NOW);
     expect(suggested("Electricity")).toBe(categoryId(db, "Home & Bills"));
+  });
+
+  it("remembers No category too, and does not suggest one again", () => {
+    const db = dbWithBank();
+    expect(readSharedFile(db, SPLITWISE_CSV).categories.find((c) => c.name === "Electricity")?.categoryId).not.toBeNull();
+    importShared(db, input(db, { categories: [{ name: "Electricity", categoryId: null }] }), NOW);
+    expect(readSharedFile(db, SPLITWISE_CSV).categories.find((c) => c.name === "Electricity")?.categoryId).toBeNull();
   });
 
   it("follows when a category is deleted", () => {

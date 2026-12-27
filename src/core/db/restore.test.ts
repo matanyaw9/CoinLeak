@@ -105,6 +105,25 @@ const CHOICES: RestoreKeep[] = [true, false]
   .filter((k) => (k.transactions || k.categories) && (k.categories || !k.rules));
 
 describe("trimRestored", () => {
+  it("leaves nothing of Splitwise without the transactions, also when a kept rule is limited to a group", () => {
+    const { db, path } = fullDatabase();
+    const { id, name, me } = db
+      .prepare("SELECT a.id, a.name, g.me FROM shared_groups g JOIN accounts a ON a.id = g.account_id")
+      .get() as { id: number; name: string; me: string };
+    const rule = ruleInput({ matchText: "Gardener", setCategoryId: categoryId(db, "Groceries") });
+    createRule(db, { ...rule, conditions: [...rule.conditions, { kind: "account", accountId: id }] }, NOW);
+
+    trimRestored(db, { transactions: false, categories: true, rules: true });
+
+    // The rule still means only that group.
+    expect(column(db, "SELECT name FROM accounts WHERE kind = 'shared'")).toEqual([name]);
+    for (const table of ["shared_groups", "shared_currencies", "shared_categories", "shared_expenses", "shared_links"]) {
+      expect(count(db, table), table).toBe(0);
+    }
+    db.close();
+    expect(readFileSync(path).includes(Buffer.from(me))).toBe(false);
+  });
+
   it.each(CHOICES)("transactions $transactions, categories $categories, rules $rules", (keep) => {
     const { db } = fullDatabase();
     const before = parts(db);

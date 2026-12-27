@@ -50,15 +50,16 @@ export function matchShared(db: Db, id: number, bankId: number): Before {
 
 /**
  * Takes a link apart: the bank line counts in full again. A settle-up is then not
- * linked again by itself; an expense counts like any other the user paid.
+ * linked again by itself, and neither is the line; an expense counts like any other the user paid.
  */
 export function unmatchShared(db: Db, id: number): Before {
   check(isId(id));
   return transaction(db, () => {
     const row = db
-      .prepare("SELECT s.kind FROM shared_links l JOIN shared_expenses s ON s.transaction_id = l.shared_id WHERE l.shared_id = ?")
-      .get(id) as { kind: "expense" | "payment" } | undefined;
+      .prepare("SELECT s.kind, l.bank_id AS bankId FROM shared_links l JOIN shared_expenses s ON s.transaction_id = l.shared_id WHERE l.shared_id = ?")
+      .get(id) as { kind: "expense" | "payment"; bankId: number } | undefined;
     check(row !== undefined);
+    if (row.kind === "payment") db.prepare("INSERT OR IGNORE INTO shared_freed (bank_id) VALUES (?)").run(row.bankId);
     return decide(db, [id], (s) => ({ ...s, bankId: null, matching: row.kind === "payment" ? "ask" : "auto", moneyBack: false }));
   });
 }
@@ -86,7 +87,11 @@ export function restoreSharedMatches(db: Db, states: SharedMatchState[]): null {
   check(Array.isArray(states) && states.every(isState));
   return transaction(db, () => {
     const known = db.prepare("SELECT 1 FROM transactions WHERE id = ?");
-    for (const s of states) save(db, s.bankId !== null && known.get(s.bankId) === undefined ? { ...s, bankId: null } : s);
+    const unfree = db.prepare("DELETE FROM shared_freed WHERE bank_id = ?");
+    for (const s of states) {
+      save(db, s.bankId !== null && known.get(s.bankId) === undefined ? { ...s, bankId: null } : s);
+      if (s.bankId !== null) unfree.run(s.bankId);
+    }
     settleShared(db);
     applyRulesInTransaction(db, { ids: states.map((s) => s.id) });
     return null;
@@ -103,8 +108,8 @@ function decide(db: Db, ids: number[], next: (now: SharedMatchState) => SharedMa
 function save(db: Db, { id, bankId, matching, moneyBack }: SharedMatchState): void {
   db.prepare("DELETE FROM shared_links WHERE shared_id = ? OR bank_id = ?").run(id, bankId);
   db.prepare("UPDATE shared_expenses SET matching = ?, money_back = ? WHERE transaction_id = ?").run(matching, Number(moneyBack), id);
-  // `settleShared` fills in what it counts as.
-  if (bankId !== null) db.prepare("INSERT INTO shared_links (bank_id, shared_id, counted) VALUES (?, ?, 0)").run(bankId, id);
+  // The user's own link, made or put back. `settleShared` fills in what it counts as.
+  if (bankId !== null) db.prepare("INSERT INTO shared_links (bank_id, shared_id, counted, by_hand) VALUES (?, ?, 0, 1)").run(bankId, id);
 }
 
 function statesOf(db: Db, ids: number[]): SharedMatchState[] {
