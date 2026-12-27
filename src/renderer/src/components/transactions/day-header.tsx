@@ -2,6 +2,7 @@
 // its date, and core's totals for it. Also the select-all box itself, which
 // the list's top bar uses too.
 
+import { memo } from "react";
 import { Plus } from "lucide-react";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
@@ -10,16 +11,17 @@ import type { DayGroup } from "@/lib/day-groups";
 import { Checkbox } from "@/components/ui/misc";
 import { Money } from "@/components/common/money";
 import { Hint } from "@/components/ui/tooltip";
-import { checkState, checkedProp, type CheckState } from "./selection";
+import { checkedProp, type CheckState } from "./selection";
 
-export function DayHeader({
+export const DayHeader = memo(function DayHeader({
   group,
-  selected,
+  state,
   onToggle,
   onAddCash,
 }: {
   group: DayGroup;
-  selected: ReadonlySet<number>;
+  /** Whether all, some or none of the day's rows are selected. */
+  state: CheckState;
   onToggle: (ids: number[]) => void;
   /** The small "+": start an Add cash on this day. */
   onAddCash: (date: string) => void;
@@ -30,11 +32,11 @@ export function DayHeader({
     <div data-day-header className="group/day flex items-center justify-between border-t border-border bg-secondary/45 pe-6">
       <span className="flex items-center gap-1">
         <SelectBox
-          state={checkState(ids, selected)}
+          state={state}
           label={s.selectAll.day(day)}
           onToggle={() => onToggle(ids)}
           className="h-10"
-          quiet={selected.size === 0}
+          quiet
         />
         <span className="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">{day}</span>
       </span>
@@ -64,12 +66,12 @@ export function DayHeader({
       </span>
     </div>
   );
-}
+});
 
 /**
  * A select-all box, above the list and on each day. It sits in the rows'
  * gutter so it lines up with their checkboxes. `quiet` hides it until the
- * day is hovered, like the rows' boxes before anything is selected.
+ * day is hovered, like the rows' boxes, or a row is selected (`data-selecting` on the list).
  */
 export function SelectBox({
   state,
@@ -92,7 +94,7 @@ export function SelectBox({
         onClick={onToggle}
         className={cn(
           "size-5 rounded-[6px] border-[1.5px] [&_svg]:size-3.5",
-          quiet && state === "none" && "opacity-0 group-hover/day:opacity-100 focus-visible:opacity-100",
+          quiet && state === "none" && "opacity-0 group-hover/day:opacity-100 group-data-[selecting]/list:opacity-100 focus-visible:opacity-100",
         )}
       />
     </span>

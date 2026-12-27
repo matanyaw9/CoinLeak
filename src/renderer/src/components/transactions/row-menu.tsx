@@ -83,6 +83,11 @@ function Label({ entry: e }: { entry: MenuEntry }) {
   );
 }
 
+/** Works the entries out only when drawn, so only for the menu that is open: every row has two. */
+function MenuEntries({ menu }: { menu: () => RowMenuModel }) {
+  return <Entries model={menu()} />;
+}
+
 /** Wraps a row so a right click opens the menu at the pointer. */
 export function RowContextMenu({ menu, children }: { menu: () => RowMenuModel; children: ReactNode }) {
   return (
@@ -91,7 +96,7 @@ export function RowContextMenu({ menu, children }: { menu: () => RowMenuModel; c
       <ContextMenu.Portal>
         <ContextMenu.Positioner className="isolate z-50">
           <ContextMenu.Popup className={POPUP}>
-            <Entries model={menu()} />
+            <MenuEntries menu={menu} />
           </ContextMenu.Popup>
         </ContextMenu.Positioner>
       </ContextMenu.Portal>
@@ -120,7 +125,7 @@ export function RowMenuButton({
       <Menu.Portal>
         <Menu.Positioner className="isolate z-50" side="bottom" align="end" sideOffset={4}>
           <Menu.Popup className={POPUP}>
-            <Entries model={menu()} />
+            <MenuEntries menu={menu} />
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

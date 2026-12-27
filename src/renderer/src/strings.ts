@@ -161,7 +161,7 @@ export const s = {
     title: "Transactions",
     all: "All",
     needsReview: "Needs review",
-    searchPlaceholder: "Search descriptions and notes",
+    searchPlaceholder: "Search text, notes or an amount",
     filteredBy: "Showing",
     clearFilter: "Clear filter",
     daySpent: "spent",
@@ -204,6 +204,7 @@ export const s = {
       n === 1 ? `Moved to ${name}` : `Moved ${plural(n, "transaction", "transactions")} to ${name}`,
     uncategorizedDone: (n: number) => (n === 1 ? "Category removed" : `Removed the category from ${n} transactions`),
     count: (n: number) => plural(n, "transaction", "transactions"),
+    outOf: (n: number) => `of ${plural(n, "transaction", "transactions")}`,
   },
 
   review: {
@@ -1295,7 +1296,7 @@ export const s = {
     does: {
       help: "Show this list",
       // spec 56
-      fileOpen: "Open a CoinLeak file",
+      fileOpen: "Open a CoinLeak file, or the copy you just saved while its message shows",
       fileNew: "Start a new file",
       fileSaveCopy: "Save a copy of the file",
       // spec 54
@@ -1498,6 +1499,7 @@ export const s = {
     csvButton: "Export CSV",
     plainTitle: "CoinLeak files are not encrypted",
     exported: (n: number) => `Exported ${plural(n, "transaction", "transactions")}`,
+    openCopy: "Open",
     showInFolder: "Show in folder",
     showInFolderFailed: "Could not open the folder.",
     failedCsv: "Failed to export the transactions.",

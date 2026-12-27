@@ -71,6 +71,8 @@ export function fileHandlers(deps: FileHandlerDeps): Pick<Handlers, FileChannel>
   const { dataDir, dialogs, documents } = deps;
   /** Where Start new will write, chosen in its first step. */
   let chosen: string | null = null;
+  /** The copy saved last, for the Open button on its message. */
+  let copy: string | null = null;
   // A sync may start while a dialog is open; documents refuses then too.
   const refuseWhileSyncing = (): void => {
     if (deps.isSyncing()) throw new CodedError("SYNC_IN_PROGRESS");
@@ -131,8 +133,15 @@ export function fileHandlers(deps: FileHandlerDeps): Pick<Handlers, FileChannel>
       refuseDataFolder(dataDir, path);
       const { transactions } = documents.saveCopy(path);
       rememberSaved(path);
+      copy = path;
       logEvent("backup", "saved", { transactions });
       return { fileName: basename(path), transactions };
+    },
+    "file:openCopy": () => {
+      refuseWhileSyncing();
+      if (copy === null) throw new CodedError("BAD_REQUEST");
+      documents.open(copy);
+      return null;
     },
     "file:showInFolder": () => {
       const path = documents.path();

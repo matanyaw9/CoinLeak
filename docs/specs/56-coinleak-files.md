@@ -97,6 +97,8 @@ cheap) as last read or written.
   - **Open recent** with the list.
   - **Save a copy...**: today's Export profile (`writeBackup` to a new
     place). The open file stays the one in use.
+    The message afterwards has Show in folder and Open; Ctrl+O opens the copy
+    while the message shows (12 seconds).
   - **Export transactions as CSV...**: today's CSV export.
   - **Show in folder**: the open file in the file manager (`showItemInFolder`, as
     `saved-file.ts` does).

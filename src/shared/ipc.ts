@@ -251,6 +251,8 @@ export interface IpcContract {
   "file:tryDemo": { args: undefined; result: null };
   /** Asks where to save, then writes a copy; the open file stays in use. Null when the user cancels. */
   "file:saveCopy": { args: undefined; result: FileSaved | null };
+  /** Opens the copy saved last in this run, in place of the open file. */
+  "file:openCopy": { args: undefined; result: null };
   /** Opens the file manager at the open file. */
   "file:showInFolder": { args: undefined; result: null };
   /** The file was changed elsewhere: take that version (ours is kept beside it) or write ours over it. */
@@ -390,6 +392,7 @@ export const CHANNELS = [
   "file:startNew",
   "file:tryDemo",
   "file:saveCopy",
+  "file:openCopy",
   "file:showInFolder",
   "file:resolveConflict",
   "file:dismissNotice",

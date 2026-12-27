@@ -6,7 +6,7 @@ import { FileDown, FileSpreadsheet, Info, type LucideIcon } from "lucide-react";
 import { s } from "@/strings";
 import { useShot } from "@/lib/shot";
 import { Card, Label } from "@/components/common/card";
-import { savedFileToast } from "@/components/common/saved-file-toast";
+import { savedCopyToast } from "@/components/common/saved-file-toast";
 import { exportCsv, saveCopy } from "@/components/files/file-actions";
 import { useFileState } from "@/components/files/use-file";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,7 @@ export function BackupSection() {
     if (!loaded || (shot !== "backup" && shot !== "backup-done")) return;
     const id = setTimeout(() => {
       ref.current?.scrollIntoView({ block: "center" });
-      if (shot === "backup-done") savedFileToast(s.file.copySaved(4213), "Home money copy.coinleak", Infinity);
+      if (shot === "backup-done") savedCopyToast(s.file.copySaved(4213), "Home money copy.coinleak", () => undefined, Infinity);
     }, 400);
     return () => clearTimeout(id);
   }, [shot, loaded]);
