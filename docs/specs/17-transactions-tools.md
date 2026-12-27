@@ -65,3 +65,13 @@ Read first: `AGENTS.md`, `REQUIREMENTS.md` sections 3, 4 and 7,
 
 What you built, channel or type changes, commits, anything outside Owns,
 screenshot paths.
+
+## Later: long lists (2026-12-27)
+
+- The bar above the list says how many transactions are listed ("745 transactions", or
+  "3 selected of 745"), and stays in view.
+- Only the rows near the screen are drawn (`components/transactions/row-list.tsx`,
+  `lib/windowed.ts`); the rest is empty space of the same height. Sorting, selecting all,
+  Shift ranges and the arrow keys, Home and End work on every listed row. The row with
+  keyboard focus and one with an open note stay drawn.
+- A row is redrawn only when its own data changes (`lib/use-handlers.ts`).

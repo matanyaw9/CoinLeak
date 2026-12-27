@@ -204,6 +204,7 @@ export const s = {
       n === 1 ? `Moved to ${name}` : `Moved ${plural(n, "transaction", "transactions")} to ${name}`,
     uncategorizedDone: (n: number) => (n === 1 ? "Category removed" : `Removed the category from ${n} transactions`),
     count: (n: number) => plural(n, "transaction", "transactions"),
+    outOf: (n: number) => `of ${plural(n, "transaction", "transactions")}`,
   },
 
   review: {

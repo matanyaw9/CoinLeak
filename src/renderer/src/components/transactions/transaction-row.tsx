@@ -10,8 +10,10 @@
 // move between rows (lib/roving.ts), Space selects, the menu key opens the menu.
 // Spec 55: a small "paid with" chip under the account chip (Bit, PayBox...).
 // Spec 59: a dropped row the user counts anyway looks like any row, plus a chip.
+// A year can list hundreds of these, so a row is redrawn only when one of its props
+// changes (`memo`): pass plain values and the one `on` object, never a new function.
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { CalendarDays, ArrowLeftRight, Check, CircleDashed, Clock, EyeOff, StickyNote, Users, Wallet, WandSparkles } from "lucide-react";
 import type { Account, Category, SharedPart, TransactionRow as Row } from "@shared/types";
 import { s } from "@/strings";
@@ -46,39 +48,42 @@ const ROW_CONTROLS = 'button, a, input, textarea, select, label, [role="button"]
 export const ROW_FOCUS =
   "[&:is(:has([data-row-focus]:focus-visible),[data-shot-focus])]:bg-accent/50 [&:is(:has([data-row-focus]:focus-visible),[data-shot-focus])]:ring-2 [&:is(:has([data-row-focus]:focus-visible),[data-shot-focus])]:ring-ring/60 [&:is(:has([data-row-focus]:focus-visible),[data-shot-focus])]:ring-inset";
 
-export interface RowReview {
-  /** The Needs review view is showing, where gone rows ask delete or keep. */
-  reviewing: boolean;
-  /** The user chose to keep this gone row for now. */
-  kept: boolean;
-  /** A call for this row is on its way. */
-  busy: boolean;
-  onAnswer: (row: Row, internal: InternalChoice) => void;
-  onDelete: (row: Row) => void;
-  onKeep: (row: Row) => void;
+/** What a row can ask of the page. From `useHandlers`, so the same object on every render. */
+export type RowHandlers = {
+  toggle: (id: number, range: boolean) => void;
+  category: (row: Row, category: Category | null) => void;
+  /** spec 17: a click on the category chip shows only that category. */
+  filterCategory: (categoryId: number) => void;
+  /** spec 65: whether CoinLeak has the payment of this Splitwise expense. */
+  tracked: (row: Row, tracked: boolean) => void;
+  /** The row menu's entries, built when it opens. */
+  menu: (row: Row) => RowMenuModel;
+  noteOpen: (id: number, open: boolean) => void;
+  answer: (row: Row, internal: InternalChoice) => void;
+  remove: (row: Row) => void;
+  keep: (row: Row) => void;
   /** spec 59: count a gone row anyway. */
-  onCount: (row: Row) => void;
-}
+  count: (row: Row) => void;
+  /** spec 36: the list's arrow keys, for the row at this place. */
+  roving: (place: number) => RovingItem;
+};
 
-export function TransactionRow({
+export const TransactionRow = memo(function TransactionRow({
   row,
   account,
   paysCard,
   index,
   selected,
-  selecting,
-  onToggle,
-  onCategory,
-  onTracked,
-  review,
-  menu,
+  reviewing,
+  kept,
+  busy,
   menuOpen,
-  onFilterCategory,
   showDate,
   hintOpen,
   noteOpen,
-  onNoteOpenChange,
-  roving,
+  place,
+  tabStop,
+  on,
 }: {
   row: Row;
   account: Account | undefined;
@@ -86,33 +91,28 @@ export function TransactionRow({
   paysCard?: Account;
   index: CategoryIndex;
   selected: boolean;
-  /** Some row is selected, so every checkbox shows. */
-  selecting: boolean;
-  onToggle: (id: number, range: boolean) => void;
-  onCategory: (row: Row, category: Category | null) => void;
-  /** spec 65: whether CoinLeak has the payment of this Splitwise expense. */
-  onTracked: (row: Row, tracked: boolean) => void;
-  review: RowReview;
-  /** The row menu's entries, built when it opens. */
-  menu: () => RowMenuModel;
+  /** The Needs review view is showing, where gone rows ask delete or keep. */
+  reviewing: boolean;
+  /** The user chose to keep this gone row for now. */
+  kept: boolean;
+  /** A call for this row is on its way. */
+  busy: boolean;
   /** Demo screenshots: open the "..." menu at once. */
   menuOpen?: boolean;
-  /** spec 17: a click on the category chip shows only that category. */
-  onFilterCategory?: (categoryId: number) => void;
   /** spec 17: the list is not grouped by day, so the row says its date. */
   showDate?: boolean;
   /** Demo screenshots: show the category hover card at once. */
   hintOpen?: boolean;
   /** spec 20: the note box is open (from its button or the row menu). */
   noteOpen?: boolean;
-  onNoteOpenChange?: (open: boolean) => void;
-  /** spec 36: the row's place in the list's one Tab stop and its arrow keys. */
-  roving: RovingItem;
+  /** spec 36: which row of the list this is, and whether it is the list's one Tab stop. */
+  place: number;
+  tabStop: boolean;
+  on: RowHandlers;
 }) {
   // spec 36: null until the "..." menu is opened or closed; the demo flag opens it at first.
   const [menuState, setMenuState] = useState<boolean | null>(null);
-  // Destructured: React's lint reads `roving.ref` as a ref and then flags the rest.
-  const { ref: focusRef, tabIndex, onFocus, onBlur, onKeyDown: listKeys } = roving;
+  const menu = () => on.menu(row);
   const category = row.categoryId != null ? index.byId.get(row.categoryId) : undefined;
   const gone = isGone(row);
   const counted = row.flow !== "internal" && row.flow !== "excluded" && !gone;
@@ -120,7 +120,7 @@ export function TransactionRow({
   // Spec 65: a payment matched to a shared expense shows what it counts as; the line below says the whole.
   const shownAmount = row.match?.kind === "expense" ? row.counted : row.amount;
   const askCardBill = isPossibleCardBill(row);
-  const askGone = gone && review.reviewing && !review.kept;
+  const askGone = gone && reviewing && !kept;
   const abroad = awaitingShekels(row);
   const ignored = row.flow === "excluded";
   const chipRule = ruleChipId(row);
@@ -138,7 +138,7 @@ export function TransactionRow({
     if (isMenuKey(e) && e.currentTarget.contains(e.target as Node)) {
       e.preventDefault();
       setMenuState(true);
-    } else listKeys(e);
+    } else on.roving(place).onKeyDown(e);
   };
 
   return (
@@ -150,10 +150,10 @@ export function TransactionRow({
         }}
         onClick={(e) => {
           const kind = selectClick(e);
-          if (kind) onToggle(row.id, kind === "range");
+          if (kind) on.toggle(row.id, kind === "range");
         }}
-        onFocus={onFocus}
-        onBlur={onBlur}
+        onFocus={() => on.roving(place).onFocus()}
+        onBlur={(e) => on.roving(place).onBlur(e)}
         onKeyDown={onKeyDown}
         className={cn(
           "group relative border-t border-border/70 transition-colors hover:bg-accent/35",
@@ -168,21 +168,21 @@ export function TransactionRow({
               margins keep a row reached by arrow keys clear of the sticky
               header and the bulk bar. */}
           <button
-            ref={focusRef}
-            tabIndex={tabIndex}
+            ref={(el) => on.roving(place).ref(el)}
+            tabIndex={tabStop ? 0 : -1}
             data-row-focus=""
             type="button"
             role="checkbox"
             aria-checked={selected}
             aria-label={s.transactions.select}
             onMouseDown={(e) => e.shiftKey && e.preventDefault()}
-            onClick={(e) => onToggle(row.id, e.shiftKey)}
+            onClick={(e) => on.toggle(row.id, e.shiftKey)}
             className="group/gutter relative flex h-16 w-[62px] shrink-0 scroll-mt-40 scroll-mb-24 items-center ps-6 outline-none select-none"
           >
             <span
               className={cn(
                 "block transition-opacity",
-                selecting || selected ? "opacity-0" : "group-hover:opacity-0 group-has-focus-visible:opacity-0",
+                selected ? "opacity-0" : "group-hover:opacity-0 group-has-focus-visible:opacity-0 group-data-[selecting]/list:opacity-0",
               )}
             >
               {counted ? (
@@ -198,7 +198,9 @@ export function TransactionRow({
             <span
               className={cn(
                 "absolute start-6 top-1/2 flex size-[38px] -translate-y-1/2 items-center justify-center transition-opacity",
-                selecting || selected ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-has-focus-visible:opacity-100",
+                selected
+                  ? "opacity-100"
+                  : "opacity-0 group-hover:opacity-100 group-has-focus-visible:opacity-100 group-data-[selecting]/list:opacity-100",
               )}
             >
               <span
@@ -287,7 +289,7 @@ export function TransactionRow({
                 </span>
               )}
               {row.shared?.tracked != null && !gone && (
-                <TrackedSwitch on={row.shared.tracked} onChange={(tracked) => onTracked(row, tracked)} />
+                <TrackedSwitch on={row.shared.tracked} onChange={(tracked) => on.tracked(row, tracked)} />
               )}
               {row.match && (
                 <Hint label={s.shared.matchedHint(row.match.group, formatDayShort(row.match.date))}>
@@ -321,7 +323,7 @@ export function TransactionRow({
                 <span className="block truncate px-3 text-sm text-muted-foreground">{notCounted(row).label}</span>
               </Hint>
             ) : row.flow === "internal" ? (
-              <InternalMenu row={row} paysCard={paysCard} busy={review.busy} onAnswer={(internal) => review.onAnswer(row, internal)} />
+              <InternalMenu row={row} paysCard={paysCard} busy={busy} onAnswer={(internal) => on.answer(row, internal)} />
             ) : gone ? (
               <span className="block truncate px-3 text-sm text-muted-foreground">{s.review.goneColumn}</span>
             ) : (
@@ -329,8 +331,8 @@ export function TransactionRow({
                 row={row}
                 category={category}
                 index={index}
-                onCategory={(c) => onCategory(row, c)}
-                onFilter={onFilterCategory}
+                onCategory={(c) => on.category(row, c)}
+                onFilter={on.filterCategory}
                 hintOpen={hintOpen}
               />
             )}
@@ -377,21 +379,21 @@ export function TransactionRow({
             )}
           </div>
 
-          <NoteButton row={row} open={noteOpen ?? false} onOpenChange={(open) => onNoteOpenChange?.(open)} />
+          <NoteButton row={row} open={noteOpen ?? false} onOpenChange={(open) => on.noteOpen(row.id, open)} />
           <RowMenuButton menu={menu} open={menuState ?? Boolean(menuOpen)} onOpenChange={setMenuState} />
         </div>
 
         {(askCardBill || askGone) && (
           <div className="ps-[78px] pe-6 pb-3">
             {askCardBill ? (
-              <CardBillPrompt row={row} paysCard={paysCard} busy={review.busy} onAnswer={(internal) => review.onAnswer(row, internal)} />
+              <CardBillPrompt row={row} paysCard={paysCard} busy={busy} onAnswer={(internal) => on.answer(row, internal)} />
             ) : (
               <GonePrompt
                 title={row.shared ? s.shared.goneTitle : s.review.goneTitle}
-                busy={review.busy}
-                onCount={() => review.onCount(row)}
-                onDelete={() => review.onDelete(row)}
-                onKeep={() => review.onKeep(row)}
+                busy={busy}
+                onCount={() => on.count(row)}
+                onDelete={() => on.remove(row)}
+                onKeep={() => on.keep(row)}
               />
             )}
           </div>
@@ -399,7 +401,7 @@ export function TransactionRow({
       </div>
     </RowContextMenu>
   );
-}
+});
 
 /** The rule that sorted this row; a click opens it in the editor. */
 function RuleChip({ ruleId }: { ruleId: number }) {

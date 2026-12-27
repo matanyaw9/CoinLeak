@@ -15,7 +15,7 @@
 // Spec 65: Splitwise rows are among the others; whether CoinLeak has a payment is on the row.
 // The pieces live in components/transactions; this page wires them together.
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ArrowLeftRight, CircleCheck, Plus, SearchX } from "lucide-react";
 import type { Category, IsoDate, TransactionFilter, TransactionRow as Row } from "@shared/types";
@@ -68,10 +68,12 @@ import { onFind, takeFindRequest } from "@/components/transactions/find";
 import { isMac, keyFor } from "@/lib/shortcuts";
 import { useShortcuts } from "@/lib/use-shortcuts";
 import { useDebounced } from "@/lib/use-debounced";
+import { useHandlers } from "@/lib/use-handlers";
 import { useRoving } from "@/lib/roving";
 import { Hint } from "@/components/ui/tooltip";
 import { checkState, keyTargets } from "@/components/transactions/selection";
 import { focusedRowId, useSelection } from "@/components/transactions/use-selection";
+import { RowList } from "@/components/transactions/row-list";
 import { DayHeader, SelectBox } from "@/components/transactions/day-header";
 import { rowMenu, sharedPaidWith, type RowMenuActions } from "@/components/transactions/row-menu-entries";
 import { useCategorize } from "@/components/transactions/use-categorize";
@@ -153,7 +155,7 @@ export function TransactionsPage() {
   const mac = isMac();
 
   // spec 36: the rows are one Tab stop; arrow keys move, Shift+arrows extend the selection.
-  const { list, item, guard } = useRoving(allIds, {
+  const { active, list, item, guard } = useRoving(allIds, {
     onMove: (from, to, e) => {
       const a = allIds[from];
       const b = allIds[to];
@@ -249,6 +251,22 @@ export function TransactionsPage() {
   });
 
   const setView = (next: ListView) => setParams((p) => writeView(p, next), { replace: true });
+  // The rows and day headers get this one object, so only those that changed redraw.
+  const on = useHandlers({
+    toggle: selection.toggle,
+    toggleMany: selection.toggleMany,
+    addCashOn,
+    category: onRowCategory,
+    filterCategory: (id: number) => setView(onlyCategory(view, id)),
+    tracked: (row: Row, tracked: boolean) => rowActions.setTracked([row], tracked),
+    menu: menuFor,
+    noteOpen: (id: number, open: boolean) => setNoteRow(open ? id : null),
+    answer: actions.answer,
+    remove: actions.remove,
+    keep: actions.keep,
+    count: (row: Row) => rowActions.setGoneCounted([row], true),
+    roving: item,
+  });
   // Every filter and the search off; `keep` holds what stays (the Needs review view).
   const clearAll = (keep?: Partial<ListView>) => {
     setSearch("");
@@ -342,6 +360,12 @@ export function TransactionsPage() {
                 </span>
               </Hint>
             )}
+            {/* How many are listed, always in view; core listed them, this only counts the lines. */}
+            {tx.data && rows.length > 0 && (
+              <span className="text-[13px] text-muted-foreground tabular-nums" aria-live="polite">
+                {selected.size > 0 ? s.transactions.outOf(rows.length) : `· ${s.transactions.count(rows.length)}`}
+              </span>
+            )}
             <Hint label={s.cash.addHint}>
               <Button variant="ghost" size="sm" className="ms-auto rounded-full" onClick={() => setCashForm({ open: true, row: null, date: null })}>
                 <Plus />
@@ -400,51 +424,48 @@ export function TransactionsPage() {
         ) : (
           <>
             <span {...guard("before")} />
-            <div ref={list} className={cn("pb-2 transition-opacity", tx.isPlaceholderData && "opacity-60")}>
-              {groups.map((g) => (
-                <Fragment key={g.date}>
-                  {byDay && <DayHeader group={g} selected={selected} onToggle={selection.toggleMany} onAddCash={addCashOn} />}
-                  {g.rows.map((row) => (
-                    <TransactionRow
-                      key={row.id}
-                      row={row}
-                      account={accountById.get(row.accountId)}
-                      paysCard={row.paysCardAccountId != null ? accountById.get(row.paysCardAccountId) : undefined}
-                      index={index}
-                      selected={selected.has(row.id)}
-                      selecting={selected.size > 0}
-                      onToggle={selection.toggle}
-                      onCategory={onRowCategory}
-                      onTracked={(r, tracked) => rowActions.setTracked([r], tracked)}
-                      menu={() => menuFor(row)}
-                      menuOpen={shot.menuRow === row.id}
-                      hintOpen={shot.hintRow === row.id}
-                      showDate={!byDay}
-                      onFilterCategory={(id) => setView(onlyCategory(view, id))}
-                      noteOpen={noteRow === row.id}
-                      onNoteOpenChange={(open) => setNoteRow(open ? row.id : null)}
-                      review={{
-                        reviewing: review,
-                        kept: kept.has(row.id),
-                        busy: actions.busy(row) || (row.dropped && rowActions.busy),
-                        onCount: (r) => rowActions.setGoneCounted([r], true),
-                        onAnswer: actions.answer,
-                        onDelete: actions.remove,
-                        onKeep: actions.keep,
-                      }}
-                      roving={item(position.get(row.id) ?? 0)}
-                    />
-                  ))}
-                </Fragment>
-              ))}
+            <div
+              ref={list}
+              data-selecting={selected.size > 0 ? "" : undefined}
+              className={cn("group/list pb-2 transition-opacity", tx.isPlaceholderData && "opacity-60")}
+            >
+              <RowList
+                groups={groups}
+                withHeaders={byDay}
+                held={[allIds[active], noteRow, jump?.id]}
+                renderHeader={(g) => (
+                  <DayHeader
+                    group={g}
+                    state={checkState(g.rows.map((r) => r.id), selected)}
+                    onToggle={on.toggleMany}
+                    onAddCash={on.addCashOn}
+                  />
+                )}
+                renderRow={(row) => (
+                  <TransactionRow
+                    row={row}
+                    account={accountById.get(row.accountId)}
+                    paysCard={row.paysCardAccountId != null ? accountById.get(row.paysCardAccountId) : undefined}
+                    index={index}
+                    selected={selected.has(row.id)}
+                    reviewing={review}
+                    kept={kept.has(row.id)}
+                    busy={actions.busy(row) || (row.dropped && rowActions.busy)}
+                    menuOpen={shot.menuRow === row.id}
+                    hintOpen={shot.hintRow === row.id}
+                    showDate={!byDay}
+                    noteOpen={noteRow === row.id}
+                    place={position.get(row.id) ?? 0}
+                    tabStop={position.get(row.id) === active}
+                    on={on}
+                  />
+                )}
+              />
             </div>
             <span {...guard("after")} />
           </>
         )}
       </div>
-      {tx.data && rows.length > 0 && (
-        <p className="mt-4 text-center text-xs text-muted-foreground">{s.transactions.count(rows.length)}</p>
-      )}
 
       {selected.size > 0 && (
         <BulkBar

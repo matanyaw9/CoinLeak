@@ -111,12 +111,25 @@ export function useRoving(keys: readonly (string | number)[], { columns = 1, sta
   // Focus is somewhere in the list, so it should stay there if its item goes.
   const inside = useRef(false);
 
+  // A long list draws only what is near the screen: an item that is not there
+  // yet gets focus once it is (the list always draws the active one).
+  const waiting = useRef<number | null>(null);
+
   const focus = (i: number) => {
     activate(i);
     const el = items.current[i];
+    waiting.current = el ? null : i;
     el?.focus({ preventScroll: true });
     el?.scrollIntoView({ block: "nearest" });
   };
+
+  useEffect(() => {
+    const el = waiting.current === null ? null : items.current[waiting.current];
+    if (!el) return;
+    waiting.current = null;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: "nearest" });
+  });
 
   // The focused item left the list (moved to Trash, say): focus goes to the
   // item now in its place rather than to the top of the page.
