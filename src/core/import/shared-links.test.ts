@@ -98,6 +98,19 @@ describe("what a Splitwise expense counts as (spec 65)", () => {
     expect(periodSummary(db, YEAR).byCategory.find((c) => c.categoryId === food)?.amount).toBe(20_000);
   });
 
+  it("is found by the whole bill, by what comes off or is added, and by the share", () => {
+    const db = dbWith();
+    load(db, [line("2026-02-01", "Dinner", 600, 400), line("2026-02-03", "Pizza", 210, -70)]);
+    const search = (text: string) => listTransactions(db, { search: text }).map((t) => t.description);
+    const sized = (shekels: number) =>
+      listTransactions(db, { amountMin: shekels * 100, amountMax: shekels * 100 }).map((t) => t.description);
+    for (const amount of ["600", "400", "200"]) expect(search(amount), amount).toEqual(["Dinner"]);
+    for (const amount of ["210", "70"]) expect(search(amount), amount).toEqual(["Pizza"]);
+    expect([sized(600), sized(400), sized(210), sized(70)]).toEqual([["Dinner"], ["Dinner"], ["Pizza"], ["Pizza"]]);
+    setSharedTracked(db, [idOf(db, "Dinner")], false);
+    for (const amount of ["600", "200"]) expect(search(amount), amount).toEqual(["Dinner"]);
+  });
+
   it("counts only the share when the user says the payment was not tracked, for one row or several, with Undo", () => {
     const db = dbWith();
     load(db, [line("2026-02-01", "Dinner", 600, 400), line("2026-02-02", "Taxi", 50, 25), line("2026-02-03", "Pizza", 200, -100)]);

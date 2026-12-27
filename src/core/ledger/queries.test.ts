@@ -225,6 +225,16 @@ describe("listTransactions", () => {
     expect(listTransactions(db, { search: "   " })).toHaveLength(13);
   });
 
+  it("searches amounts by size, a whole number with any agorot", () => {
+    const amounts = (search: string) => listTransactions(db, { search, sort: "amount_asc" }).map((t) => t.amount);
+    for (const text of ["4500", "4,500", "₪4,500", "-4500", "4500.00", "4500.0"]) expect(amounts(text), text).toEqual([-450000]);
+    expect(amounts("123")).toEqual([-12345]);
+    expect(amounts("123.45")).toEqual([-12345]);
+    // The refund of 30, whichever way the money went.
+    expect(amounts("30")).toEqual([3000]);
+    for (const text of ["123.4", "45", "4500 5", "4,50", "."]) expect(amounts(text), text).toEqual([]);
+  });
+
   it("names the rule that set a row, and no rule on rows the user set", () => {
     expect(listTransactions(db).every((t) => t.ruleId === null)).toBe(true);
     const cards = createRule(db, ruleInput({ matchText: "ישראכרט", setCategoryId: categoryId(db, "Shopping") }));

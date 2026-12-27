@@ -263,6 +263,13 @@ match** makes it a row like the others, with the same total. Its other answers s
 - The others' names are in `shared_expenses` only, and never in the CSV export.
 - Next month's overlapping file, the same group under another name, an older file.
 
+## Finding an expense by its amount
+
+A number in the search box finds rows by amount, not only by text: "1,250", "₪80" or
+"12.5", with or without a sign. A whole number takes any agorot. A Splitwise expense is
+found by the whole bill, by what it adds or takes off, and by my share. The Amount
+column's filter looks at the whole bill too, when it is in shekels.
+
 ## Not here
 
 Writing to Splitwise, splitting a row inside CoinLeak, showing who owes what

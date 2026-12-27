@@ -161,7 +161,7 @@ export const s = {
     title: "Transactions",
     all: "All",
     needsReview: "Needs review",
-    searchPlaceholder: "Search descriptions and notes",
+    searchPlaceholder: "Search text, notes or an amount",
     filteredBy: "Showing",
     clearFilter: "Clear filter",
     daySpent: "spent",

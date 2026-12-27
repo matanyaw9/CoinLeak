@@ -155,10 +155,16 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
   const search = filter.search?.trim();
   if (search) {
     const like = `%${search.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
-    where.push(
-      "(ledger.description LIKE ? ESCAPE '\\' OR ledger.memo LIKE ? ESCAPE '\\' OR ledger.note LIKE ? ESCAPE '\\')",
-    );
+    const parts = ["description", "memo", "note"].map((column) => `ledger.${column} LIKE ? ESCAPE '\\'`);
     params.push(like, like, like);
+    const amount = searchedAmount(search);
+    if (amount) {
+      for (const sql of ROW_AMOUNTS_SQL) {
+        parts.push(`${sql} BETWEEN ? AND ?`);
+        params.push(...amount);
+      }
+    }
+    where.push(`(${parts.join(" OR ")})`);
   }
 
   check(filter.needsReview === undefined || typeof filter.needsReview === "boolean");
@@ -178,13 +184,11 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
   const { amountMin, amountMax } = filter;
   for (const end of [amountMin, amountMax]) check(end === undefined || (Number.isSafeInteger(end) && end >= 0));
   check(amountMin === undefined || amountMax === undefined || amountMin <= amountMax);
-  if (amountMin !== undefined) {
-    where.push("ABS(ledger.amount) >= ?");
-    params.push(amountMin);
-  }
-  if (amountMax !== undefined) {
-    where.push("ABS(ledger.amount) <= ?");
-    params.push(amountMax);
+  // spec 65: a Splitwise expense is found by the whole bill too, when that is in shekels.
+  if (amountMin !== undefined || amountMax !== undefined) {
+    const ends = [amountMin ?? 0, amountMax ?? Number.MAX_SAFE_INTEGER];
+    where.push("(ABS(ledger.amount) BETWEEN ? AND ? OR (s.currency = 'ILS' AND s.cost BETWEEN ? AND ?))");
+    params.push(...ends, ...ends);
   }
 
   // spec 55: any of the chosen ways to pay; `null` is the rows with none set.
@@ -222,6 +226,29 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
   if (sort === "name_desc") return rows.sort(byNameDesc);
   if (sort === "category" || sort === "category_desc") return byCategory(db, rows, sort === "category_desc");
   return rows;
+}
+
+/**
+ * Every amount a row shows, by size: its own, what it counts as, the foreign one, and for
+ * a Splitwise expense (spec 65) the whole bill, what is owed and the user's share.
+ */
+const ROW_AMOUNTS_SQL = [
+  "ABS(ledger.amount)",
+  "ABS(ledger.counted)",
+  "ABS(ledger.original_amount)",
+  "s.cost",
+  "ABS(s.net)",
+  "(s.paid - s.net)",
+];
+
+/** The sizes a search like "1,250", "₪80" or "12.5" asks for, both ends included; a whole number takes any agorot. Null for other text. */
+function searchedAmount(search: string): [Agorot, Agorot] | null {
+  const found = /^[-+]?₪?(\d{1,3}(?:,\d{3})+|\d{1,9})(?:\.(\d{1,2}))?$/.exec(search);
+  if (!found) return null;
+  const whole = Number((found[1] ?? "").replaceAll(",", "")) * 100;
+  if (found[2] === undefined) return [whole, whole + 99];
+  const exact = whole + Number(found[2].padEnd(2, "0"));
+  return [exact, exact];
 }
 
 /** The listed rows plus each day's spending and income over those same rows (spec 25). */
