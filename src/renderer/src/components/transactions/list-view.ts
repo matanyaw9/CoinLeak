@@ -235,6 +235,7 @@ export function chipsFor(
   accountById: Map<number, Account>,
   walletId: number | null = null,
   search = "",
+  groupNames?: Map<number, string>,
 ): FilterChip[] {
   const chips: FilterChip[] = [];
   if (view.dayFrom !== undefined || view.dayTo !== undefined) {
@@ -253,7 +254,7 @@ export function chipsFor(
   }
   for (const id of view.accounts) {
     const a = accountById.get(id);
-    const text = id === walletId ? s.cash.chip : a ? accountLabel(a) : String(id);
+    const text = id === walletId ? s.cash.chip : a ? accountLabel(a) : (groupNames?.get(id) ?? String(id));
     chips.push({ key: `a${id}`, text, remove: { ...view, accounts: view.accounts.filter((x) => x !== id) } });
   }
   for (const flow of view.flows) {

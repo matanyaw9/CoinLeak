@@ -22,6 +22,11 @@ import m0018 from "./migrations/0018_new_default_categories.sql?raw";
 import m0019 from "./migrations/0019_owner_default_categories.sql?raw";
 import m0020 from "./migrations/0020_paid_with.sql?raw";
 import m0021 from "./migrations/0021_gone_counted.sql?raw";
+import m0022 from "./migrations/0022_shared_expenses.sql?raw";
+import m0023 from "./migrations/0023_shared_money_back.sql?raw";
+import m0024 from "./migrations/0024_shared_people.sql?raw";
+import m0025 from "./migrations/0025_shared_back_rule.sql?raw";
+import m0026 from "./migrations/0026_moved_to.sql?raw";
 
 export interface Migration {
   version: number;
@@ -50,4 +55,9 @@ export const MIGRATIONS: Migration[] = [
   { version: 19, sql: m0019 },
   { version: 20, sql: m0020 },
   { version: 21, sql: m0021 },
+  { version: 22, sql: m0022 },
+  { version: 23, sql: m0023 },
+  { version: 24, sql: m0024 },
+  { version: 25, sql: m0025 },
+  { version: 26, sql: m0026 },
 ];

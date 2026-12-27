@@ -6,7 +6,8 @@ import { NOW, accountId, bank, card, categoryId, charge, idOf, idsOf, newDb, txn
 import { lastRunId, textValues } from "../testing/rules";
 import { applyRules } from "./engine";
 import { createRule } from "./queries";
-import { commonPrefix, suggestRule } from "./suggest";
+import { commonPrefix, mainWord, suggestRule } from "./suggest";
+import { importShared } from "../import/shared";
 
 describe("suggestRule", () => {
   it("gives a starts_with rule on the common prefix of three שופרסל rows with different branches", () => {
@@ -117,5 +118,33 @@ describe("commonPrefix", () => {
 
   it("is the whole text when every text is the same", () => {
     expect(commonPrefix(["פז חניונים", "פז חניונים"])).toBe("פז חניונים");
+  });
+});
+
+describe("names typed by hand on Splitwise (spec 65)", () => {
+  it("takes the main word, not the month or a small word", () => {
+    expect(mainWord(["Gardener May + June"])).toBe("Gardener");
+    expect(mainWord(["The new May rent"])).toBe("rent");
+    expect(mainWord(["חשבון גז ינואר"])).toBe("חשבון");
+    expect(mainWord(["Rent May", "June rent"])).toBe("Rent");
+    expect(mainWord(["May", "12/26"])).toBeNull();
+    expect(mainWord(["Rent", "Water"])).toBeNull();
+  });
+
+  it("suggests `contains` for them", () => {
+    const db = newDb();
+    ingest(db, [bank([txn({ date: "2026-01-01", amount: -100, description: "FEE" })])], { now: NOW });
+    const text = [
+      "Date,Description,Category,Cost,Currency,Dana Test,Omer Sample",
+      "2026-02-01,Gardener May + June,General,50.00,ILS,-25.00,25.00",
+      "2026-03-01,Total balance, , ,ILS,-25.00,25.00",
+    ].join("\n");
+    importShared(db, { text, me: "Dana Test", group: "Flat", startDate: null, categories: [], rates: [] }, NOW);
+    expect(suggestRule(db, [idOf(db, "Gardener May + June")])).toMatchObject({
+      name: "Gardener",
+      conditions: [{ kind: "text", mode: "contains", values: ["Gardener"] }, { kind: "account" }, { kind: "amount" }],
+    });
+    // With a bank row among them it is the common start, as before.
+    expect(suggestRule(db, [idOf(db, "FEE")])).toMatchObject({ conditions: [{ mode: "starts_with" }, {}, {}] });
   });
 });

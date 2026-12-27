@@ -11,7 +11,7 @@ import { ingest } from "./ingest";
 import { updateTransactions } from "./edits";
 import { trashTransactions } from "./trash";
 
-const HEADER = "Date,Charged on,Account,Description,Amount,Category,Note,Status,Ignored,Card bill";
+const HEADER = "Date,Charged on,Account,Description,Amount,Category,Note,Status,Ignored,Card bill,Counts as";
 
 /** A small RFC 4180 reader, to check that what we write reads back the same. */
 function parse(text: string): string[][] {
@@ -113,6 +113,7 @@ describe("exportTransactionsCsv", () => {
       Status: "completed",
       Ignored: "",
       "Card bill": "",
+      "Counts as": "",
     });
     expect(byDescription(db, "Pending coffee")["Status"]).toBe("pending");
     expect(byDescription(db, "Card bill")["Card bill"]).toBe("yes");

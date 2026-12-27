@@ -162,7 +162,7 @@ describe("keys on rows", () => {
 
   it("lists every row key, with the same Delete for Trash", () => {
     const listed = SHORTCUTS.filter((k) => k.listed).map((k) => k.id);
-    expect(listed).toEqual(["listMove", "listJump", "listTab", "recentRemove", "rowToggle", "rowExtend", "pickerNew", "rowMenu", "deleteForGood", "chartMonth", "chooserTick", "chooserApply", "chooserRemove", "flowNames", "chartJump", "chartBack", "budgetMove", "budgetSave", "budgetRevert", "budgetRaise", "budgetCancel", "reportRead", "reportClose"]);
+    expect(listed).toEqual(["listMove", "listJump", "listTab", "recentRemove", "rowToggle", "rowExtend", "pickerNew", "rowMenu", "deleteForGood", "dialogNewLine", "chartMonth", "chooserTick", "chooserApply", "chooserRemove", "flowNames", "chartJump", "chartBack", "budgetMove", "budgetSave", "budgetRevert", "budgetRaise", "budgetCancel", "reportRead", "reportClose"]);
     expect(keyFor("deleteRows", false)).toBe("Delete");
     expect(keyFor("deleteForGood", true)).toBe("Delete");
     expect(keyFor("ignoreRows", false)).toBe("I");
@@ -182,8 +182,15 @@ describe("Enter in a dialog", () => {
     expect(enter({}, "field")).toBe("ok");
   });
 
-  it("leaves Enter to a form, a multi-line box and a focused button", () => {
-    for (const focus of ["form", "multiline", "ok", "control"] as const) expect(enter({}, focus)).toBeNull();
+  it("leaves Enter to a form and a focused button", () => {
+    for (const focus of ["form", "ok", "control"] as const) expect(enter({}, focus)).toBeNull();
+  });
+
+  it("presses OK from a note too, where Shift+Enter is a new line", () => {
+    expect(enter({}, "multiline")).toBe("ok");
+    expect(enter({ repeat: true }, "multiline")).toBe("block");
+    expect(enter({ shiftKey: true }, "multiline")).toBeNull();
+    expect(enter({ isComposing: true }, "multiline")).toBeNull();
   });
 
   it("Ctrl+Enter (Cmd+Enter on a Mac) presses OK from anywhere", () => {

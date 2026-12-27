@@ -109,10 +109,15 @@ export interface Category {
 export interface TransactionRow {
   id: number;
   accountId: number;
+  /** The day it is on: the one the user moved it to, else the bank's. */
   date: IsoDate;
+  /** The bank's own date, when the user moved the row (spec 66). */
+  originalDate: IsoDate | null;
   processedDate: IsoDate | null;
   /** 0 on a pending foreign row means the shekel amount is not known yet; `originalAmount` holds the real one. */
   amount: Agorot;
+  /** What every sum adds up: `amount`, or the user's share when the row has a `match` (spec 65). */
+  counted: Agorot;
   originalAmount: Agorot | null;
   originalCurrency: string | null;
   description: string;
@@ -134,6 +139,10 @@ export interface TransactionRow {
   ruleId: number | null;
   /** spec 20: `manual` rows were typed in and can be edited. Set by core. */
   source?: TxnSource;
+  /** spec 65: the row is an expense or settle-up from a Splitwise group. */
+  shared?: SharedRowInfo;
+  /** spec 65: the Splitwise expense or settle-up this payment is. The row then counts as `counted`, not `amount`. */
+  match?: SharedMatchInfo;
   /** spec 20: a bank cash withdrawal counted as money moved into the cash wallet. Set by core. */
   movedToCash?: boolean;
   /** A card bill: the card account it pays (matched), or the one card a "card bill?" line can be for, or null. Set by core. */
@@ -208,6 +217,8 @@ export type TransactionSort = "date" | "date_asc" | "amount_desc" | "amount_asc"
 export interface TransactionPatch {
   categoryId?: number | null;
   note?: string | null;
+  /** spec 66: puts the row on another day; null puts it back on the bank's. Not for cash rows, whose date is the user's own. */
+  date?: IsoDate | null;
   excluded?: boolean;
   /** spec 59: count rows the bank dropped anyway. Only on dropped rows. */
   goneCounted?: boolean;
@@ -1113,7 +1124,7 @@ export interface FileState {
 // ---- spec 47: troubleshooting log and report (F101) ----
 
 /** The pages a window failure can name in the log. Anything else is logged as "other". */
-export const ROUTE_NAMES = ["home", "transactions", "categories", "rules", "accounts", "trash", "settings", "welcome", "other"] as const;
+export const ROUTE_NAMES = ["home", "transactions", "categories", "rules", "accounts", "splitwise", "trash", "settings", "welcome", "other"] as const;
 export type RouteName = (typeof ROUTE_NAMES)[number];
 
 /** How the window failed: a screen crashed while drawing, an uncaught error, a promise nobody caught. */
@@ -1177,3 +1188,169 @@ export type InstallState =
       /** Where the recent CoinLeak files are. They stay. */
       fileFolders: string[];
     };
+
+// ---- Shared expenses from Splitwise (spec 65) ----
+
+/** What a transaction row says about the expense behind it. Amounts in hundredths of `currency`. */
+export interface SharedRowInfo {
+  group: string;
+  kind: "expense" | "payment";
+  currency: string;
+  /** The whole bill. */
+  cost: number;
+  /** What the user paid minus their share: above zero, others owe them. */
+  net: number;
+  /** What the user paid of it; null when several people paid, since the file does not say. */
+  paid: number | null;
+  /** The user's part; null when it is not known. */
+  share: number | null;
+  /** For an expense the user paid: CoinLeak has the payment, so what the others owe comes off. Null for any other row. */
+  tracked: boolean | null;
+  /** The user paid it before the synced history starts, so it counts as nothing. */
+  beforeHistory: boolean;
+  /** Null for a settle-up, and for a row imported before names were kept. */
+  who: SharedWho | null;
+}
+
+/** One person's part of an expense, in hundredths; null when the file does not say. */
+export interface SharedPart {
+  /** Null is the user. */
+  name: string | null;
+  amount: number | null;
+}
+
+/** Who paid an expense, and what part of it was for each. */
+export interface SharedWho {
+  paid: SharedPart[];
+  shares: SharedPart[];
+}
+
+export interface SharedMatchInfo {
+  /** The Splitwise row, for undoing the match. */
+  id: number;
+  group: string;
+  kind: "expense" | "payment";
+  description: string;
+  date: IsoDate;
+}
+
+/** Someone else in a Splitwise expense; `net` is what they paid minus their share, in hundredths. */
+export interface SharedPerson {
+  name: string;
+  net: number;
+}
+
+/** What is in a Splitwise export, before the user said which person they are. */
+export interface SharedFile {
+  /** The group already here that the file is of, whatever the file is called. */
+  known: { name: string; me: string } | null;
+  people: string[];
+  /** Splitwise's categories in it, each with the category chosen before, or one of the same name. */
+  categories: { name: string; categoryId: number | null }[];
+  /** Currencies other than the shekel. */
+  currencies: {
+    currency: string;
+    /** From the user's own purchases in it around those days; null with none. */
+    autoRate: number | null;
+  }[];
+  /** The first day of the bank history; null when there is none and the user picks a day. */
+  bankStart: IsoDate | null;
+}
+
+export interface SharedImportInput {
+  /** The file's text. */
+  text: string;
+  /** One of `SharedFile.people`. */
+  me: string;
+  /** A new name makes a group; a known one is imported again. */
+  group: string;
+  /** Used only when there is no bank history. */
+  startDate: IsoDate | null;
+  /** Null: none, as for any new transaction. Only spending categories. */
+  categories: { name: string; categoryId: number | null }[];
+  /** Shekels for one unit, in ten-thousandths (4.2 is 42000). Null: not known yet. */
+  rates: { currency: string; rate: number | null }[];
+}
+
+export interface SharedImportCounts {
+  added: number;
+  changed: number;
+  removed: number;
+  same: number;
+  /** Left out: before `startDate`. */
+  beforeStart: number;
+  notInvolving: number;
+  /** Foreign expenses that count as nothing until their currency has a rate. */
+  waiting: number;
+  /** What the new expenses the user paid take off spending: what the others owe for them. */
+  comesOff: Agorot;
+  /** How many those are. */
+  paidByMe: number;
+  /** What the new expenses others paid add to spending: the user's share of them. */
+  adds: Agorot;
+  /** How many those are. */
+  paidByOthers: number;
+  /**
+   * Why Splitwise's own balance is not `comesOff - adds`: it is that plus `before` plus
+   * `paybacks`. Above zero, the others owe the user. Null when the two agree, and when
+   * it cannot be said in one sum: a group already here, or other currencies.
+   */
+  splitwise: { balance: Agorot; before: Agorot; paybacks: Agorot } | null;
+  /** New ones the user paid before the synced history, which count as nothing. */
+  beforeHistory: number;
+  startDate: IsoDate;
+  /** The same expenses are already here in another group, by this name. The import is refused. */
+  alreadyIn: string | null;
+  /** The file was made before the last one imported. The import is refused. */
+  older: boolean;
+}
+
+export interface SharedImportResult extends SharedImportCounts {
+  accountId: number;
+  /** Bank lines this import found to be settle-ups, so no income or spending. */
+  paybacks: number;
+}
+
+export interface SharedGroup {
+  accountId: number;
+  name: string;
+  /** The user's own name in the export. */
+  me: string;
+  startDate: IsoDate;
+  /** ISO UTC. */
+  importedAt: string;
+  rowCount: number;
+  /** What its rows add to spending: the user's share of what others paid. */
+  adds: Agorot;
+  /** What they take off: the others' part of what the user paid. */
+  comesOff: Agorot;
+  currencies: {
+    currency: string;
+    /** Above zero: others owe the user. Hundredths of `currency`. */
+    balance: number;
+    /** Typed by the user; wins over `autoRate`. */
+    rate: number | null;
+    /** From the user's own purchases in it at the time. */
+    autoRate: number | null;
+    /** Expenses that wait for a rate. */
+    waiting: number;
+  }[];
+}
+
+/** A settle-up with no bank line yet, to pick for one. */
+export interface SharedSettleUp {
+  id: number;
+  group: string;
+  date: IsoDate;
+  /** Hundredths of `currency`; above zero came in. */
+  money: number;
+  currency: string;
+}
+
+/** Everything the user decided about one Splitwise row, for Undo. */
+export interface SharedMatchState {
+  id: number;
+  bankId: number | null;
+  matching: "auto" | "ask" | "own";
+  moneyBack: boolean;
+}

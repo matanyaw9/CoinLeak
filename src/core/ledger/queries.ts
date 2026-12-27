@@ -14,6 +14,8 @@ import type {
   PaidWith,
   PaidWithSource,
   ReviewFlag,
+  SharedPerson,
+  SharedRowInfo,
   ScrapedStatus,
   TransactionFilter,
   TransactionList,
@@ -27,10 +29,12 @@ import { addMonths, assertMonth, israelMonth } from "./dates";
 import { LEDGER_SQL } from "./flow";
 import { monthRange, NEEDS_REVIEW_SQL, periodSummary, trendPoint } from "./period";
 import { FLOWS, assertIds, assertOptionalDate, check, isId } from "./validate";
+import { whoOf } from "./shared-who";
 import { getCashWallet } from "./cash";
 import { isCashWithdrawal } from "./cash-patterns";
 import { cardBillHintsOf } from "./card-bills";
 import { isPaidWith } from "./paid-with";
+import { isTracked } from "./shared-match";
 
 const WITH_LEDGER = `WITH ledger AS (${LEDGER_SQL})`;
 
@@ -40,6 +44,8 @@ interface LedgerRow {
   id: number;
   account_id: number;
   date: IsoDate;
+  day: IsoDate;
+  moved_to: IsoDate | null;
   processed_date: IsoDate | null;
   amount: Agorot;
   original_amount: Agorot | null;
@@ -55,6 +61,7 @@ interface LedgerRow {
   excluded: number;
   rule_id: number | null;
   source: TxnSource;
+  internal: number;
   internal_by_user: number;
   card_bill_account_id: number | null;
   flow: Flow;
@@ -63,6 +70,21 @@ interface LedgerRow {
   flag_gone: number;
   gone_at: string | null;
   paid_with: PaidWith | null;
+  shared_kind: SharedRowInfo["kind"] | null;
+  shared_group: string;
+  shared_currency: string;
+  shared_cost: number;
+  shared_net: number;
+  shared_paid: number | null;
+  shared_matching: string;
+  shared_money_back: number;
+  shared_people: string;
+  counted: Agorot;
+  match_kind: SharedRowInfo["kind"] | null;
+  match_group: string;
+  match_description: string;
+  match_date: IsoDate;
+  matched_shared_id: number | null;
   paid_with_source: PaidWithSource | null;
 }
 
@@ -82,18 +104,22 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
   assertOptionalDate(filter.from);
   assertOptionalDate(filter.to);
   if (filter.from) {
-    where.push("ledger.date >= ?");
+    where.push("ledger.day >= ?");
     params.push(filter.from);
   }
   if (filter.to) {
-    where.push("ledger.date <= ?");
+    where.push("ledger.day <= ?");
     params.push(filter.to);
   }
 
   if (filter.accountIds !== undefined) assertIds(filter.accountIds);
   if (filter.accountIds?.length) {
-    where.push(`ledger.account_id IN (${marks(filter.accountIds.length)})`);
-    params.push(...filter.accountIds);
+    // A payment matched to a Splitwise group belongs to it too (spec 65).
+    const list = marks(filter.accountIds.length);
+    where.push(
+      `(ledger.account_id IN (${list}) OR ledger.matched_shared_id IN (SELECT id FROM transactions WHERE account_id IN (${list})))`,
+    );
+    params.push(...filter.accountIds, ...filter.accountIds);
   }
 
   if (filter.categoryIds !== undefined) {
@@ -176,7 +202,16 @@ export function listTransactions(db: Db, filter: TransactionFilter = {}): Transa
 
   const sort = filter.sort ?? "date";
   check(SORTS.includes(sort));
-  const sql = `${WITH_LEDGER} SELECT ledger.* FROM ledger
+  const sql = `${WITH_LEDGER} SELECT ledger.*, s.kind AS shared_kind, a.name AS shared_group, s.currency AS shared_currency,
+      s.cost AS shared_cost, s.net AS shared_net, s.paid AS shared_paid,
+      s.matching AS shared_matching, s.money_back AS shared_money_back, s.people AS shared_people,
+      m.kind AS match_kind, ma.name AS match_group, mt.description AS match_description, mt.date AS match_date
+    FROM ledger
+      LEFT JOIN shared_expenses s ON s.transaction_id = ledger.id
+      LEFT JOIN accounts a ON a.id = ledger.account_id
+      LEFT JOIN shared_expenses m ON m.transaction_id = ledger.matched_shared_id
+      LEFT JOIN transactions mt ON mt.id = ledger.matched_shared_id
+      LEFT JOIN accounts ma ON ma.id = mt.account_id
     ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
     ORDER BY ${ORDER_SQL[sort]}`;
   const wallet = getCashWallet(db)?.id ?? null;
@@ -200,8 +235,8 @@ export function dayTotals(rows: TransactionRow[]): DayTotal[] {
   const byDate = new Map<IsoDate, DayTotal>();
   for (const row of rows) {
     const day = byDate.get(row.date) ?? { date: row.date, spent: 0, income: 0 };
-    if (row.flow === "spending" || row.flow === "refund") day.spent -= row.amount;
-    if (row.flow === "income") day.income += row.amount;
+    if (row.flow === "spending" || row.flow === "refund") day.spent -= row.counted;
+    if (row.flow === "income") day.income += row.counted;
     byDate.set(row.date, day);
   }
   return [...byDate.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
@@ -211,15 +246,15 @@ const SORTS: readonly TransactionSort[] = ["date", "date_asc", "amount_desc", "a
 // Ties fall back to the newest id first in every order, so a day's rows keep
 // the same order whichever way the days go.
 const ORDER_SQL: Record<TransactionSort, string> = {
-  date: "ledger.date DESC, ledger.id DESC",
-  date_asc: "ledger.date ASC, ledger.id DESC",
+  date: "ledger.day DESC, ledger.id DESC",
+  date_asc: "ledger.day ASC, ledger.id DESC",
   amount_desc: "ABS(ledger.amount) DESC, ledger.id DESC",
   amount_asc: "ABS(ledger.amount) ASC, ledger.id DESC",
   name: "ledger.id DESC",
   name_desc: "ledger.id DESC",
   // Newest first here; the category order is applied after, keeping it within a category.
-  category: "ledger.date DESC, ledger.id DESC",
-  category_desc: "ledger.date DESC, ledger.id DESC",
+  category: "ledger.day DESC, ledger.id DESC",
+  category_desc: "ledger.day DESC, ledger.id DESC",
 };
 const NAMES = new Intl.Collator(["he", "en"], { numeric: true, sensitivity: "base" });
 
@@ -241,6 +276,24 @@ function movedToCash(r: LedgerRow, wallet: number | null): boolean {
   return r.internal_by_user === 1 && r.card_bill_account_id === null && isCashWithdrawal(r.description, r.amount);
 }
 
+/** What Splitwise says about a row of its own (spec 65). */
+function sharedOf(r: LedgerRow, kind: SharedRowInfo["kind"]): SharedRowInfo {
+  const tracked =
+    kind === "expense" && r.shared_net > 0 ? isTracked({ matching: r.shared_matching, moneyBack: r.shared_money_back }) : null;
+  return {
+    group: r.shared_group,
+    kind,
+    currency: r.shared_currency,
+    cost: r.shared_cost,
+    net: r.shared_net,
+    paid: r.shared_paid,
+    share: r.shared_net < 0 ? -r.shared_net : r.shared_paid === null ? null : Math.max(0, r.shared_paid - r.shared_net),
+    tracked,
+    beforeHistory: tracked === true && r.internal === 1,
+    who: kind === "expense" ? whoOf({ cost: r.shared_cost, net: r.shared_net, people: JSON.parse(r.shared_people) as SharedPerson[] }) : null,
+  };
+}
+
 function toTransactionRow(r: LedgerRow, wallet: number | null, cardBillHint: ReturnType<typeof cardBillHintsOf>): TransactionRow {
   const flags: ReviewFlag[] = [];
   if (r.flag_uncategorized) flags.push("uncategorized");
@@ -252,9 +305,11 @@ function toTransactionRow(r: LedgerRow, wallet: number | null, cardBillHint: Ret
   return {
     id: r.id,
     accountId: r.account_id,
-    date: r.date,
+    date: r.day,
+    originalDate: r.moved_to === null ? null : r.date,
     processedDate: r.processed_date,
     amount: r.amount,
+    counted: r.counted,
     originalAmount: r.original_amount,
     originalCurrency: r.original_currency,
     description: r.description,
@@ -277,6 +332,12 @@ function toTransactionRow(r: LedgerRow, wallet: number | null, cardBillHint: Ret
     paidWith: r.paid_with,
     paidWithSource: r.paid_with_source,
     paysCardAccountId: r.flow === "internal" && r.card_bill_account_id !== wallet ? r.card_bill_account_id : onlyCandidate,
+    ...(r.shared_kind !== null && {
+      shared: sharedOf(r, r.shared_kind),
+    }),
+    ...(r.match_kind !== null && {
+      match: { id: r.matched_shared_id as number, group: r.match_group, kind: r.match_kind, description: r.match_description, date: r.match_date },
+    }),
     ...(hint && { cardCandidates: hint.candidates, cardBillReason: hint.reason }),
   };
 }

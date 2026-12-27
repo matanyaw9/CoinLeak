@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { TransactionRow } from "@shared/types";
 import { openDatabase, type Db } from "../db";
 import { balanceChecks, budgetPlan, budgetStatus, getCashWallet, listAccounts, listCategories, listTransactions, monthSummary } from "../ledger";
+import { listSharedGroups } from "../import";
 import { listRules } from "../rules";
 import { seedDemo } from "./seed";
 
@@ -21,6 +22,16 @@ const visible = (rows: TransactionRow[]) => rows.map(({ id, description, amount,
 }));
 
 describe("seedDemo", () => {
+  it("has a Splitwise group: what others owe, shares, one paid with something else and one waiting for a rate (spec 65)", () => {
+    const db = seeded();
+    const [group] = listSharedGroups(db);
+    expect(group?.currencies.map((c) => [c.currency, c.waiting])).toEqual([["ILS", 0], ["EUR", 1]]);
+    const rows = listTransactions(db, { accountIds: [group?.accountId as number] });
+    expect(rows.filter((r) => r.shared?.tracked && r.flow === "refund")).toHaveLength(3);
+    expect(rows.filter((r) => r.shared?.tracked === false).map((r) => [r.amount, r.flow])).toEqual([[-4_000, "spending"]]);
+    expect(rows.filter((r) => r.shared?.kind === "payment").map((r) => r.flow)).toEqual(["internal"]);
+  });
+
   it("gives the same rows for the same date", () => {
     const a = listTransactions(seeded(), {});
     const b = listTransactions(seeded(), {});

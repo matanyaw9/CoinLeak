@@ -15,6 +15,14 @@ export const useAccounts = () =>
 /** The profile's cash wallet, or null before the first cash row. */
 export const useCashWallet = () => useQuery({ queryKey: queryKey("cash:wallet"), queryFn: () => call("cash:wallet", undefined) });
 
+/** spec 65: the Splitwise groups imported here. */
+export const useSharedGroups = () =>
+  useQuery({ queryKey: queryKey("shared:groups"), queryFn: () => call("shared:groups", undefined) });
+
+/** spec 65: settle-ups no bank line is linked to, to pick one for a payback. */
+export const useSettleUps = () =>
+  useQuery({ queryKey: queryKey("shared:settleUps"), queryFn: () => call("shared:settleUps", undefined) });
+
 /**
  * True when there is no money account and no cash wallet yet, so screens
  * greet instead of charting nothing. Undefined while either is loading.
@@ -22,8 +30,10 @@ export const useCashWallet = () => useQuery({ queryKey: queryKey("cash:wallet"),
 export function useFirstRun(): boolean | undefined {
   const accounts = useAccounts();
   const wallet = useCashWallet();
+  const groups = useSharedGroups();
   // Screenshot aid (spec 39): `?shot=welcome` shows the greeting on the Demo profile.
   if (hashParam("shot") === "welcome") return true;
+  if (groups.data && groups.data.length > 0) return false;
   return firstRun(accounts, wallet);
 }
 

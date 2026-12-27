@@ -32,7 +32,7 @@ the design work in Pocket. Transaction download uses
 ### Not in v1
 
 AI categorization, budgets and targets, investments and savings
-pockets, multi-currency accounts, splits, CSV import, sharing data between
+pockets, multi-currency accounts, splitting a row, a bank's own CSV file, sharing data between
 people, auto-update, mobile. Each can be added later without redesign.
 
 ## 2. Decisions log
@@ -112,6 +112,12 @@ Glossary. Use these words in code, UI and docs.
   dated changes (more, less, or the balance from a statement). Interest
   never changes a balance by itself. A transaction linked to a debt
   changes it by its own amount.
+- **Shared group** (spec 65): a Splitwise group the user imported from its
+  export file, kept as an account that never syncs. What others paid is a
+  row with the user's share. What the user paid
+  is a row with what the others owe, which is less spending, because the
+  payment itself already counts; or with only the user's share when they say
+  CoinLeak did not track the payment.
 - **Needs review**: uncategorized, a possible card bill for an untracked
   card, or a gone row. The review list is the user's inbox.
 
@@ -122,7 +128,7 @@ Glossary. Use these words in code, UI and docs.
 | trashed   | the user moved the row to Trash (counts nowhere, restorable) |
 | gone      | the bank stopped reporting this pending row (counts nowhere, unless the user chooses Count it anyway: then it counts by the usual rules and stays marked dropped, spec 59) |
 | excluded  | the user excluded the row |
-| internal  | a bank line matched to a tracked card's bill (or debit charge) |
+| internal  | a bank line matched to a tracked card's bill (or debit charge); a settle-up in a shared group (spec 65) |
 | transfer  | a row in a transfer category (savings, investments), or linked to a debt (spec 62): counts as neither spending nor income (spec 14) |
 | refund    | money in with an expense category |
 | income    | money in, otherwise |
@@ -254,7 +260,8 @@ migrations are never edited.
 | 30 | `62-debts` | Planned 2026-12-15. Debts page (F58): what I owe and to whom, interest, monthly cost, if unpaid; owed to me; transactions linked to a debt count as neither spending nor income |
 | 31 | `63-sync-all` | Built 2026-12-26. Sync all: every provider at the same time, each in its own browser; Y opens the Sync panel |
 | 31 | `64-honest-sync-results` | Built 2026-12-26. A login page that answers with an error stays open; an account the bank left out says so |
-| later | | Net worth and investments (F67; a design note first), Splitwise shared bills (F95, plan in `docs/research/splitwise.md`, owner decisions first), Hebrew UI, pockets, AI helper (opt-in) |
+| 32 | `65-splitwise` | Built 2026-12-26, owner to test. Shared expenses from a Splitwise export, imported from the Sync panel or Finance accounts: its rows are among the others and only the user's share counts; settle-ups count as neither. Part C (without exporting by hand) is not built |
+| later | | Net worth and investments (F67; a design note first), Hebrew UI, pockets, AI helper (opt-in) |
 
 ## 9. Open questions
 

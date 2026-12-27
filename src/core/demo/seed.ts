@@ -23,6 +23,7 @@ import {
 } from "../ledger";
 import { addMonths, dayNumber, daysOfMonth, monthBounds, toIsoDate } from "../ledger/dates";
 import { israelToday, spendingUnder } from "../ledger/period";
+import { importShared, setSharedTracked } from "../import";
 import { createRule } from "../rules";
 import { ACCOUNTS, CARD_SPENDS, RULES, type DemoAccount, type DemoRule } from "./shops";
 
@@ -131,7 +132,56 @@ export function seedDemo(db: Db, today: Date): void {
   const payBack = listTransactions(db, { search: "העברה מ-BIT" })[0];
   if (pizza?.categoryId && payBack) updateTransactions(db, [payBack.id], { categoryId: pizza.categoryId }, now);
 
+  addSharedFlat(db, todayIso, now);
   addBudgets(db, todayIso);
+}
+
+/** spec 65: a flat shared through Splitwise: bills on the user's card, one paid with
+ *  something not in CoinLeak, some others paid, one abroad, one settle-up. */
+function addSharedFlat(db: Db, today: IsoDate, now: Date): void {
+  const [me, a, b] = ["Dana Demo", "Omer Demo", "Rona Demo"];
+  const day = (ago: number) => toIsoDate(dayNumber(today) - ago);
+  const lines = [
+    `${day(24)},Omer D. paid Dana D.,Payment,150.00,ILS,-150.00,150.00,0.00`,
+    `${day(20)},אינטרנט,TV/Phone/Internet,120.00,ILS,80.00,-40.00,-40.00`,
+    `${day(9)},ארוחת ערב,Dining out,270.00,ILS,-90.00,180.00,-90.00`,
+    `${day(6)},ירקות לדירה,Groceries,96.00,ILS,-32.00,-32.00,64.00`,
+    `${day(2)},Airbnb,Hotel,240.00,EUR,-80.00,160.00,-80.00`,
+  ];
+  // The home insurance on the card is for the whole flat.
+  const [insurance] = listTransactions(db, { search: "הראל ביטוח", to: day(1) });
+  if (insurance) {
+    const each = Math.floor(-insurance.amount / 3);
+    const net = [2 * each, -each, -each].map((n) => (n / 100).toFixed(2));
+    lines.push(`${insurance.date},ביטוח דירה,Home - Other,${(-insurance.amount / 100).toFixed(2)},ILS,${net.join(",")}`);
+  }
+  const [films] = listTransactions(db, { search: "NETFLIX.COM", to: day(1) });
+  if (films) {
+    const each = Math.floor(-films.amount / 3);
+    const net = [2 * each, -each, -each].map((n) => (n / 100).toFixed(2));
+    lines.push(`${films.date},Netflix,TV/Phone/Internet,${(-films.amount / 100).toFixed(2)},ILS,${net.join(",")}`);
+  }
+  // The big room pays more rent, so the other two are owed for it. No money moves.
+  lines.push(`${day(1)},Rent balance,Rent,200.00,ILS,100.00,100.00,-200.00`);
+  const total = (currency: string): string => {
+    const mine = lines.map((l) => l.split(",")).filter((l) => l[4] === currency);
+    return [5, 6, 7].map((i) => (mine.reduce((sum, l) => sum + Math.round(Number(l[i]) * 100), 0) / 100).toFixed(2)).join(",");
+  };
+  const text = [
+    `Date,Description,Category,Cost,Currency,${me},${a},${b}`,
+    ...lines,
+    `${today},Total balance, , ,ILS,${total("ILS")}`,
+    `${today},Total balance, , ,EUR,${total("EUR")}`,
+  ].join("\n");
+  const categories = [
+    { name: "TV/Phone/Internet", categoryId: categoryId(db, "Subscriptions") },
+    { name: "Dining out", categoryId: categoryId(db, "Restaurants") },
+    { name: "Groceries", categoryId: categoryId(db, "Groceries") },
+    { name: "Rent", categoryId: categoryId(db, "Home Rent") },
+  ];
+  const { accountId } = importShared(db, { text, me, group: "Our flat", startDate: null, categories, rates: [] }, now);
+  const [internet] = listTransactions(db, { search: "אינטרנט", accountIds: [accountId] });
+  if (internet) setSharedTracked(db, [internet.id], false);
 }
 
 /**

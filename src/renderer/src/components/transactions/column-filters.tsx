@@ -121,10 +121,12 @@ interface AccountProps extends FilterProps {
   accounts: Account[];
   /** The cash wallet's account id, offered as "Cash" when there is one. */
   walletId: number | null;
+  /** Splitwise groups by account id (spec 65). */
+  groupNames?: Map<number, string>;
 }
 
-/** Money accounts and Cash, and Paid with. */
-export function AccountFilter({ view, onChange, accounts, walletId }: AccountProps) {
+/** Money accounts, Splitwise groups and Cash, and Paid with. */
+export function AccountFilter({ view, onChange, accounts, walletId, groupNames }: AccountProps) {
   const account = (id: number, label: string): Choice => ({
     key: String(id),
     on: view.accounts.includes(id),
@@ -132,6 +134,7 @@ export function AccountFilter({ view, onChange, accounts, walletId }: AccountPro
     content: <span className="truncate">{label}</span>,
   });
   const money = accounts.map((a) => account(a.id, accountLabel(a)));
+  for (const [id, name] of groupNames ?? []) money.push(account(id, name));
   if (walletId !== null) money.push(account(walletId, s.cash.chip));
   const paid = [...PAID_WITH, null].map((id): Choice => {
     const Icon = id === null ? CircleOff : PAID_WITH_ICON[id];
@@ -205,11 +208,19 @@ export function DescriptionFilter({
 }
 
 /** The category tree and Uncategorized. Picking one means it and everything under it (spec 34). */
-export function CategoryFilter({ view, onChange, index }: FilterProps & { index: CategoryIndex }) {
+export function CategoryFilter({
+  value,
+  onChange,
+  index,
+}: {
+  value: (number | null)[];
+  onChange: (categories: (number | null)[]) => void;
+  index: CategoryIndex;
+}) {
   const choice = (id: number | null, content: ReactNode, className?: string): Choice => ({
     key: String(id),
-    on: view.categories.includes(id),
-    toggle: () => onChange({ ...view, categories: toggle(view.categories, id) }),
+    on: value.includes(id),
+    toggle: () => onChange(toggle(value, id)),
     content,
     className,
   });

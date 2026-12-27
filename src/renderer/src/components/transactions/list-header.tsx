@@ -95,12 +95,14 @@ export interface ColumnFilters {
   index: CategoryIndex;
   accounts: Account[];
   walletId: number | null;
+  /** Splitwise groups by account id (spec 65). */
+  groupNames?: Map<number, string>;
   /** The shown period: the day filter stays inside it. */
   range: { from: IsoDate; to: IsoDate };
 }
 
 export function ListHeader(props: ColumnFilters) {
-  const { view, onChange, open, onOpenChange, search, searchRef, index, accounts, walletId, range } = props;
+  const { view, onChange, open, onOpenChange, search, searchRef, index, accounts, walletId, groupNames, range } = props;
   const h = s.listHeader;
   const wide = useWide();
   const { list, item } = useRoving(HEADER_BUTTONS, {
@@ -157,7 +159,7 @@ export function ListHeader(props: ColumnFilters) {
     );
   };
 
-  const accountProps = { view, onChange, accounts, walletId };
+  const accountProps = { view, onChange, accounts, walletId, groupNames };
   return (
     <div ref={list} role="toolbar" aria-label={h.toolbar} className="flex min-h-9 items-center gap-4 border-t border-border py-0.5 pe-3">
       {/* The rows' gutter (box and bubble), then their columns. Narrower windows lend it to Date and Description. */}
@@ -180,7 +182,7 @@ export function ListHeader(props: ColumnFilters) {
       </div>
       <div className="flex w-36 shrink-0 items-center gap-0.5 px-3 xl:w-44">
         <SortButton {...sortProps("category")} label={h.category} />
-        {funnel("category", h.category, { className: "w-72" }, <CategoryFilter view={view} onChange={onChange} index={index} />)}
+        {funnel("category", h.category, { className: "w-72" }, <CategoryFilter value={view.categories} onChange={(categories) => onChange({ ...view, categories })} index={index} />)}
       </div>
       <div className="hidden w-32 shrink-0 items-center gap-1 lg:flex">
         <span className={cn(LABEL, filtered.account && "text-foreground")}>{h.account}</span>

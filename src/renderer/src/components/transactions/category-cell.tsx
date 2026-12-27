@@ -36,7 +36,8 @@ export function CategoryCell({
     <CategoryPicker
       index={index}
       value={row.categoryId}
-      preferKind={row.amount > 0 ? "income" : "expense"}
+      // What the others owe on Splitwise is less spending (spec 65).
+      preferKind={row.amount > 0 && !row.shared ? "income" : "expense"}
       onSelect={onCategory}
       triggerClassName={className}
     >

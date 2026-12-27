@@ -14,6 +14,7 @@ import { companyOf, isTemporaryCardLine, last4, readCardLine, standaloneNumbers,
 import { isCashWithdrawal } from "./cash-patterns";
 import { daysApart, isIsoDate, israelMonth } from "./dates";
 import { LEDGER_SQL } from "./flow";
+import { settleShared } from "./shared-match";
 import { assertIds, check, isId } from "./validate";
 
 /** A credit cycle's bank line is this close to its billing day. */
@@ -129,6 +130,8 @@ export function applyCardBills(db: Db, { keepMarks = false } = {}): CardBillStat
     update.run(...STATE_KEYS.map((k) => next[k]), line.id);
     stats.changed++;
   }
+  // Every change to the rows ends here, so Splitwise expenses look for their payments again (spec 65).
+  settleShared(db);
   return stats;
 }
 

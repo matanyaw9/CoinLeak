@@ -24,6 +24,7 @@ import { fileURLToPath } from "node:url";
 import { BACKUP_MAX_BYTES, checkBackup, openDatabase, trimRestored, writeBackup, type Db } from "@core/db";
 import { createDemoDatabase } from "@core/demo";
 import { upgradeCardBills } from "@core/ledger";
+import { refreshShared } from "@core/import";
 import { CodedError, toAppError } from "@shared/errors";
 import type { FileNotice, FileState, OldProfile, RestoreCounts, RestoreKeep } from "@shared/types";
 import { logEvent } from "./log";
@@ -251,6 +252,8 @@ export function createDocuments(deps: DocumentsDeps) {
       // version alone does not rewrite a file: it goes with the next save.
       if (changed === 0) seen = totalChanges(db);
     }
+    // spec 65: Splitwise rows count as this version counts them. A change is saved like any other.
+    refreshShared(db);
     doc?.db.close();
     const at = now().getTime();
     doc = { db, meta, conflict, seen, changedAt: at, checkedAt: at, failedAt: null };

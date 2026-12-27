@@ -36,7 +36,7 @@ describe("migration 0021 (count a dropped charge)", () => {
     migrate(db);
     const after = db.prepare("SELECT * FROM transactions ORDER BY id").all() as Record<string, unknown>[];
     expect(after.map((r) => r.gone_counted)).toEqual([0, 0]);
-    expect(after.map(({ gone_counted, ...rest }) => (void gone_counted, rest))).toEqual(before);
+    expect(after.map(({ gone_counted, moved_to, ...rest }) => (void gone_counted, void moved_to, rest))).toEqual(before);
   });
 
   it("refuses a value that is not 0 or 1", () => {

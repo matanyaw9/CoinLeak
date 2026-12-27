@@ -43,6 +43,19 @@ import {
   suggestRule,
   updateRule,
 } from "@core/rules";
+import {
+  importShared,
+  listSharedGroups,
+  matchShared,
+  previewSharedImport,
+  readSharedFile,
+  removeSharedGroup,
+  restoreSharedMatches,
+  setSharedRate,
+  setSharedTracked,
+  settleUps,
+  unmatchShared,
+} from "@core/import";
 import { getSetting, setSetting } from "@core/settings";
 import { CodedError } from "@shared/errors";
 import type { DevBuild } from "@shared/types";
@@ -250,6 +263,18 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     "cash:wallet": () => getCashWallet(getDb()),
     "transactions:addManual": (input) => addManualTransaction(getDb(), input),
     "transactions:editManual": ({ id, input }) => editManualTransaction(getDb(), id, input),
+    // spec 65
+    "shared:groups": () => listSharedGroups(getDb()),
+    "shared:read": (args) => readSharedFile(getDb(), args?.text),
+    "shared:preview": (input) => previewSharedImport(getDb(), input),
+    "shared:import": (input) => importShared(getDb(), input),
+    "shared:setRate": ({ accountId, currency, rate }) => setSharedRate(getDb(), accountId, currency, rate),
+    "shared:settleUps": () => settleUps(getDb()),
+    "shared:match": ({ id, bankId }) => matchShared(getDb(), id, bankId),
+    "shared:unmatch": ({ id }) => unmatchShared(getDb(), id),
+    "shared:setTracked": ({ ids, tracked }) => setSharedTracked(getDb(), ids, tracked),
+    "shared:restore": ({ states }) => restoreSharedMatches(getDb(), states),
+    "shared:remove": ({ accountId }) => removeSharedGroup(getDb(), accountId),
     // spec 24
     "accounts:balanceChecks": () => balanceChecks(getDb()),
     // spec 23

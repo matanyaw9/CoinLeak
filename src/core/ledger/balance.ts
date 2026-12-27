@@ -32,7 +32,7 @@ interface AccountRow {
 /** One check per bank and card account, in `listAccounts` order. */
 export function balanceChecks(db: Db): BalanceCheck[] {
   const accounts = db
-    .prepare(`SELECT id, kind FROM accounts WHERE kind <> 'cash' ORDER BY kind = 'card', provider, account_number`)
+    .prepare(`SELECT id, kind FROM accounts WHERE kind IN ('bank', 'card') ORDER BY kind = 'card', provider, account_number`)
     .all() as unknown as AccountRow[];
   return accounts.map((a) => checkAccount(db, a));
 }

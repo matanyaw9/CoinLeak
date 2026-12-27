@@ -1,7 +1,7 @@
 // Modal dialog on base-ui: a soft blurred backdrop and a rounded card that
 // fades and zooms in, styled like the app's popovers. Spec 31: Enter presses
-// OK, Ctrl+Enter presses it from a text box too, and only Ctrl+Enter presses
-// an OK that deletes. base-ui's Esc cancels.
+// OK, from a note too (Shift+Enter is a new line there), and only Ctrl+Enter
+// presses an OK that deletes. base-ui's Esc cancels.
 
 import { useRef } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";

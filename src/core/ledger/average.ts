@@ -15,7 +15,7 @@ const WINDOW_MONTHS = 12;
 /** The month of the profile's first transaction (trashed and gone rows aside), or null with none. */
 export function firstMonth(db: Db): IsoMonth | null {
   const row = db
-    .prepare(`WITH ledger AS (${LEDGER_SQL}) SELECT MIN(ledger.date) AS first FROM ledger WHERE ledger.flow NOT IN ('trashed', 'gone')`)
+    .prepare(`WITH ledger AS (${LEDGER_SQL}) SELECT MIN(ledger.day) AS first FROM ledger WHERE ledger.flow NOT IN ('trashed', 'gone')`)
     .get() as { first: IsoDate | null };
   return row.first === null ? null : row.first.slice(0, 7);
 }

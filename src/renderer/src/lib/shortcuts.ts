@@ -38,6 +38,7 @@ export type ShortcutId =
   | "deleteForGood"
   | "dialogOk"
   | "dialogSubmit"
+  | "dialogNewLine"
   | "dialogCancel"
   | "chartMonth"
   | "flowNames"
@@ -123,6 +124,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "deleteForGood", group: "trash", key: "Delete", listed: true },
   { id: "dialogOk", group: "dialogs", key: "Enter" },
   { id: "dialogSubmit", group: "dialogs", key: "Enter", mod: true },
+  { id: "dialogNewLine", group: "dialogs", listed: true, label: "Shift+Enter" },
   { id: "dialogCancel", group: "dialogs", key: "Escape" },
   // spec 38: the charts handle these keys themselves.
   { id: "chartMonth", group: "charts", listed: true, label: "← →" },
@@ -229,7 +231,7 @@ export type DialogFocus =
   | "field"
   /** A box in a form: the browser would submit the form. */
   | "form"
-  /** A multi-line box, where Enter is a new line. */
+  /** A multi-line box (a note): Shift+Enter is its new line. */
   | "multiline"
   /** The OK button itself. */
   | "ok"
@@ -249,9 +251,9 @@ export type DialogEnter = "ok" | "block" | null;
 export function dialogEnter(e: KeyPress, focus: DialogFocus, mac: boolean, destructive: boolean): DialogEnter {
   if (e.key !== "Enter" || e.isComposing) return null;
   if (isMod(e, mac) && !e.altKey && !e.shiftKey) return e.repeat ? "block" : "ok";
-  if (focus === "multiline" || focus === "control") return null;
-  if (destructive) return "block";
   const plain = !e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey;
+  if (focus === "control" || (focus === "multiline" && (destructive || !plain))) return null;
+  if (destructive) return "block";
   if (!plain || focus === "form" || focus === "ok") return null;
   return e.repeat ? "block" : "ok";
 }

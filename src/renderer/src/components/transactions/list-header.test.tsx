@@ -50,7 +50,7 @@ const index = indexCategories([category(1, "Food"), category(2, "Shopping")]);
 const accounts: Account[] = [
   { id: 7, provider: "visaCal", kind: "card", accountNumber: "4321", name: "My card", cardMode: "credit", lastSyncedAt: null },
 ];
-const accountProps = { view: view("account=7&paid=bit"), onChange: nothing, accounts, walletId: 9 };
+const accountProps = { view: view("account=7&paid=bit"), onChange: nothing, accounts, walletId: 9, groupNames: new Map([[12, "Our flat"]]) };
 const range = { from: "2026-11-01", to: "2026-11-30" };
 
 /** The names of the tick boxes in some markup, and whether each is ticked. */
@@ -95,7 +95,7 @@ describe("each column's filter holds its choices", () => {
   });
 
   it("Category: Uncategorized and the tree", () => {
-    const markup = html(<CategoryFilter view={view("category=2")} onChange={nothing} index={index} />);
+    const markup = html(<CategoryFilter value={view("category=2").categories} onChange={nothing} index={index} />);
     expect(boxes(markup)).toEqual(["Uncategorized", "Food", "x Shopping"]);
     expect(tabStops(markup)).toBe(1);
   });
@@ -104,6 +104,7 @@ describe("each column's filter holds its choices", () => {
     const markup = html(<AccountFilter {...accountProps} />);
     expect(boxes(markup)).toEqual([
       "x My card",
+      "Our flat",
       "Cash",
       "Cash",
       "x Bit",

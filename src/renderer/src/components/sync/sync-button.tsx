@@ -1,20 +1,23 @@
 // The top bar Sync button: opens a small panel with one row per provider the
 // user has (money accounts or added), Sync all (spec 63), an "Add a bank or
-// card" button, and shows who is syncing, the stage and the time so far while
+// card" button, a Splitwise spreadsheet (spec 65), and shows who is syncing, the stage and the time so far while
 // syncs run. Whether the panel and the Add picker are open lives in the sync
 // context, so other screens can open them.
 
 import { useEffect } from "react";
-import { LoaderCircle, Plus, RefreshCw } from "lucide-react";
+import { FileUp, LoaderCircle, Plus, RefreshCw, Users } from "lucide-react";
 import type { ProviderId } from "@shared/types";
 import { s } from "@/strings";
 import { useSync, useSyncElapsed } from "@/lib/sync";
-import { useAccounts } from "@/lib/hooks";
+import { formatRelative } from "@/lib/format";
+import { useAccounts, useSharedGroups } from "@/lib/hooks";
 import { useShot } from "@/lib/shot";
 import { useShortcuts } from "@/lib/use-shortcuts";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { AddProviderDialog } from "@/components/accounts/add-provider-dialog";
+import { useSharedFile } from "@/components/accounts/shared-file";
 import { syncingAccounts, visibleProviders } from "@/components/accounts/provider-groups";
 import { cn } from "@/lib/utils";
 import { ProviderSyncRow, SyncAll } from "./sync-parts";
@@ -29,6 +32,9 @@ export function SyncButton() {
   // Accounts removed from syncing keep their rows but leave this panel (spec 15).
   const syncing = syncingAccounts(accounts.data);
   const shot = useDemoShot(accounts.isSuccess);
+
+  // Its file box and dialog stay up when the panel closes.
+  const splitwise = useSharedFile();
 
   useShortcuts({ syncPanel: () => sync.setPanelOpen(true) });
 
@@ -74,10 +80,39 @@ export function SyncButton() {
             <Plus className="size-3.5" />
             {s.money.add}
           </Button>
+          <SplitwiseRow
+            onChoose={() => {
+              sync.setPanelOpen(false);
+              splitwise.choose();
+            }}
+          />
         </PopoverContent>
       </Popover>
+      {splitwise.parts}
       <AddProviderDialog shown={shown} showWhy={shot === "why"} />
     </>
+  );
+}
+
+/** Not a sync: a file the user exported. Here because both are for once in a while (spec 65). */
+function SplitwiseRow({ onChoose }: { onChoose: () => void }) {
+  const last = (useSharedGroups().data ?? []).map((g) => g.importedAt).sort().at(-1);
+  return (
+    <div className="mt-4 flex items-center gap-3 border-t border-border pt-4">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
+        <Users className="size-4" strokeWidth={1.75} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium">{s.shared.title}</p>
+        <p className="text-xs text-muted-foreground">{last ? s.shared.lastImport(formatRelative(last)) : s.shared.syncBody}</p>
+      </div>
+      <Hint label={s.shared.howTo}>
+        <Button variant="outline" size="sm" onClick={onChoose}>
+          <FileUp />
+          {s.shared.importCsv}
+        </Button>
+      </Hint>
+    </div>
   );
 }
 

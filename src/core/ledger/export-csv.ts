@@ -21,6 +21,8 @@ const HEADER = [
   "Status",
   "Ignored",
   "Card bill",
+  // Filled only when it is not the amount: the user's part of a payment shared on Splitwise (spec 65).
+  "Counts as",
 ];
 
 interface Row {
@@ -34,6 +36,7 @@ interface Row {
   status: string;
   excluded: number;
   internal: number;
+  counted: Agorot;
 }
 
 export function exportTransactionsCsv(db: Db): { text: string; rows: number } {
@@ -42,11 +45,11 @@ export function exportTransactionsCsv(db: Db): { text: string; rows: number } {
   const rows = db
     .prepare(
       `WITH ledger AS (${LEDGER_SQL})
-       SELECT date, processed_date, account_id, description, amount, category_id, note,
+       SELECT day AS date, processed_date, account_id, description, amount, category_id, note,
          CASE WHEN gone_at IS NULL THEN status ELSE 'dropped' END AS status,
-         excluded, internal
+         excluded, internal, counted
        FROM ledger WHERE flow NOT IN ('trashed', 'gone')
-       ORDER BY date DESC, id DESC`,
+       ORDER BY day DESC, id DESC`,
     )
     .all() as unknown as Row[];
   const lines = rows.map((r) => [
@@ -60,6 +63,7 @@ export function exportTransactionsCsv(db: Db): { text: string; rows: number } {
     safeText(r.status),
     r.excluded === 1 ? "yes" : "",
     r.internal === 1 ? "yes" : "",
+    r.counted === r.amount ? "" : shekels(r.counted),
   ]);
   const text = [HEADER, ...lines].map((fields) => fields.map(quote).join(",")).join(CRLF);
   return { text: `${BOM}${text}${CRLF}`, rows: rows.length };
@@ -93,6 +97,7 @@ function accountLabels(db: Db): Map<number, string> {
   return new Map(
     rows.map((a) => {
       if (a.kind === "cash") return [a.id, a.name ?? "Cash wallet"];
+      if (a.kind === "shared") return [a.id, `${a.name} (Splitwise)`];
       const name = a.name ?? (isProviderId(a.provider) ? providerInfo(a.provider).short : a.provider);
       return [a.id, `${name} ··${a.account_number.slice(-4)}`];
     }),

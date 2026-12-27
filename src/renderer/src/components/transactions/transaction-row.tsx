@@ -12,18 +12,19 @@
 // Spec 59: a dropped row the user counts anyway looks like any row, plus a chip.
 
 import { useState } from "react";
-import { ArrowLeftRight, Check, CircleDashed, Clock, EyeOff, StickyNote, Wallet, WandSparkles } from "lucide-react";
-import type { Account, Category, TransactionRow as Row } from "@shared/types";
+import { CalendarDays, ArrowLeftRight, Check, CircleDashed, Clock, EyeOff, StickyNote, Users, Wallet, WandSparkles } from "lucide-react";
+import type { Account, Category, SharedPart, TransactionRow as Row } from "@shared/types";
 import { s } from "@/strings";
 import { cn } from "@/lib/utils";
 import { type CategoryIndex } from "@/lib/categories";
-import { awaitingShekels, formatDayShort, formatForeign } from "@/lib/format";
+import { awaitingShekels, formatDayShort, formatForeign, ils } from "@/lib/format";
 import { isGone, isPossibleCardBill, type InternalChoice } from "@/lib/review";
 import { ruleChipId } from "@/lib/review-rows";
 import { useRules } from "@/lib/hooks";
 import { isMac, isMenuKey } from "@/lib/shortcuts";
 import type { RovingItem } from "@/lib/roving";
 import { Hint } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useRuleEditor } from "@/components/rules/rule-editor-provider";
 import { Money } from "@/components/common/money";
 import { AccountChip, CategoryBubble, IconBubble, lastDigits } from "@/components/common/chips";
@@ -68,6 +69,7 @@ export function TransactionRow({
   selecting,
   onToggle,
   onCategory,
+  onTracked,
   review,
   menu,
   menuOpen,
@@ -88,6 +90,8 @@ export function TransactionRow({
   selecting: boolean;
   onToggle: (id: number, range: boolean) => void;
   onCategory: (row: Row, category: Category | null) => void;
+  /** spec 65: whether CoinLeak has the payment of this Splitwise expense. */
+  onTracked: (row: Row, tracked: boolean) => void;
   review: RowReview;
   /** The row menu's entries, built when it opens. */
   menu: () => RowMenuModel;
@@ -113,6 +117,8 @@ export function TransactionRow({
   const gone = isGone(row);
   const counted = row.flow !== "internal" && row.flow !== "excluded" && !gone;
   const moneyIn = row.amount > 0;
+  // Spec 65: a payment matched to a shared expense shows what it counts as; the line below says the whole.
+  const shownAmount = row.match?.kind === "expense" ? row.counted : row.amount;
   const askCardBill = isPossibleCardBill(row);
   const askGone = gone && review.reviewing && !review.kept;
   const abroad = awaitingShekels(row);
@@ -226,10 +232,10 @@ export function TransactionRow({
                 </Hint>
               )}
               {gone && (
-                <Hint label={s.review.goneHint}>
+                <Hint label={row.shared ? s.shared.goneHint : s.review.goneHint}>
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                     <CircleDashed className="size-3" strokeWidth={2.25} />
-                    {s.review.goneChip}
+                    {row.shared ? s.shared.goneChip : s.review.goneChip}
                   </span>
                 </Hint>
               )}
@@ -245,6 +251,14 @@ export function TransactionRow({
                 <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums">
                   {s.transactions.installment(row.installment.number, row.installment.total)}
                 </span>
+              )}
+              {row.originalDate !== null && (
+                <Hint label={s.moveDate.chipHint}>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    <CalendarDays className="size-3" strokeWidth={2.25} />
+                    {s.moveDate.chip(formatDayShort(row.originalDate))}
+                  </span>
+                </Hint>
               )}
               {chipRule !== null && <RuleChip ruleId={chipRule} />}
             </div>
@@ -266,12 +280,33 @@ export function TransactionRow({
                   {(row.memo || (row.originalAmount != null && row.originalCurrency && !abroad)) && <span>·</span>}
                 </>
               )}
+              {row.shared?.kind === "expense" && (
+                <span className="flex min-w-0 items-center gap-1 whitespace-nowrap">
+                  {(showDate || row.note) && <span>·</span>}
+                  <WhoButton shared={row.shared} />
+                </span>
+              )}
+              {row.shared?.tracked != null && !gone && (
+                <TrackedSwitch on={row.shared.tracked} onChange={(tracked) => onTracked(row, tracked)} />
+              )}
+              {row.match && (
+                <Hint label={s.shared.matchedHint(row.match.group, formatDayShort(row.match.date))}>
+                  <span className="flex min-w-0 shrink items-center gap-1 text-foreground/65">
+                    {(showDate || row.note) && <span>·</span>}
+                    <Users className="size-3 shrink-0" strokeWidth={2} />
+                    <span dir="auto" className="truncate">
+                      {row.match.kind === "payment" ? s.shared.matchedSettleUp(row.match.group) : row.match.description}
+                    </span>
+                    {row.memo && <span>·</span>}
+                  </span>
+                </Hint>
+              )}
               {row.memo && (
                 <span dir="auto" className="truncate">
                   {row.memo}
                 </span>
               )}
-              {row.originalAmount != null && row.originalCurrency && !abroad && (
+              {!row.shared && row.originalAmount != null && row.originalCurrency && !abroad && (
                 <>
                   {row.memo && <span>·</span>}
                   <span className="shrink-0">{s.transactions.foreign(formatForeign(row.originalAmount, row.originalCurrency))}</span>
@@ -281,7 +316,11 @@ export function TransactionRow({
           </div>
 
           <div className="w-36 shrink-0 xl:w-44">
-            {row.flow === "internal" ? (
+            {row.flow === "internal" && (row.shared || row.match) ? (
+              <Hint label={notCounted(row).hint}>
+                <span className="block truncate px-3 text-sm text-muted-foreground">{notCounted(row).label}</span>
+              </Hint>
+            ) : row.flow === "internal" ? (
               <InternalMenu row={row} paysCard={paysCard} busy={review.busy} onAnswer={(internal) => review.onAnswer(row, internal)} />
             ) : gone ? (
               <span className="block truncate px-3 text-sm text-muted-foreground">{s.review.goneColumn}</span>
@@ -298,7 +337,7 @@ export function TransactionRow({
           </div>
 
           <div className="hidden w-32 shrink-0 flex-col items-start gap-1 lg:flex">
-            {row.source === "manual" ? <CashChip /> : <AccountChip account={account} />}
+            {row.shared ? <SharedChip group={row.shared.group} /> : row.source === "manual" ? <CashChip /> : <AccountChip account={account} />}
             {showsPaidWith(row) && <PaidWithChip row={row} />}
           </div>
 
@@ -309,16 +348,16 @@ export function TransactionRow({
                   {row.originalAmount > 0 && "+"}
                   {formatForeign(row.originalAmount, row.originalCurrency)}
                 </span>
-                <Hint label={s.transactions.awaitingShekelsHint} side="left">
+                <Hint label={row.shared ? s.shared.needsRateHint : s.transactions.awaitingShekelsHint} side="left">
                   <span className="text-end text-[11px] leading-tight text-balance text-muted-foreground">
-                    {s.transactions.awaitingShekels}
+                    {row.shared ? s.shared.needsRate : s.transactions.awaitingShekels}
                   </span>
                 </Hint>
               </>
             ) : (
               <>
                 <Money
-                  amount={moneyIn ? row.amount : -row.amount}
+                  amount={Math.abs(shownAmount)}
                   // Between my pockets is not counted as income or spending: no "+" for it (owner, 2026-12-06).
                   sign={moneyIn && row.flow !== "transfer"}
                   className={cn(
@@ -348,6 +387,7 @@ export function TransactionRow({
               <CardBillPrompt row={row} paysCard={paysCard} busy={review.busy} onAnswer={(internal) => review.onAnswer(row, internal)} />
             ) : (
               <GonePrompt
+                title={row.shared ? s.shared.goneTitle : s.review.goneTitle}
                 busy={review.busy}
                 onCount={() => review.onCount(row)}
                 onDelete={() => review.onDelete(row)}
@@ -383,6 +423,122 @@ function RuleChip({ ruleId }: { ruleId: number }) {
   );
 }
 
+/** Spec 65: why a Splitwise row, or the bank line of a settle-up, counts as nothing. */
+function notCounted(row: Row): { label: string; hint: string } {
+  if (row.match) return { label: s.shared.isPayback, hint: s.shared.settleUpHint };
+  if (row.shared?.kind === "payment") return { label: s.shared.settleUp, hint: s.shared.settleUpHint };
+  return { label: s.shared.old, hint: s.shared.oldHint };
+}
+
+/** Spec 65: the user's part of the expense, in its own currency. */
+function sharedPart({ net, cost, currency, paid, share, who }: NonNullable<Row["shared"]>): string {
+  if (net > 0 && (paid === null || share === null)) return s.shared.severalPaid(formatForeign(cost, currency));
+  if (paid !== null && share !== null && net > 0) return s.shared.paidPart(formatForeign(paid, currency), formatForeign(share, currency));
+  const [mine, whole] = [formatForeign(-net, currency), formatForeign(cost, currency)];
+  if (who === null) return s.shared.share(mine, whole);
+  const payer = who.paid.length === 1 ? who.paid[0]?.name : null;
+  if (!payer) return s.shared.othersPaid(whole, mine);
+  // Splitwise has full names; the line has room for the first.
+  const name = `\u2068${payer.split(" ")[0] ?? payer}\u2069`;
+  return -net === cost ? s.shared.otherPaidAllYours(name, whole) : s.shared.otherPaid(name, whole, mine);
+}
+
+/** Spec 65: the line above; pointing at it or pressing it shows everyone who paid and everyone it was for. */
+function WhoButton({ shared }: { shared: NonNullable<Row["shared"]> }) {
+  const text = sharedPart(shared);
+  if (shared.who === null) return text;
+  return (
+    <Popover>
+      <PopoverTrigger
+        openOnHover
+        delay={250}
+        className="min-w-0 truncate rounded-sm underline decoration-muted-foreground/50 decoration-dotted underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-[popup-open]:text-foreground"
+      >
+        {text}
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-64 space-y-2.5 text-sm">
+        <Parts title={s.shared.whoPaid} parts={shared.who.paid} currency={shared.currency} />
+        <Parts title={s.shared.whoFor} parts={shared.who.shares} currency={shared.currency} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function Parts({ title, parts, currency }: { title: string; parts: SharedPart[]; currency: string }) {
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">{title}</p>
+      <ul className="mt-0.5 space-y-0.5">
+        {parts.map((p, i) => (
+          <li key={i} className="flex items-baseline justify-between gap-3">
+            <bdi className={cn("min-w-0 truncate", p.name === null && "font-medium")}>{p.name ?? s.shared.you}</bdi>
+            {p.amount === null ? (
+              <span className="shrink-0 text-xs text-muted-foreground">{s.shared.partUnknown}</span>
+            ) : (
+              <span className="num shrink-0" dir="ltr">
+                {formatForeign(p.amount, currency)}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Spec 65: "Payment tracked by CoinLeak", on the row of an expense the user paid. */
+function TrackedSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const why = s.shared.trackedWhy;
+  return (
+    <Hint
+      label={
+        <span className="block max-w-72 space-y-1 text-pretty">
+          <span className="block font-medium">{s.shared.tracked}</span>
+          <span className="block">{why.story}</span>
+          <span className="block">{why.on}</span>
+          <span className="block">{why.off}</span>
+        </span>
+      }
+    >
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={s.shared.tracked}
+        onClick={() => onChange(!on)}
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-1.5 py-0.5 text-foreground/75 transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        <span className={cn("flex h-3 w-5 items-center rounded-full p-0.5 transition-colors", on ? "justify-end bg-primary" : "justify-start bg-foreground/25")}>
+          <span className="size-2 rounded-full bg-background" />
+        </span>
+        <span aria-hidden className="2xl:hidden">
+          {s.shared.trackedShort}
+        </span>
+        <span aria-hidden className="hidden 2xl:inline">
+          {s.shared.tracked}
+        </span>
+      </button>
+    </Hint>
+  );
+}
+
+/** Spec 65: in the account column for rows of a Splitwise group. */
+function SharedChip({ group }: { group: string }) {
+  return (
+    <span
+      title={`Splitwise · ${group}`}
+      className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-secondary/70 py-0.5 ps-1 pe-2 text-xs text-secondary-foreground/80"
+    >
+      <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+        <Users className="size-2.5" strokeWidth={2.5} />
+      </span>
+      <span dir="auto" className="truncate">
+        {group}
+      </span>
+    </span>
+  );
+}
+
 /** spec 20: in the account column for rows typed into the cash wallet. */
 function CashChip() {
   return (
@@ -401,15 +557,22 @@ function CashChip() {
 function Reason({ row, paysCard }: { row: Row; paysCard?: Account }) {
   const r = s.transactions.reason;
   if (row.movedToCash) return <ReasonChip label={s.cash.movedChip} hint={s.cash.movedHint} />;
+  // The category column already says why.
+  if (row.flow === "internal" && (row.shared || row.match)) return null;
   if (row.flow === "internal") {
     const label = paysCard ? r.paysCard(s.providers[paysCard.provider].short, lastDigits(paysCard)) : r.internal;
     return <ReasonChip label={label} hint={r.internalHint} />;
+  }
+  if (row.match?.kind === "expense" && row.flow !== "excluded") {
+    return <span className="text-end text-[11px] leading-tight text-muted-foreground">{s.shared.shareOf(ils(Math.abs(row.amount)))}</span>;
   }
   if (row.flow === "excluded") return <ReasonChip label={r.excluded} hint={r.excludedHint} />;
   if (isPossibleCardBill(row)) {
     const label = paysCard ? r.possibleCardBillFor(s.providers[paysCard.provider].short, lastDigits(paysCard)) : r.possibleCardBill;
     return <ReasonChip label={label} hint={r.possibleCardBillHint} warn />;
   }
+  if (row.shared?.tracked === false && row.shared.share === null) return <ReasonChip label={s.shared.noShare} hint={s.shared.noShareHint} />;
+  if (row.flow === "refund" && row.shared) return <span className="text-[11px] text-status-on-track">{s.shared.less}</span>;
   if (row.flow === "refund") return <span className="text-[11px] text-status-on-track">{r.refund}</span>;
   return null;
 }

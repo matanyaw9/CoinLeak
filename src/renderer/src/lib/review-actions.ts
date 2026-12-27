@@ -7,13 +7,14 @@
 import { useSyncExternalStore } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { Account, CardMode, TransactionRow } from "@shared/types";
+import type { IsoDate, Account, CardMode, SharedMatchInfo, SharedSettleUp, TransactionRow } from "@shared/types";
 import { s } from "@/strings";
 import { showFailure } from "@/lib/failure";
 import { call } from "./api";
+import { formatDateNumeric } from "./format";
 import { refreshLedger } from "./query-keys";
 import { answerCardBill, deleteGone, setGoneCounted, switchCardMode, type InternalChoice } from "./review";
-import { restoreRows, setIgnored, trashRows } from "./review-rows";
+import { markPayback, moveToDay, restoreRows, setIgnored, setTracked, trashRows, unmatch } from "./review-rows";
 
 const failed = (e: unknown) => showFailure(e, s.errors.failed.update);
 
@@ -100,7 +101,8 @@ export function useReviewActions() {
 
 // ---- Row menu and Trash (spec 11): every change toasts with Undo ----
 
-type Undoable = { updated: number; undo: () => Promise<unknown> };
+/** `instead` replaces the usual message when it would not be true. */
+type Undoable = { updated: number; undo: () => Promise<unknown>; instead?: string };
 
 export function useRowActions() {
   const client = useQueryClient();
@@ -108,9 +110,9 @@ export function useRowActions() {
 
   const run = useMutation({
     mutationFn: ({ act }: { act: () => Promise<Undoable>; title: (n: number) => string; description?: string }) => act(),
-    onSuccess: ({ updated, undo }, { title, description }) => {
+    onSuccess: ({ updated, undo, instead }, { title, description }) => {
       if (updated === 0) return;
-      toast.success(title(updated), {
+      toast.success(instead ?? title(updated), {
         description,
         action: {
           label: s.review.undo,
@@ -154,6 +156,21 @@ export function useRowActions() {
         { act: () => setIgnored(rows, excluded), title: excluded ? s.rowMenu.ignored : s.rowMenu.counted },
         { onSuccess: after },
       ),
+    // spec 66: the bank's own date is kept, so a sync does not bring the row again.
+    moveToDay: (row: TransactionRow, date: IsoDate | null) => {
+      const day = formatDateNumeric(date ?? row.originalDate ?? row.date);
+      run.mutate({ act: () => moveToDay(row, date), title: () => s.moveDate.moved(day) });
+    },
+    // spec 65: Splitwise rows.
+    setTracked: (rows: TransactionRow[], tracked: boolean, after?: () => void) =>
+      run.mutate(
+        { act: () => setTracked(rows, tracked), title: tracked ? s.shared.trackedToast : s.shared.untrackedToast },
+        { onSuccess: after },
+      ),
+    markPayback: (row: TransactionRow, settleUp: SharedSettleUp) =>
+      run.mutate({ act: () => markPayback(row, settleUp), title: () => s.shared.paybackToast }),
+    unmatch: (match: SharedMatchInfo) =>
+      run.mutate({ act: () => unmatch(match.id), title: () => (match.kind === "payment" ? s.shared.notPaybackToast : s.shared.unmatchToast) }),
     // spec 59: rows the bank dropped, counted anyway or not.
     setGoneCounted: (rows: TransactionRow[], counted: boolean, after?: () => void) =>
       run.mutate(

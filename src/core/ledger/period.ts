@@ -145,11 +145,11 @@ export function totals(db: Db, from: IsoDate, until: IsoDate): Totals {
   return db
     .prepare(
       `${WITH_LEDGER} SELECT
-         COALESCE(SUM(CASE WHEN ledger.flow = 'income' THEN ledger.amount END), 0) AS income,
-         COALESCE(-SUM(CASE WHEN ledger.flow IN ${SPENDING_FLOWS_SQL} THEN ledger.amount END), 0) AS spending,
-         COALESCE(-SUM(CASE WHEN ledger.flow = 'transfer' THEN ledger.amount END), 0) AS transfers,
+         COALESCE(SUM(CASE WHEN ledger.flow = 'income' THEN ledger.counted END), 0) AS income,
+         COALESCE(-SUM(CASE WHEN ledger.flow IN ${SPENDING_FLOWS_SQL} THEN ledger.counted END), 0) AS spending,
+         COALESCE(-SUM(CASE WHEN ledger.flow = 'transfer' THEN ledger.counted END), 0) AS transfers,
          COALESCE(SUM(${NEEDS_REVIEW_SQL}), 0) AS needsReview
-       FROM ledger WHERE ledger.date >= ? AND ledger.date < ?`,
+       FROM ledger WHERE ledger.day >= ? AND ledger.day < ?`,
     )
     .get(from, until) as unknown as Totals;
 }
@@ -160,9 +160,9 @@ export function spendingByCategory(db: Db, from: IsoDate, until: IsoDate, match?
   const w = whereSql(match);
   return db
     .prepare(
-      `${WITH_LEDGER} SELECT ledger.category_id AS categoryId, -SUM(ledger.amount) AS spent, COUNT(*) AS count
+      `${WITH_LEDGER} SELECT ledger.category_id AS categoryId, -SUM(ledger.counted) AS spent, COUNT(*) AS count
        FROM ledger
-       WHERE ledger.date >= ? AND ledger.date < ? AND ledger.flow IN ${SPENDING_FLOWS_SQL}${w.sql}
+       WHERE ledger.day >= ? AND ledger.day < ? AND ledger.flow IN ${SPENDING_FLOWS_SQL}${w.sql}
        GROUP BY ledger.category_id
        ORDER BY spent DESC, ledger.category_id IS NULL, ledger.category_id`,
     )
@@ -175,9 +175,9 @@ export function spendingByParent(db: Db, from: IsoDate, until: IsoDate): Categor
   return db
     .prepare(
       `${WITH_LEDGER} SELECT ledger.category_root_id AS categoryId,
-         -SUM(ledger.amount) AS spent, COUNT(*) AS count
+         -SUM(ledger.counted) AS spent, COUNT(*) AS count
        FROM ledger
-       WHERE ledger.date >= ? AND ledger.date < ? AND ledger.flow IN ${SPENDING_FLOWS_SQL}
+       WHERE ledger.day >= ? AND ledger.day < ? AND ledger.flow IN ${SPENDING_FLOWS_SQL}
        GROUP BY 1
        ORDER BY spent DESC, categoryId IS NULL, categoryId`,
     )
@@ -194,8 +194,8 @@ export function spendingUnder(db: Db, from: IsoDate, until: IsoDate): PeriodSumm
   return db
     .prepare(
       `${WITH_LEDGER}, spent AS (
-         SELECT ledger.category_id, ledger.category_parent_id, ledger.category_grandparent_id, ledger.amount FROM ledger
-         WHERE ledger.date >= ? AND ledger.date < ? AND ledger.flow IN ${SPENDING_FLOWS_SQL}
+         SELECT ledger.category_id, ledger.category_parent_id, ledger.category_grandparent_id, ledger.counted AS amount FROM ledger
+         WHERE ledger.day >= ? AND ledger.day < ? AND ledger.flow IN ${SPENDING_FLOWS_SQL}
        )
        SELECT id AS categoryId, -SUM(amount) AS spent, COUNT(*) AS count FROM (
                    SELECT category_id AS id, amount FROM spent
@@ -225,9 +225,9 @@ export function spendingByChild(db: Db, from: IsoDate, until: IsoDate, categoryI
            WHEN ledger.category_parent_id = ? THEN ledger.category_id
            ELSE ledger.category_parent_id
          END AS categoryId,
-         -SUM(ledger.amount) AS spent, COUNT(*) AS count
+         -SUM(ledger.counted) AS spent, COUNT(*) AS count
        FROM ledger
-       WHERE ledger.date >= ? AND ledger.date < ? AND ledger.flow IN ${SPENDING_FLOWS_SQL}${w.sql}
+       WHERE ledger.day >= ? AND ledger.day < ? AND ledger.flow IN ${SPENDING_FLOWS_SQL}${w.sql}
        GROUP BY 1
        ORDER BY spent DESC, categoryId`,
     )
@@ -240,9 +240,9 @@ function spentByDate(db: Db, range: DateRange, match: Match): { date: IsoDate; s
   const w = whereSql(match);
   return db
     .prepare(
-      `${WITH_LEDGER} SELECT ledger.date AS date, -SUM(ledger.amount) AS spent FROM ledger
-       WHERE ledger.date >= ? AND ledger.date <= ? AND ledger.flow IN ${SPENDING_FLOWS_SQL}${w.sql}
-       GROUP BY ledger.date ORDER BY ledger.date`,
+      `${WITH_LEDGER} SELECT ledger.day AS date, -SUM(ledger.counted) AS spent FROM ledger
+       WHERE ledger.day >= ? AND ledger.day <= ? AND ledger.flow IN ${SPENDING_FLOWS_SQL}${w.sql}
+       GROUP BY ledger.day ORDER BY ledger.day`,
     )
     .all(range.from, range.to, ...w.params) as { date: IsoDate; spent: Agorot }[];
 }

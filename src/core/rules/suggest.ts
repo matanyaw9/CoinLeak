@@ -2,6 +2,8 @@
 // common description prefix (the full text for one row), plus the account
 // and amount span they share as further conditions, and their shared
 // category. The window shows the account and amount off until opted in.
+// Splitwise names are typed by hand ("Gardener May"), so there it is `contains`
+// on the main word (spec 65).
 
 import type { RuleCondition, RuleInput } from "@shared/types";
 import type { Db } from "../db";
@@ -10,6 +12,7 @@ import { cleanText } from "./match";
 
 interface PickedRow {
   account_id: number;
+  by_hand: number;
   amount: number;
   description: string;
   category_id: number | null;
@@ -20,17 +23,19 @@ export function suggestRule(db: Db, ids: number[]): RuleInput {
   assertIds(ids);
   const rows = db
     .prepare(
-      `SELECT account_id, amount, description, category_id FROM transactions
-       WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id`,
+      `SELECT account_id, amount, description, category_id, id IN (SELECT transaction_id FROM shared_expenses) AS by_hand
+       FROM transactions WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id`,
     )
     .all(JSON.stringify(ids)) as unknown as PickedRow[];
   check(rows.length > 0);
 
-  const text = commonPrefix(rows.map((r) => cleanText(r.description)));
+  const names = rows.map((r) => cleanText(r.description));
+  const word = rows.every((r) => r.by_hand === 1) ? mainWord(names) : null;
+  const text = word ?? commonPrefix(names);
   const sizes = rows.map((r) => Math.abs(r.amount));
   const accountId = shared(rows.map((r) => r.account_id));
   // No direction condition, so the merchant's refunds get the same category.
-  const conditions: RuleCondition[] = [{ kind: "text", field: "description", mode: "starts_with", values: [text] }];
+  const conditions: RuleCondition[] = [{ kind: "text", field: "description", mode: word === null ? "starts_with" : "contains", values: [text] }];
   if (accountId !== null) conditions.push({ kind: "account", accountId });
   conditions.push({ kind: "amount", min: Math.min(...sizes), max: Math.max(...sizes) });
   return {
@@ -41,6 +46,19 @@ export function suggestRule(db: Db, ids: number[]): RuleInput {
     setCategoryId: shared(rows.map((r) => r.category_id)),
     setExcluded: null,
   };
+}
+
+/** Words that say nothing alone, and those that change from one bill to the next. */
+const NOT_MAIN = new Set(
+  "the for and with from our new jan january feb february mar march apr april may jun june jul july aug august sep sept september oct october nov november dec december".split(" "),
+);
+
+/** The first word of the first name that every name has: "Gardener May + June" gives "Gardener". Null with none. */
+export function mainWord(names: string[]): string | null {
+  const wordsOf = (name: string) => name.match(/[\p{L}\p{M}'"\u05F3\u05F4]{3,}/gu) ?? [];
+  const lists = names.map((n) => wordsOf(n).map((w) => w.toLowerCase()));
+  const main = wordsOf(names[0] ?? "").find((w) => !NOT_MAIN.has(w.toLowerCase()) && lists.every((l) => l.includes(w.toLowerCase())));
+  return main ?? null;
 }
 
 /**

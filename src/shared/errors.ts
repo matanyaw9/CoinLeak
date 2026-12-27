@@ -22,6 +22,8 @@ export const ERROR_MESSAGES = {
   BACKUP_DAMAGED: "The file is damaged.",
   FILE_NOT_SAVED: "Could not save the file there. Try another folder.",
   FILE_NOT_READ: "Could not read that file.",
+  // spec 65
+  FILE_NOT_SPLITWISE: "This is not a Splitwise group export, or it is damaged. Export it again from the Splitwise website.",
   // spec 51: in-app updates
   UPDATE_FAILED: "Could not get the update. Try again later, or download it from the Releases page.",
   // spec 56: no sync while the file waits for a choice

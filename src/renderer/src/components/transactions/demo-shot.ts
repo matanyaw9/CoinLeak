@@ -70,6 +70,9 @@ export function useDemoShot(
         if (shot === "dropped-menu") setMenuRow(dropped.id);
         if (shot === "dropped-counted") aids.countDropped(dropped);
       }
+      // spec 65: `shared-match` scrolls to a payment matched to Splitwise.
+      const matched = shot === "shared-match" ? rows.find((r) => r.match) : undefined;
+      if (matched) document.querySelector(`[data-row-id="${matched.id}"]`)?.scrollIntoView({ block: "center" });
       // spec 34: the first row's category picker, open with a search typed.
       if (shot.startsWith("pick-")) openFirstPicker(shot.slice("pick-".length));
     }, 400);

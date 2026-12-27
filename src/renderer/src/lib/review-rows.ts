@@ -2,7 +2,8 @@
 // each returning its Undo. Plus when to offer a rule after a hand
 // categorization, and when a row shows its rule chip. No React here.
 
-import type { Category, RuleInput, TransactionRow } from "@shared/types";
+import type { IsoDate, Category, RuleInput, SharedMatchState, SharedSettleUp, TransactionRow } from "@shared/types";
+import { s } from "@/strings";
 import { call } from "./api";
 
 /** The clicked row, or the whole selection when the clicked row is in it. */
@@ -55,12 +56,43 @@ const offered = new Set<string>();
 
 const merchantKey = (description: string): string => description.replace(/\s+/g, " ").trim().toLowerCase();
 
+/** Spec 66: puts a row on another day, or back on the bank's with null. Resolves to its undo. */
+export async function moveToDay(row: TransactionRow, date: IsoDate | null): Promise<{ updated: number; undo: () => Promise<unknown> }> {
+  const put = (day: IsoDate | null) => call("transactions:update", { ids: [row.id], patch: { date: day } });
+  const { updated } = await put(date);
+  return { updated, undo: () => put(row.originalDate === null ? null : row.date) };
+}
+
+// ---- Splitwise rows (spec 65) ----
+
+const undoShared = (states: SharedMatchState[]) => () => call("shared:restore", { states });
+
+/** Whether CoinLeak has the payments of these expenses. */
+export async function setTracked(rows: TransactionRow[], tracked: boolean): Promise<{ updated: number; undo: () => Promise<unknown>; instead?: string }> {
+  const { before, beforeHistory } = await call("shared:setTracked", { ids: rows.map((r) => r.id), tracked });
+  const allOld = tracked && beforeHistory === before.length;
+  return { updated: before.length, undo: undoShared(before), ...(allOld && { instead: s.shared.trackedOldToast }) };
+}
+
+export async function markPayback(row: TransactionRow, settleUp: SharedSettleUp): Promise<{ updated: number; undo: () => Promise<unknown> }> {
+  const { before } = await call("shared:match", { id: settleUp.id, bankId: row.id });
+  return { updated: 1, undo: undoShared(before) };
+}
+
+export async function unmatch(id: number): Promise<{ updated: number; undo: () => Promise<unknown> }> {
+  const { before } = await call("shared:unmatch", { id });
+  return { updated: 1, undo: undoShared(before) };
+}
+
+/** What sorting a row by hand needs to know of it. */
+export type SortedRow = Pick<TransactionRow, "id" | "description" | "categoryId" | "categorySource" | "shared">;
+
 /**
  * True once per merchant per window session, and only for a row the user
  * sorted by hand into a category: not when a rule had sorted it, and not
  * when the category was cleared. Remembers the merchant when it says yes.
  */
-export function shouldOfferRule(row: TransactionRow, category: Category | null): boolean {
+export function shouldOfferRule(row: SortedRow, category: Category | null): boolean {
   if (!category || row.categorySource === "rule" || row.categoryId === category.id) return false;
   const key = merchantKey(row.description);
   if (!key || offered.has(key)) return false;
