@@ -153,7 +153,8 @@ ten-thousandths and each row is rounded to the agora once.
    since a payment CoinLeak does not track would make that too much. When Splitwise's own balance is another number, it says
    that one too and why. The reasons are behind small info points (`InfoPoint`). Then **Import**.
 
-Start date: the oldest bank or card row in the file. With none, ask for a day.
+Start date: the oldest bank or card row in the file. With none, ask for a day; the next
+import starts from that day, and another one can be chosen.
 
 ### Importing again
 
@@ -173,7 +174,9 @@ An export is always the whole group, so it is compared with what is here:
 - The group is known by its rows, not by the file's name: when at least half of a
   group's rows are in the file, its name and the user's column are filled in
   (`SharedFile.known`). Importing it under another name is refused, since every
-  expense would count twice (`alreadyIn`).
+  expense would count twice (`alreadyIn`). When the user's name is not in the file, they
+  may have changed it on Splitwise, so each person's numbers are compared instead.
+- A currency that left the group is owed nothing, and goes once no row needs its rate.
 - A file made before the last one imported is refused (`older`,
   `shared_groups.exported_on`), since it would take newer expenses out.
 - A row the user emptied from Trash does not come back.
@@ -235,7 +238,9 @@ the troubleshooting report. A `shared` account never shows a Sync button.
   settle-ups that went the same way, the same amount first (`paybacksFor`). The amounts
   may differ.
 - **Not a Splitwise payback** undoes it, and that settle-up is not linked by itself again
-  (`matching = 'ask'`).
+  (`matching = 'ask'`), nor is that line to another one (`shared_freed`, migration 0027).
+- **An edit can end a link**: when the money now goes the other way, or, for a link
+  CoinLeak made (`shared_links.by_hand` 0), when the amounts no longer agree.
 - One with no bank line is listed under "not counted".
 - `import/shared-links.ts` holds these decisions; each returns the states before it, and
   `shared:restore` puts them back.

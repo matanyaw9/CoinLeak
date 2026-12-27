@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { ScrapedTransaction, SharedImportInput, TransactionRow } from "@shared/types";
 import type { Db } from "../db";
 import {
+  addManualTransaction,
   createCategory,
+  editManualTransaction,
   emptyTrash,
   exportTransactionsCsv,
   ingest,
@@ -279,6 +281,45 @@ describe("paybacks", () => {
     expect(() => matchShared(db, id, idOf(db, "BIT"))).toThrow();
     restoreSharedMatches(db, before);
     expect(find(db, "BIT")).toMatchObject({ flow: "income", counted: 35_000 });
+  });
+
+  it("a line the user frees does not go to the next settle-up that fits, and Undo puts everything back", () => {
+    const db = dbWith(pay("2026-02-10", 40_000, "BIT"));
+    load(db, [line("2026-02-01", "Dinner", 1600, 800), settled("2026-02-09", 400), settled("2026-02-11", 400)]);
+    const first = settleUps(db).find((s) => s.date === "2026-02-09")?.id as number;
+    matchShared(db, first, idOf(db, "BIT"));
+    const before = snapshot(db);
+    const undo = unmatchShared(db, first).before;
+    expect(find(db, "BIT")).toMatchObject({ flow: "income", counted: 40_000 });
+    expect(find(db, "BIT")?.match).toBeUndefined();
+    refreshShared(db);
+    expect(income(db)).toBe(40_000);
+    restoreSharedMatches(db, undo);
+    expect(find(db, "BIT")?.match?.id).toBe(first);
+    expect(snapshot(db)).toEqual(before);
+  });
+
+  it("a link ends when an edit makes the money go the other way, or no longer fit one CoinLeak made itself", () => {
+    const lines = [line("2026-02-01", "Dinner", 1600, 800), settled("2026-02-10", 400)];
+    const cash = (amount: number, description: string) => ({ date: "2026-02-10", amount, description, categoryId: null, note: null });
+    for (const amount of [-5_000, 35_000]) {
+      const db = dbWith();
+      const { id } = addManualTransaction(db, cash(40_000, "Cash back"), NOW);
+      load(db, lines);
+      expect(find(db, "Cash back")).toMatchObject({ flow: "internal", counted: 0 });
+      editManualTransaction(db, id, cash(amount, "Vegetables"), NOW);
+      expect(find(db, "Vegetables")).toMatchObject({ amount, counted: amount });
+      expect(find(db, "Vegetables")?.match).toBeUndefined();
+    }
+    // The user's own choice may be of another amount, but not of money the other way.
+    const db = dbWith();
+    const { id } = addManualTransaction(db, cash(35_000, "Cash back"), NOW);
+    load(db, lines);
+    matchShared(db, settleUps(db)[0]?.id as number, id);
+    editManualTransaction(db, id, cash(34_000, "Cash back"), NOW);
+    expect(find(db, "Cash back")?.counted).toBe(0);
+    editManualTransaction(db, id, cash(-34_000, "Cash back"), NOW);
+    expect(find(db, "Cash back")?.counted).toBe(-34_000);
   });
 
   it("one the user took apart stays apart, and Undo of that links it again", () => {

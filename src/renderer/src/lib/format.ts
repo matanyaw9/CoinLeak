@@ -77,6 +77,8 @@ export function awaitingShekels(row: TransactionRow): row is TransactionRow & { 
     (row.status === "pending" || row.shared?.kind === "expense") &&
     row.amount === 0 &&
     row.originalAmount != null &&
+    // Nothing to convert, such as a shared expense whose share is not known.
+    row.originalAmount !== 0 &&
     row.originalCurrency != null &&
     row.originalCurrency.toUpperCase() !== "ILS"
   );

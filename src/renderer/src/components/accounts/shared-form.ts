@@ -48,7 +48,7 @@ export function startForm(file: SharedFile, fileName: string, groups: SharedGrou
   return {
     me,
     group,
-    startDate: "",
+    startDate: file.bankStart === null ? (known?.startDate ?? "") : "",
     categories: Object.fromEntries(file.categories.map((c) => [c.name, c.categoryId])),
     rates: Object.fromEntries(file.currencies.map((c) => [c.currency, rateText(rateOf(c.currency))])),
   };
