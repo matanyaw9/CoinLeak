@@ -1,10 +1,10 @@
 # Spec 65: Shared expenses from Splitwise (F95)
 
-Status: built 2026-12-26, merged into `dev` 2026-12-27; owner to test. Part C is not built.
+Status: built 2026-12-26, merged into `dev` and tested by the owner 2026-12-27. Part C is not built.
 An earlier version had a page where the user matched every expense by hand. It was
 replaced the same day, since nearly every payment is on a tracked card and going over
-them one by one was too much work. The git tag `splitwise-tab` keeps it. No migration was
-added since, so both versions open the same files.
+them one by one was too much work. The git tag `splitwise-tab` keeps it; it cannot open a
+file that has run migration 0027.
 
 People who share bills see wrong numbers: the one who paid sees the whole
 bill as spending, the others see nothing, and being paid back looks like
@@ -168,8 +168,8 @@ An export is always the whole group, so it is compared with what is here:
   place; its note, hand-set category and match stay.
 - Here but not in the file: gone (`gone_at`), in Needs review, as for a
   dropped card charge. Never deleted silently.
-- **Files overlap by design.** An export holds all of the group's past (one real file
-  went back 28 months), so next month's has everything from this month's too. Same
+- **Files overlap by design.** An export holds all of the group's past (which can be
+  years), so next month's has everything from this month's too. Same
   rows are recognised one by one and only the new ones are added.
 - The group is known by its rows, not by the file's name: when at least half of a
   group's rows are in the file, its name and the user's column are filled in
