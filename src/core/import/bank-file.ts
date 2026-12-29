@@ -250,13 +250,13 @@ function accountOf(db: Db, target: ImportTarget, at: string): { id: number; made
     check(known.kind === kind);
     return { id: known.id, made: false };
   }
-  // An unknown bank has nothing to sync with.
+  // An "other" bank is stored like any account: no provider list shows it, and no sync asks for it.
   const { lastInsertRowid } = db
     .prepare(
-      `INSERT INTO accounts (provider, kind, account_number, name, card_mode, created_at, sync_enabled)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO accounts (provider, kind, account_number, name, card_mode, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
     )
-    .run(provider, kind, digits, title, kind === "card" ? "credit" : null, at, provider === "other" ? 0 : 1);
+    .run(provider, kind, digits, title, kind === "card" ? "credit" : null, at);
   return { id: Number(lastInsertRowid), made: true };
 }
 

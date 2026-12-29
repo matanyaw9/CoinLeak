@@ -192,7 +192,7 @@ describe("importBankFile", () => {
     expect(stored(db, idOf(db, "CAL 4321"))).toMatchObject({ internal: 1 });
   });
 
-  it("makes the new account: an unknown bank never syncs, a known one can, and its number finds it again", () => {
+  it("makes the new account, and its number finds it again", () => {
     const db = newDb();
     importBankFile(db, inputOf(db, csv(STATEMENT), NEW_CARD), NOW);
     const hapoalim: ImportTarget = { name: "Joint", kind: "bank", provider: "hapoalim", number: "12-345-678901" };
@@ -201,7 +201,7 @@ describe("importBankFile", () => {
     expect(again).toMatchObject({ accountId: one.accountId, added: 0 });
     expect(listAccounts(db)).toMatchObject([
       { provider: "hapoalim", kind: "bank", name: "Joint", accountNumber: "12-345-678901", syncEnabled: true, lastSyncedAt: null },
-      { provider: "other", kind: "card", name: "Travel card", cardMode: "credit", syncEnabled: false, lastSyncedAt: null },
+      { provider: "other", kind: "card", name: "Travel card", cardMode: "credit", lastSyncedAt: null },
     ]);
     // No sync happened: the next one is a full one.
     expect(quickSyncStart(db, "hapoalim", "2026-03-31")).toBeNull();
