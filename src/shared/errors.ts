@@ -29,7 +29,7 @@ export const ERROR_MESSAGES = {
   // spec 71: send a troubleshooting report
   REPORT_SEND_FAILED: "Could not send. Check the internet connection, or save the report and send it another way.",
   REPORT_NOT_SET_UP: "Sending is not set up in this build.",
-  REPORT_TOO_SOON: "A report was just sent. Wait a minute, then try again.",
+  REPORT_TOO_SOON: "Wait a minute before sending again.",
   // spec 56: no sync while the file waits for a choice
   FILE_CONFLICT: "This file was changed on another computer. Choose which version to keep first.",
   FILE_UPDATED: "This file was updated from another computer. Start the sync again.",

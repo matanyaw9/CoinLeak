@@ -1,15 +1,18 @@
 // The Troubleshooting report (spec 47, F101): main builds the text, this shows
-// all of it to read, then Copy or Save as file. Nothing is sent anywhere.
+// all of it to read, then Copy, Save as file, or Send report (spec 71), which
+// opens its own dialog: nothing is sent from this one.
 
 import { useEffect, useState } from "react";
-import { Copy, Save } from "lucide-react";
+import { Copy, Save, Send } from "lucide-react";
 import { toast } from "sonner";
 import { s } from "@/strings";
 import { call } from "@/lib/api";
 import { showFailure } from "@/lib/failure";
+import { hashParam } from "@/lib/shot";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { savedFileToast } from "@/components/common/saved-file-toast";
+import { SendReportDialog } from "@/components/common/send-report-dialog";
 
 const r = s.report;
 
@@ -17,8 +20,12 @@ type Report = { state: "loading" } | { state: "failed" } | { state: "ready"; tex
 
 export function ReportDialog({ onClose }: { onClose: () => void }) {
   const [report, setReport] = useState<Report>({ state: "loading" });
+  // Demo screenshot aid: `?shot=report&send=1` opens straight on Send report.
+  const [sending, setSending] = useState(() => hashParam("send") === "1");
 
+  // Built again after Send report closes: Copy and Save use main's newest one.
   useEffect(() => {
+    if (sending) return;
     let current = true;
     call("diag:report", undefined)
       .then((res) => current && setReport({ state: "ready", text: res.text }))
@@ -26,7 +33,7 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
     return () => {
       current = false;
     };
-  }, []);
+  }, [sending]);
 
   const ready = report.state === "ready";
 
@@ -41,6 +48,8 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
       .then((saved) => saved && savedFileToast(r.saved(saved.fileName)))
       .catch((e: unknown) => showFailure(e, r.saveFailed));
   };
+
+  if (sending) return <SendReportDialog onClose={() => setSending(false)} />;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -69,6 +78,10 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
           <Button variant="outline" disabled={!ready} onClick={save}>
             <Save />
             {r.save}
+          </Button>
+          <Button variant="outline" disabled={!ready} onClick={() => setSending(true)}>
+            <Send />
+            {s.sendReport.button}
           </Button>
           <Button disabled={!ready} onClick={copy}>
             <Copy />

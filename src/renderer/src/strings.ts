@@ -1308,7 +1308,7 @@ export const s = {
       clearSelection: "Clear the selection",
       rangeClick: "Select every row from the last one clicked",
       toggleClick: "Add or remove one row",
-      dialogSubmit: "OK, also to delete",
+      dialogSubmit: "OK or Send, also to delete",
       dialogNewLine: "New line in a note",
       dialogCancel: "Cancel",
       // spec 40 A
@@ -1665,7 +1665,7 @@ export const s = {
     failed: "Failed to open the page.",
     // spec 47
     report: "Troubleshooting report",
-    reportHint: "Lists the version, your system, counts and the last events, with no transactions, amounts or names. You read it first. CoinLeak never sends it.",
+    reportHint: "Lists the version, your system, counts and the last events, with no transactions, amounts or names. You read it first. It is sent only if you press Send report.",
   },
 
   // spec 69: once after an update. Same order as the icons in whats-new.tsx.
@@ -1728,6 +1728,24 @@ export const s = {
   moneyBack: {
     /** After the amount: "₪300 back". */
     word: "back",
+  },
+
+  // spec 71: send a report with one click
+  sendReport: {
+    button: "Send report",
+    title: "Send report",
+    intro: "This is everything that goes to the CoinLeak developer, with your note. Nothing is sent until you press Send.",
+    reportLabel: "What will be sent",
+    noteLabel: "What were you doing? Optional",
+    noteHint: (key: string) => `${key} sends`,
+    send: "Send",
+    sending: "Sending…",
+    cancel: "Cancel",
+    close: "Close",
+    notSetUp: "Sending is not set up in this build.",
+    wait: "Wait a minute before sending again.",
+    sent: "Report sent. Thank you.",
+    number: (id: number) => `Your report number is #${id}.`,
   },
 
   // spec 47 (F101)
