@@ -24,6 +24,11 @@ export const ERROR_MESSAGES = {
   FILE_NOT_READ: "Could not read that file.",
   // spec 65
   FILE_NOT_SPLITWISE: "This is not a Splitwise group export, or it is damaged. Export it again from the Splitwise website.",
+  // spec 72: a bank's own file
+  IMPORT_FILE_TYPE: "CoinLeak reads .csv and .xlsx files. Open this one in Excel or LibreOffice and save it as .xlsx or .csv.",
+  IMPORT_TOO_BIG: "This file is too big: at most 10 MB and 50,000 rows.",
+  IMPORT_NO_HEADER: "No table of transactions found: a row of column names with dates and amounts under it.",
+  IMPORT_UNREADABLE: "Could not read this file. Open it in Excel or LibreOffice and save it again as .xlsx or .csv.",
   // spec 51: in-app updates
   UPDATE_FAILED: "Could not get the update. Try again later, or download it from the Releases page.",
   // spec 56: no sync while the file waits for a choice

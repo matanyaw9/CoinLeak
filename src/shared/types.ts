@@ -836,8 +836,8 @@ export interface SummedCurve {
 
 // ---- Cash wallet and rows by hand (spec 20) ----
 
-/** Where a row came from: a bank download, or typed in by the user. */
-export type TxnSource = "sync" | "manual";
+/** Where a row came from: a bank download, typed in by the user, or a bank's own file (spec 72). */
+export type TxnSource = "sync" | "manual" | "file";
 
 /**
  * A row the user types into the cash wallet. `amount` is signed agorot,
@@ -1356,4 +1356,77 @@ export interface SharedMatchState {
   bankId: number | null;
   matching: "auto" | "ask" | "own";
   moneyBack: boolean;
+}
+
+// ---- spec 72: a bank's or card's own file, CSV or Excel ----
+
+/** What a column of the file holds. */
+export type ColumnRole = "date" | "description" | "amount" | "out" | "in" | "charged" | "skip";
+export type DateOrder = "dmy" | "mdy";
+
+export interface ColumnMapping {
+  /** One per column, left to right. */
+  columns: ColumnRole[];
+  /** With an `amount` column: how money out is written there. */
+  outSign: "negative" | "positive";
+  dateOrder: DateOrder;
+}
+
+/** "other": a bank or card CoinLeak does not know. Its account never syncs. */
+export type FileProvider = ProviderId | "other";
+
+/** Whose rows the file holds: a money account here, or one to make. */
+export type ImportTarget =
+  | { accountId: number }
+  /** `number`: the account number, or a card's last 4 digits. */
+  | { name: string; kind: AccountKind; provider: FileProvider; number: string };
+
+/** The file as the user gave it. The window sends its bytes, never a path. */
+export interface BankFile {
+  name: string;
+  bytes: Uint8Array;
+}
+
+/** What is in a file, before anything is saved. */
+export type BankFileRead =
+  /** A Splitwise group export, which has its own import (spec 65). */
+  | { kind: "splitwise" }
+  | {
+      kind: "table";
+      /** The header row's cells, one per column. */
+      header: string[];
+      /** The first rows under it, as text. */
+      sample: string[][];
+      guess: ColumnMapping;
+      /** What the user chose for a file with this header before. */
+      saved: { mapping: ColumnMapping; accountId: number } | null;
+    };
+
+export interface BankFileInput extends BankFile {
+  mapping: ColumnMapping;
+  account: ImportTarget;
+}
+
+export interface BankFilePreview {
+  /** Rows that will be added. */
+  added: number;
+  /** Pending rows here that the file has as completed. */
+  completed: number;
+  /** Rows already in the account. */
+  already: number;
+  unreadable: number;
+  /** Line numbers in the file of the first unreadable rows. */
+  unreadableRows: number[];
+  /** The days of every row that could be read; null when none could. */
+  from: IsoDate | null;
+  to: IsoDate | null;
+  /** Money out and in of the rows that will be added, both zero or more. */
+  out: Agorot;
+  in: Agorot;
+}
+
+export interface BankFileImported extends BankFilePreview {
+  accountId: number;
+  /** For Undo, until the app closes or opens another file. */
+  undoId: number;
 }

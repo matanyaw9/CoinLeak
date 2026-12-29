@@ -28,6 +28,7 @@ import m0024 from "./migrations/0024_shared_people.sql?raw";
 import m0025 from "./migrations/0025_shared_back_rule.sql?raw";
 import m0026 from "./migrations/0026_moved_to.sql?raw";
 import m0027 from "./migrations/0027_shared_link_choices.sql?raw";
+import m0028 from "./migrations/0028_bank_files.sql?raw";
 
 export interface Migration {
   version: number;
@@ -62,4 +63,5 @@ export const MIGRATIONS: Migration[] = [
   { version: 25, sql: m0025 },
   { version: 26, sql: m0026 },
   { version: 27, sql: m0027 },
+  { version: 28, sql: m0028 },
 ];
