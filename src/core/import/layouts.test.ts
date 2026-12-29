@@ -12,7 +12,7 @@ describe("parseMoneyCell", () => {
       ["₪ 1,234.50", 123450],
       ["\u200f-12.3 ₪", -1230],
       ["+7", 700],
-      ["$0.05", 5],
+      ["0.05 NIS", 5],
       [".5", 50],
       ["0.00", 0],
       ["19.990000", 1999],
@@ -22,7 +22,7 @@ describe("parseMoneyCell", () => {
   });
 
   it("refuses what it could misread", () => {
-    for (const text of ["", "-", "12,5", "1.234,50", "12.345", "abc", "05/03/2026", "1 of 3", "(-5)"]) {
+    for (const text of ["", "-", "12,5", "1.234,50", "12.345", "abc", "05/03/2026", "1 of 3", "(-5)", "$50", "50 €", "£5"]) {
       expect(parseMoneyCell(text), text).toBeNull();
     }
   });

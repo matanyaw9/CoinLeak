@@ -42,7 +42,8 @@ export function certainDateOrder(cell: string): DateOrder | null {
   return Number(m[2]) > 12 ? "mdy" : null;
 }
 
-const CURRENCY = /₪|\$|€|£|ש"ח|ש״ח|\bNIS\b|\bILS\b/gi;
+// Shekel marks only: a dollar or euro amount must not be stored as shekels.
+const CURRENCY = /₪|ש"ח|ש״ח|\bNIS\b|\bILS\b/gi;
 
 /**
  * "1,234.50", "-50", "50-", "(50)" or "₪ 50" to agorot. Commas only between
