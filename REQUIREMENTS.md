@@ -48,7 +48,7 @@ Change a decision only by editing this table and the affected specs together.
 | D5  | Data lives in one SQLite file the app owns, in the OS user data folder, via Node's built-in `node:sqlite`. No native modules. File is private to the user (0600). |
 | D6  | Transactions are downloaded with `israeli-bank-scrapers`, pinned to an exact reviewed version. First banks: Discount (bank) and Cal (cards). More later. |
 | D7  | **Self-login.** The user types the bank password into the bank's real login page in a visible browser window. The app never asks for, sees on purpose, stores, or logs a password. Bank 2FA stays on. |
-| D8  | The sync browser is a separate Chromium started per sync over a pipe (no debugging port), with a fresh temporary profile that is deleted afterwards, and a request allowlist of the bank's own domains. |
+| D8  | The sync browser is a separate Chromium started per sync over a pipe (no debugging port), with a fresh temporary profile that is deleted afterwards, and a request allowlist of the bank's own domains, plus the same CAPTCHA services for every bank (spec 73, `docs/banks/README.md`). |
 | D9  | The app window never touches the network: only its own files. Enforced in code and tested. |
 | D10 | Money is integer agorot everywhere. Floats exist only at the scraper edge and are converted immediately. |
 | D11 | Errors crossing to the window are fixed codes with our own text (`src/shared/errors.ts`). Library and bank error text is never shown, logged, or stored. |
@@ -71,7 +71,7 @@ website on this laptop.
 | Stored or leaked bank password | Never collected (D7). No credential fields, tables or settings exist. |
 | Phishing | CoinLeak never shows its own password form. If it ever asks for a bank password, it is not CoinLeak. The only place to type it is the bank's page with its real URL visible. |
 | Hijacking the live bank session | Sync browser over a pipe, no debugging port (D8). Browser closed and profile deleted right after download. Never two syncs of one provider at a time; different providers may sync side by side, each in its own browser, profile and allowlist (spec 63). |
-| Data sent somewhere | No AI, no telemetry, no remote fonts or images. App window network is blocked (D9). Sync browser may only reach the bank's domains. The updater (D19) may only reach GitHub's release files, sends nothing about the user, and can be turned off. |
+| Data sent somewhere | No AI, no telemetry, no remote fonts or images. App window network is blocked (D9). Sync browser may only reach the bank's domains and the CAPTCHA services (Google reCAPTCHA, hCaptcha, Cloudflare Turnstile; the user solves them, spec 73). The updater (D19) may only reach GitHub's release files, sends nothing about the user, and can be turned off. |
 | Leaks through errors and logs | Fixed error codes (D11). Logs never contain transaction text, amounts, account numbers, or library error messages. No failure screenshots. |
 | Another program talking to the app | No server and no port (D3). IPC checks every request comes from our own page. |
 | Malicious web content in the window | Sandbox, context isolation, no Node in the page, strict CSP, no navigation, no new windows, no webviews, all permissions denied. Links out: only three fixed GitHub pages (feedback, star, releases), opened in the browser by name; the window never sends an address (`src/main/links.ts`, F27, F28). |

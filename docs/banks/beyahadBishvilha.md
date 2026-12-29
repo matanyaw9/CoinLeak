@@ -25,6 +25,9 @@ card page and reads it (L67-105).
 
 ## Allowlist
 
+Besides the hosts below, every bank gets the
+[CAPTCHA services](README.md#captcha-services-allowed-for-every-bank).
+
 The sync browser may reach only these host suffixes (each covers the name
 itself and every subdomain):
 
@@ -33,7 +36,7 @@ itself and every subdomain):
 | `hist.org.il` | The Histadrut site: login page, card page (`www.`). |
 
 Not checked: the research sandbox's network policy did not allow
-`www.hist.org.il` on 2026-11-08. The allowlist is the site's own domain only.
+`www.hist.org.il` on 2026-11-08. Its own entry is the site's domain only.
 If the login page needs another host, the try script lists it under
 "Blocked hosts".
 

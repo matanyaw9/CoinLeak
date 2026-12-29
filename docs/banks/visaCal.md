@@ -44,6 +44,9 @@ way can only be confirmed by a real login (owner test).
 
 ## Allowlist
 
+Besides the hosts below, every bank gets the
+[CAPTCHA services](README.md#captcha-services-allowed-for-every-bank).
+
 | Suffix | Why |
 |--------|-----|
 | `cal-online.co.il` | Cal's site, login frame (`connect.`), logged-in site (`digital-web.`), static files (`css.`), accessibility widget (`accessability.`), and API (`api.`). |
@@ -61,7 +64,7 @@ login form, its password tab and its fields still load with them blocked:
 | `www.googletagmanager.com` | Google Tag Manager |
 | `www.google-analytics.com`, `analytics.google.com` | Google Analytics |
 | `ad.doubleclick.net`, `googleads.g.doubleclick.net`, `stats.g.doubleclick.net` | Google ads |
-| `www.google.com`, `www.google.co.il` | Google ad conversion pixels (`/pagead`, `/rmkt`, `/ccm`) |
+| `www.google.com`, `www.google.co.il` | Google ad conversion pixels (`/pagead`, `/rmkt`, `/ccm`; only `/recaptcha/` is allowed on `www.google.com`) |
 | `connect.facebook.net`, `www.facebook.com` | Facebook pixel |
 | `chrome-extension://invalid` | A script probing for extensions |
 

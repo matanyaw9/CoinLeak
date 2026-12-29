@@ -38,18 +38,25 @@ nothing typed, once freely and once with only this allowlist: with the
 allowlist on, the library's own login fields (`.personal-area > a.go-to-personal-area`, `#user-name`, `#password`, `#login-password-link`) still appeared.
 Hosts the page requested: `www.`, `ct.`, `gb.` and `salmonf.max.co.il`.
 
-Also allowed, path by path (since 0.2.3, a user report):
+**CAPTCHA services allowed for every bank** (see [README.md](README.md)).
 
-| URL prefix | Why |
-|------------|-----|
-| ``https://www.google.com/recaptcha/`` | Google reCAPTCHA. Max's bot check (Radware) can answer the login page with "Anomaly detected" and a CAPTCHA to solve; without this the page showed only a Submit button. Only these paths. |
-| ``https://www.gstatic.com/recaptcha/`` | reCAPTCHA's own scripts and styles. |
+A bank can add a CAPTCHA to its login page at any time. So that a CAPTCHA
+never blocks a login, every bank and card company may load these, and only
+these (spec 73):
 
-Also allowed since 0.2.4: **hCaptcha** (`hcaptcha.com` and every
-subdomain, any path). The 0.2.3 log of a user report showed that the
-bot-check page asks for hCaptcha, not reCAPTCHA. hCaptcha only serves
-CAPTCHAs. The rest of what that page asked for stays blocked: Google
-Fonts, Google ads and analytics, Facebook, TikTok, Taboola, Outbrain.
+| Service | Allowed |
+|---------|---------|
+| Google reCAPTCHA | `www.google.com`, `www.gstatic.com` and `www.recaptcha.net`, only paths under `/recaptcha/` |
+| hCaptcha | `hcaptcha.com` and every subdomain, any path (it only serves CAPTCHAs) |
+| Cloudflare Turnstile | `challenges.cloudflare.com`, any path |
+
+You solve the CAPTCHA yourself in the bank's window; CoinLeak never solves
+or reads it. Everything else from Google and Cloudflare stays blocked: ads,
+analytics, tag manager, fonts and public script CDNs.
+
+Max's bot check (Radware) can answer the login page with "Anomaly
+detected" and a CAPTCHA to solve. User reports showed it asks for
+reCAPTCHA (0.2.3) or hCaptcha (0.2.4).
 
 If the bot-check page still cannot be solved, a failed sync now writes the
 hosts the window blocked to the log (`sync blocked_host`, host names only),
@@ -64,7 +71,7 @@ Third-party hosts on the login page, **blocked on purpose**:
 | Host | What it is |
 |------|------------|
 | `www.googletagmanager.com`, `www.google-analytics.com`, `analytics.google.com` | Google Tag Manager and Analytics |
-| `ad.doubleclick.net`, `googleads.g.doubleclick.net`, `stats.g.doubleclick.net`, `cm.g.doubleclick.net`, `www.google.com`, `www.google.co.il` | Google ads and conversion pixels |
+| `ad.doubleclick.net`, `googleads.g.doubleclick.net`, `stats.g.doubleclick.net`, `cm.g.doubleclick.net`, other `www.google.com` paths, `www.google.co.il` | Google ads and conversion pixels |
 | `connect.facebook.net`, `www.facebook.com` | Facebook pixel |
 | `cdn.taboola.com` and other `taboola.com` hosts | Taboola ads |
 | `amplify.outbrain.com`, `tr.outbrain.com`, `wave.outbrain.com` | Outbrain ads |

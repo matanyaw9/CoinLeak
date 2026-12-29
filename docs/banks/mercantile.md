@@ -28,6 +28,9 @@ download are Discount's (`discount.js` L89-121); see `discount.md`.
 
 ## Allowlist
 
+Besides the hosts below, every bank gets the
+[CAPTCHA services](README.md#captcha-services-allowed-for-every-bank).
+
 The sync browser may reach only these host suffixes (each covers the name
 itself and every subdomain):
 
