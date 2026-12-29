@@ -12,6 +12,8 @@ permissions:
 # Builds made here are releases: the app shows no "dev" mark next to its version.
 env:
   COINLEAK_RELEASE: "1"
+  # Where "Send report" posts (spec 71): a repository variable, empty in forks (docs/RELEASE.md).
+  COINLEAK_REPORT_URL: ${{ vars.COINLEAK_REPORT_URL }}
 jobs:
   windows:
     runs-on: windows-latest
