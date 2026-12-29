@@ -2,7 +2,7 @@
 // note, and sends only on the Send button (or Ctrl+Enter). Main builds the
 // text and posts it; the window sends it the note and nothing else.
 
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Save, Send } from "lucide-react";
 import { ERROR_MESSAGES } from "@shared/errors";
 import { s } from "@/strings";
@@ -40,6 +40,8 @@ export function SendReportDialog({ onClose }: { onClose: () => void }) {
   const [report, setReport] = useState<Report>({ state: "loading" });
   const [sent, setSent] = useState<Sent>({ state: "idle" });
   const [note, setNote] = useState("");
+  // The dialog focuses it, not autoFocus, so closing gives focus back to where it was.
+  const noteBox = useRef<HTMLTextAreaElement>(null);
   // Seconds main still refuses a send.
   const [wait, setWait] = useState(0);
 
@@ -87,7 +89,12 @@ export function SendReportDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className={cn(sent.state === "sent" ? "max-w-md" : "max-w-3xl")} closeLabel={r.close} onKeyDown={holdOnCard}>
+      <DialogContent
+        className={cn(sent.state === "sent" ? "max-w-md" : "max-w-3xl")}
+        closeLabel={r.close}
+        onKeyDown={holdOnCard}
+        initialFocus={noteBox}
+      >
         <div className="overflow-y-auto p-7">
           <DialogTitle>{r.title}</DialogTitle>
           {sent.state === "sent" ? (
@@ -126,8 +133,8 @@ export function SendReportDialog({ onClose }: { onClose: () => void }) {
                 <span className="text-xs text-muted-foreground">{r.noteHint(keyFor("dialogSubmit", isMac()))}</span>
               </div>
               <textarea
+                ref={noteBox}
                 id="report-note"
-                autoFocus
                 dir="auto"
                 rows={3}
                 maxLength={MAX_NOTE}
