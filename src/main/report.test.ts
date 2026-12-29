@@ -1,6 +1,6 @@
-// The troubleshooting report text and the four diag channels (spec 47): counts
+// The troubleshooting report text and the diag channels (specs 47, 71): counts
 // and provider ids only, the log tail, copy and save of the kept text, and the
-// limit on window failure lines.
+// limit on window failure lines, and Send report through a fake fetch.
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,7 +12,8 @@ import { setSetting } from "@core/settings";
 import { bank, card, NOW, newDb, txn } from "@core/testing/ledger";
 import type { FileDialogs } from "./backup";
 import { initLog } from "./log";
-import { buildReport, diagHandlers, type DiagDeps, type ReportInput } from "./report";
+import { buildReport, cutReport, diagHandlers, type DiagDeps, type ReportInput } from "./report";
+import type { Relay } from "./report-relay";
 
 vi.mock("electron", () => ({
   app: { getPath: () => "/home/someone/Documents" },
@@ -126,6 +127,8 @@ let dataDir: string;
 let db: Db | undefined;
 let clip: string[];
 let chosen: string | null;
+const RELAY = "https://relay.example.test/report";
+const relayFetch = vi.fn<Relay["fetch"]>();
 let day: Date;
 const dialogs = {
   save: vi.fn<FileDialogs["save"]>(() => Promise.resolve(chosen)),
@@ -145,6 +148,7 @@ function handlers(over: Partial<DiagDeps> = {}) {
     now: () => day,
     writeClipboard: (text) => clip.push(text),
     system: () => SYSTEM,
+    relay: { url: RELAY, fetch: relayFetch },
     ...over,
   });
 }
@@ -171,6 +175,7 @@ beforeEach(() => {
   clip = [];
   chosen = null;
   day = new Date("2026-12-03T10:00:00Z");
+  relayFetch.mockReset().mockImplementation(() => Promise.resolve(Response.json({ id: 12 })));
 });
 
 afterEach(() => {
@@ -255,5 +260,121 @@ describe("diag:windowError", () => {
     for (let i = 0; i < 22; i++) await ask["diag:windowError"]({ failure: "error", route: "home" });
     const { text } = await ask["diag:report"](undefined);
     expect(text).toMatch(/ window dropped n=2\n$/);
+  });
+});
+
+describe("diag:send", () => {
+  /** What the last post went to and held. */
+  const postedTo = (): string => relayFetch.mock.lastCall?.[0] ?? "";
+  const posted = (): string => String(relayFetch.mock.lastCall?.[1].body);
+
+  it("posts the report the window showed, the note and the version to the fixed address", async () => {
+    const ask = handlers();
+    const shown = await ask["diag:report"](undefined);
+    expect(shown).toMatchObject({ canSend: true, waitSeconds: 0 });
+    day = new Date(day.getTime() + 5000);
+    expect(await ask["diag:send"]({ note: "I pressed Sync" })).toEqual({ id: 12 });
+    expect(relayFetch).toHaveBeenCalledTimes(1);
+    expect(postedTo()).toBe(RELAY);
+    expect(JSON.parse(posted())).toEqual({ report: shown.text, note: "I pressed Sync", version: "0.1.0" });
+    expect(logLines().at(-1)).toMatch(/ report sent id=12$/);
+    expect(logLines().join("\n")).not.toContain("I pressed Sync");
+  });
+
+  it("takes only the note from the window: extra report text or an address change nothing", async () => {
+    const ask = handlers();
+    await ask["diag:report"](undefined);
+    await ask["diag:send"]({ note: "", report: "PLANTED", url: "https://evil.test/" } as never);
+    expect(postedTo()).toBe(RELAY);
+    expect(posted()).not.toContain("PLANTED");
+  });
+
+  it("never sends the open file's name, nor any row text or amount", async () => {
+    // A database named with a marker, holding a marked row (spec 47's privacy data).
+    db?.close();
+    db = openDatabase(join(dataDir, "FILENAME-MARKER.db"));
+    ingest(db, [bank([txn({ date: "2026-03-02", amount: -1234567, description: "DESC-MARKER", memo: "MEMO-MARKER" })], "ACCOUNT-MARKER-4580")], {
+      now: NOW,
+    });
+    const ask = handlers();
+    await ask["diag:report"](undefined);
+    await ask["diag:send"]({ note: "" });
+    const body = posted();
+    expect(body).toContain("Open file: 1 transactions");
+    for (const marker of ["FILENAME-MARKER", "DESC-MARKER", "MEMO-MARKER", "ACCOUNT-MARKER", "1234567", dataDir]) {
+      expect(body, marker).not.toContain(marker);
+    }
+  });
+
+  it("sends nothing before a report was built, or with a note that is not a short text", async () => {
+    const ask = handlers();
+    expect(await code(() => ask["diag:send"]({ note: "" }))).toBe("BAD_REQUEST");
+    await ask["diag:report"](undefined);
+    expect(await code(() => ask["diag:send"](undefined as never))).toBe("BAD_REQUEST");
+    expect(await code(() => ask["diag:send"]({ note: 5 } as never))).toBe("BAD_REQUEST");
+    expect(await code(() => ask["diag:send"]({ note: "a".repeat(1001) }))).toBe("BAD_REQUEST");
+    expect(relayFetch).not.toHaveBeenCalled();
+    expect(await ask["diag:send"]({ note: "a".repeat(1000) })).toEqual({ id: 12 });
+  });
+
+  it("says the build cannot send, and sends nothing, without a relay address", async () => {
+    const ask = handlers({ relay: { url: "", fetch: relayFetch } });
+    expect((await ask["diag:report"](undefined)).canSend).toBe(false);
+    expect(await code(() => ask["diag:send"]({ note: "" }))).toBe("REPORT_NOT_SET_UP");
+    expect(relayFetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses a second send within 60 seconds, then allows it", async () => {
+    const ask = handlers();
+    await ask["diag:report"](undefined);
+    await ask["diag:send"]({ note: "" });
+    day = new Date(day.getTime() + 59_000);
+    expect((await ask["diag:report"](undefined)).waitSeconds).toBe(1);
+    expect(await code(() => ask["diag:send"]({ note: "" }))).toBe("REPORT_TOO_SOON");
+    expect(relayFetch).toHaveBeenCalledTimes(1);
+    day = new Date(day.getTime() + 1000);
+    expect(await ask["diag:send"]({ note: "" })).toEqual({ id: 12 });
+  });
+
+  it("refuses a second send while the first is still on its way", async () => {
+    relayFetch.mockImplementation(() => new Promise<Response>(() => undefined));
+    const ask = handlers();
+    await ask["diag:report"](undefined);
+    void ask["diag:send"]({ note: "" });
+    expect(await code(() => ask["diag:send"]({ note: "" }))).toBe("REPORT_TOO_SOON");
+    expect(relayFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers a failure with a fixed code, and logs no text from the relay or the network", async () => {
+    const ask = handlers();
+    await ask["diag:report"](undefined);
+    relayFetch.mockImplementation(() => Promise.resolve(new Response("SERVER-TEXT", { status: 502 })));
+    expect(await code(() => ask["diag:send"]({ note: "" }))).toBe("REPORT_SEND_FAILED");
+    expect(logLines().at(-1)).toMatch(/ report send_failed code=REPORT_SEND_FAILED status=502$/);
+    day = new Date(day.getTime() + 60_000);
+    relayFetch.mockImplementation(() => Promise.reject(new Error("net::ERR SERVER-TEXT")));
+    expect(await code(() => ask["diag:send"]({ note: "" }))).toBe("REPORT_SEND_FAILED");
+    expect(logLines().at(-1)).toMatch(/ report send_failed code=REPORT_SEND_FAILED$/);
+    expect(logLines().join("\n")).not.toContain("SERVER-TEXT");
+  });
+});
+
+describe("cutReport", () => {
+  const logLines = Array.from({ length: 300 }, (_, i) => `line-${i} ${"x".repeat(300)}`);
+  const long = buildReport(input({ logLines }));
+
+  it("keeps a report that fits as it is", () => {
+    expect(cutReport("short\n")).toBe("short\n");
+  });
+
+  it("keeps the head and the newest whole log lines of a long one", () => {
+    const cut = cutReport(long);
+    expect(cut.length).toBeLessThanOrEqual(60_000);
+    expect(cut.length).toBeGreaterThan(59_000);
+    expect(cut.split("\n")[0]).toBe("CoinLeak troubleshooting report");
+    expect(cut).toContain("App version: 0.1.0");
+    expect(cut).toContain("Log (last 300 lines):\nline-");
+    expect(cut.endsWith(`${logLines.at(-1)}\n`)).toBe(true);
+    expect(cut).not.toContain("line-0 ");
   });
 });

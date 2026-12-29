@@ -68,6 +68,7 @@ import { MAC_INSTALL_COMMAND } from "./mac";
 import type { Handlers } from "./ipc";
 import { fileName } from "./profiles";
 import { diagHandlers, type DiagDeps } from "./report";
+import { electronRelay, type Relay } from "./report-relay";
 import { syncRanges } from "./sync-range";
 import type { SyncService } from "./sync-service";
 import { createUpdates, type UpdatesService } from "./updates";
@@ -104,6 +105,8 @@ export interface HandlerDeps {
   /** Spec 47: the clipboard and the system facts; the real ones unless a test passes fakes. */
   writeClipboard?: (text: string) => void | Promise<void>;
   system?: DiagDeps["system"];
+  /** Spec 71: where a report is sent; the build's relay unless a test passes a fake. */
+  relay?: Relay;
 }
 
 export function createHandlers(deps: HandlerDeps): Handlers {
@@ -184,6 +187,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       now,
       writeClipboard,
       system: deps.system ?? runningSystem,
+      relay: deps.relay ?? electronRelay(),
     }),
     "app:openLink": (args) => openAppLink(args?.link, deps.openExternal),
     // spec 60: the fixed command only. Awaited, so a clipboard that refuses reaches the window.

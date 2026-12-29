@@ -26,6 +26,10 @@ export const ERROR_MESSAGES = {
   FILE_NOT_SPLITWISE: "This is not a Splitwise group export, or it is damaged. Export it again from the Splitwise website.",
   // spec 51: in-app updates
   UPDATE_FAILED: "Could not get the update. Try again later, or download it from the Releases page.",
+  // spec 71: send a troubleshooting report
+  REPORT_SEND_FAILED: "Could not send. Check the internet connection, or save the report and send it another way.",
+  REPORT_NOT_SET_UP: "Sending is not set up in this build.",
+  REPORT_TOO_SOON: "A report was just sent. Wait a minute, then try again.",
   // spec 56: no sync while the file waits for a choice
   FILE_CONFLICT: "This file was changed on another computer. Choose which version to keep first.",
   FILE_UPDATED: "This file was updated from another computer. Start the sync again.",
