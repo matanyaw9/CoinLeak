@@ -162,7 +162,7 @@ describe("keys on rows", () => {
 
   it("lists every row key, with the same Delete for Trash", () => {
     const listed = SHORTCUTS.filter((k) => k.listed).map((k) => k.id);
-    expect(listed).toEqual(["listMove", "listJump", "listTab", "recentRemove", "rowToggle", "rowExtend", "pickerNew", "rowMenu", "deleteForGood", "dialogNewLine", "chartMonth", "chooserTick", "chooserApply", "chooserRemove", "flowNames", "chartJump", "chartBack", "budgetMove", "budgetSave", "budgetRevert", "budgetRaise", "budgetCancel", "reportRead", "reportClose"]);
+    expect(listed).toEqual(["listMove", "listJump", "listTab", "recentRemove", "rowToggle", "rowExtend", "pickerNew", "rowMenu", "deleteForGood", "dialogNewLine", "importRun", "chartMonth", "chooserTick", "chooserApply", "chooserRemove", "flowNames", "chartJump", "chartBack", "budgetMove", "budgetSave", "budgetRevert", "budgetRaise", "budgetCancel", "reportRead", "reportClose"]);
     expect(keyFor("deleteRows", false)).toBe("Delete");
     expect(keyFor("deleteForGood", true)).toBe("Delete");
     expect(keyFor("ignoreRows", false)).toBe("I");

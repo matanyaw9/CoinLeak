@@ -9,6 +9,7 @@ import { PAGE_KEYS } from "@/lib/shortcuts";
 import { useShortcuts, type ShortcutHandlers } from "@/lib/use-shortcuts";
 import { KeyboardHelp } from "@/components/common/keyboard-help";
 import { ConflictBanner } from "@/components/files/conflict-banner";
+import { ImportHost } from "@/components/import/import-host";
 import { findTarget } from "./find-box";
 import { AppSidebar } from "./app-sidebar";
 import { pressUpdateButton } from "./update-button";
@@ -46,15 +47,18 @@ export function AppShell() {
   useShortcuts(handlers);
 
   return (
-    <div className="flex h-full">
-      <AppSidebar onShowKeys={() => setKeysOpen(true)} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <ConflictBanner />
-        <main ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
-          <Outlet />
-        </main>
+    // spec 72: a bank file dropped anywhere, or chosen from the Sync panel.
+    <ImportHost>
+      <div className="flex h-full">
+        <AppSidebar onShowKeys={() => setKeysOpen(true)} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <ConflictBanner />
+          <main ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+            <Outlet />
+          </main>
+        </div>
+        <KeyboardHelp open={keysOpen} onOpenChange={setKeysOpen} />
       </div>
-      <KeyboardHelp open={keysOpen} onOpenChange={setKeysOpen} />
-    </div>
+    </ImportHost>
   );
 }

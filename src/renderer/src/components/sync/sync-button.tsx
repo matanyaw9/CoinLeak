@@ -1,11 +1,11 @@
 // The top bar Sync button: opens a small panel with one row per provider the
 // user has (money accounts or added), Sync all (spec 63), an "Add a bank or
-// card" button, a Splitwise spreadsheet (spec 65), and shows who is syncing, the stage and the time so far while
+// card" button, a Splitwise spreadsheet (spec 65), a bank's own file (spec 72), and shows who is syncing, the stage and the time so far while
 // syncs run. Whether the panel and the Add picker are open lives in the sync
 // context, so other screens can open them.
 
 import { useEffect } from "react";
-import { FileUp, LoaderCircle, Plus, RefreshCw, Users } from "lucide-react";
+import { FileSpreadsheet, FileUp, LoaderCircle, Plus, RefreshCw, Users } from "lucide-react";
 import type { ProviderId } from "@shared/types";
 import { s } from "@/strings";
 import { useSync, useSyncElapsed } from "@/lib/sync";
@@ -18,6 +18,7 @@ import { Hint } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { AddProviderDialog } from "@/components/accounts/add-provider-dialog";
 import { useSharedFile } from "@/components/accounts/shared-file";
+import { useImportFile } from "@/components/import/import-host";
 import { syncingAccounts, visibleProviders } from "@/components/accounts/provider-groups";
 import { cn } from "@/lib/utils";
 import { ProviderSyncRow, SyncAll } from "./sync-parts";
@@ -35,6 +36,7 @@ export function SyncButton() {
 
   // Its file box and dialog stay up when the panel closes.
   const splitwise = useSharedFile();
+  const bankFile = useImportFile();
 
   useShortcuts({ syncPanel: () => sync.setPanelOpen(true) });
 
@@ -86,6 +88,12 @@ export function SyncButton() {
               splitwise.choose();
             }}
           />
+          <BankFileRow
+            onChoose={() => {
+              sync.setPanelOpen(false);
+              bankFile.choose();
+            }}
+          />
         </PopoverContent>
       </Popover>
       {splitwise.parts}
@@ -110,6 +118,27 @@ function SplitwiseRow({ onChoose }: { onChoose: () => void }) {
         <Button variant="outline" size="sm" onClick={onChoose}>
           <FileUp />
           {s.shared.importCsv}
+        </Button>
+      </Hint>
+    </div>
+  );
+}
+
+/** A bank's or card's own file, for when a sync does not work (spec 72). */
+function BankFileRow({ onChoose }: { onChoose: () => void }) {
+  return (
+    <div className="mt-3 flex items-center gap-3">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
+        <FileSpreadsheet className="size-4" strokeWidth={1.75} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium">{s.importFile.rowTitle}</p>
+        <p className="text-xs text-muted-foreground">{s.importFile.rowBody}</p>
+      </div>
+      <Hint label={s.importFile.dropHint}>
+        <Button variant="outline" size="sm" onClick={onChoose}>
+          <FileUp />
+          {s.importFile.button}
         </Button>
       </Hint>
     </div>

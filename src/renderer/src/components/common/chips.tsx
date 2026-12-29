@@ -87,7 +87,8 @@ export function ProviderBadge({ provider, size = 20, className }: { provider: Pr
         width: size,
         height: size,
         borderRadius: size * 0.3,
-        backgroundColor: PROVIDER_COLORS[provider],
+        // spec 72: an account from a file may be of no known provider.
+        backgroundColor: PROVIDER_COLORS[provider] ?? "#7A7F87",
         fontSize: size * 0.55,
       }}
       aria-hidden

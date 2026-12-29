@@ -16,6 +16,8 @@ export type ShortcutId =
   | "fileOpen"
   | "fileNew"
   | "fileSaveCopy"
+  | "undoImport"
+  | "importRun"
   | "recentRemove"
   | "syncPanel"
   | "update"
@@ -100,6 +102,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "fileOpen", group: "anywhere", key: "o", mod: true, typing: true },
   { id: "fileNew", group: "anywhere", key: "n", mod: true, shift: true, typing: true },
   { id: "fileSaveCopy", group: "anywhere", key: "s", mod: true, shift: true, typing: true },
+  // spec 72: while the message after a bank file import shows.
+  { id: "undoImport", group: "anywhere", key: "z", mod: true },
   { id: "listMove", group: "lists", listed: true, label: "↑ ↓ ← →" },
   { id: "listJump", group: "lists", listed: true, label: "Home / End" },
   { id: "listTab", group: "lists", listed: true, label: "Tab" },
@@ -125,6 +129,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "dialogOk", group: "dialogs", key: "Enter" },
   { id: "dialogSubmit", group: "dialogs", key: "Enter", mod: true },
   { id: "dialogNewLine", group: "dialogs", listed: true, label: "Shift+Enter" },
+  // spec 72: the preview of a bank file; its Import button is the dialog's OK.
+  { id: "importRun", group: "dialogs", listed: true, label: "Enter" },
   { id: "dialogCancel", group: "dialogs", key: "Escape" },
   // spec 38: the charts handle these keys themselves.
   { id: "chartMonth", group: "charts", listed: true, label: "← →" },
