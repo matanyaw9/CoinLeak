@@ -29,36 +29,27 @@ export const ALLOWED_HOSTS: Readonly<Record<EnabledProviderId, readonly string[]
   behatsdaa: ["behatsdaa.org.il"],
 };
 
-/** A third-party service the login page needs: one exact host, only these path prefixes. */
-export interface ThirdParty {
+/** A CAPTCHA service a login may load: one host, and only these path prefixes. */
+export interface CaptchaService {
   host: string;
+  /** Also every subdomain of the host. */
+  subdomains: boolean;
   paths: readonly string[];
 }
 
 /**
- * Google reCAPTCHA, which the Isracard, Amex and Behatsdaa login pages run,
- * and Max's bot-check page asks to solve (a user report). Nothing else of Google.
+ * The CAPTCHA services every provider may load, so a CAPTCHA never blocks a
+ * login (spec 73). The user solves it; CoinLeak never solves or reads it.
+ * Google serves ads and analytics on the same hosts, so only /recaptcha/.
  */
-const RECAPTCHA: readonly ThirdParty[] = [
-  { host: "www.google.com", paths: ["/recaptcha/"] },
-  { host: "www.gstatic.com", paths: ["/recaptcha/"] },
+export const CAPTCHA_SERVICES: readonly CaptchaService[] = [
+  { host: "www.google.com", subdomains: false, paths: ["/recaptcha/"] },
+  { host: "www.gstatic.com", subdomains: false, paths: ["/recaptcha/"] },
+  { host: "www.recaptcha.net", subdomains: false, paths: ["/recaptcha/"] },
+  { host: "hcaptcha.com", subdomains: true, paths: ["/"] },
+  // Cloudflare Turnstile.
+  { host: "challenges.cloudflare.com", subdomains: false, paths: ["/"] },
 ];
-
-export const THIRD_PARTY: Readonly<Partial<Record<EnabledProviderId, readonly ThirdParty[]>>> = {
-  isracard: RECAPTCHA,
-  max: RECAPTCHA,
-  amex: RECAPTCHA,
-  behatsdaa: RECAPTCHA,
-};
-
-/**
- * Whole CAPTCHA services a provider's bot check uses: the name and every
- * subdomain, any path. A service that only serves CAPTCHAs, never ads.
- * Max's bot check (Radware) asks for hCaptcha (a user report, 0.2.3 log).
- */
-export const CAPTCHA_SERVICES: Readonly<Partial<Record<EnabledProviderId, readonly string[]>>> = {
-  max: ["hcaptcha.com"],
-};
 
 /**
  * Paths blocked even on the provider's own hosts. Isracard and Amex serve an
@@ -82,16 +73,13 @@ export function isAllowedHost(provider: EnabledProviderId, hostname: string): bo
   return (own(ALLOWED_HOSTS, provider) ?? []).some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
 }
 
-function isAllowedThirdParty(provider: EnabledProviderId, url: URL): boolean {
+function isCaptchaUrl(url: URL): boolean {
   const host = url.hostname.toLowerCase();
-  return (own(THIRD_PARTY, provider) ?? []).some(
-    (party) => host === party.host && party.paths.some((path) => url.pathname.startsWith(path)),
+  return CAPTCHA_SERVICES.some(
+    (service) =>
+      (host === service.host || (service.subdomains && host.endsWith(`.${service.host}`))) &&
+      service.paths.some((path) => url.pathname.startsWith(path)),
   );
-}
-
-function isCaptchaService(provider: EnabledProviderId, hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  return (own(CAPTCHA_SERVICES, provider) ?? []).some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
 }
 
 /** True when the sync browser may load this URL for this provider. */
@@ -105,7 +93,7 @@ export function isAllowedUrl(provider: EnabledProviderId, url: string): boolean 
   if (LOCAL_SCHEMES.has(parsed.protocol)) return true;
   if (parsed.protocol !== "https:" || parsed.port !== "") return false;
   if ((own(BLOCKED_PATHS, provider) ?? []).some((part) => parsed.pathname.toLowerCase().includes(part))) return false;
-  return isAllowedHost(provider, parsed.hostname) || isAllowedThirdParty(provider, parsed) || isCaptchaService(provider, parsed.hostname);
+  return isAllowedHost(provider, parsed.hostname) || isCaptchaUrl(parsed);
 }
 
 /** What a blocked request is counted under: the host only, never path or query. */
@@ -120,14 +108,15 @@ export function blockedLabel(url: string): string {
 
 /**
  * Chromium `--host-resolver-rules`: every name fails to resolve except the
- * provider's (and the exact third-party hosts its login needs). Backstop for
- * traffic CDP interception cannot see (WebSockets, background requests).
+ * provider's and the CAPTCHA services. Backstop for traffic CDP interception
+ * cannot see (WebSockets, background requests).
  */
 export function hostResolverRules(provider: EnabledProviderId): string {
   const exclusions = ALLOWED_HOSTS[provider].flatMap((s) => [`EXCLUDE ${s}`, `EXCLUDE *.${s}`]);
-  const parties = (own(THIRD_PARTY, provider) ?? []).map((party) => `EXCLUDE ${party.host}`);
-  const captcha = (own(CAPTCHA_SERVICES, provider) ?? []).flatMap((s) => [`EXCLUDE ${s}`, `EXCLUDE *.${s}`]);
-  return ["MAP * ~NOTFOUND", ...exclusions, ...parties, ...captcha].join(", ");
+  const captcha = CAPTCHA_SERVICES.flatMap(({ host, subdomains }) =>
+    subdomains ? [`EXCLUDE ${host}`, `EXCLUDE *.${host}`] : [`EXCLUDE ${host}`],
+  );
+  return ["MAP * ~NOTFOUND", ...exclusions, ...captcha].join(", ");
 }
 
 /** Counts blocked requests by label. */

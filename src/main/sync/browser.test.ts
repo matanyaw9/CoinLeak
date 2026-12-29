@@ -115,7 +115,9 @@ describe("launch options", () => {
     expect(opts.args).toContain("--user-data-dir=/tmp/coinleak-sync-abc");
     expect(opts.args).toContain(
       "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE telebank.co.il, EXCLUDE *.telebank.co.il, " +
-        "EXCLUDE discountbank.co.il, EXCLUDE *.discountbank.co.il",
+        "EXCLUDE discountbank.co.il, EXCLUDE *.discountbank.co.il, " +
+        "EXCLUDE www.google.com, EXCLUDE www.gstatic.com, EXCLUDE www.recaptcha.net, " +
+        "EXCLUDE hcaptcha.com, EXCLUDE *.hcaptcha.com, EXCLUDE challenges.cloudflare.com",
     );
   });
 
