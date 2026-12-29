@@ -37,6 +37,8 @@ const EVENTS = {
     profile_not_deleted: "warn",
   },
   backup: { saved: "log", exported: "log" },
+  // spec 71: a report sent on the user's click. Its number or a fixed code, never the relay's text.
+  report: { sent: "log", send_failed: "error" },
   security: { blocked: "warn" },
   window: { failed: "error", dropped: "warn" },
   update: { checked: "log", available: "log", downloaded: "log", failed: "warn", blocked: "warn", installing: "log" },
@@ -94,6 +96,8 @@ const CHECKS: Record<string, (v: unknown) => boolean> = {
   frames: (v) => typeof v === "string" && FRAMES.test(v),
   host: (v) => typeof v === "string" && HOST.test(v),
   version: (v) => typeof v === "string" && UPDATE_VERSION.test(v),
+  // spec 71: a report's number.
+  id: isCount,
   // An HTTP status.
   status: (v) => Number.isInteger(v) && Number(v) >= 100 && Number(v) <= 599,
   loginMs: isCount,
