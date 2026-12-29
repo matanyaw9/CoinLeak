@@ -10,6 +10,9 @@ what it says, prove it with the tests it lists, stop at its boundary.
   forwards bank credentials. The user types them into the bank's own page.
 - **Nothing leaves the machine** except the sync browser talking to the
   bank's own domains. No telemetry, no fetches, no CDNs, no remote fonts.
+  One exception (spec 71): the troubleshooting report and the user's note,
+  to the project's relay, only when the user clicks Send. Never add an
+  automatic send or an "always send" setting.
 - **No secrets or personal data in logs or errors.** Log fixed codes and
   counts only: never transaction text, amounts, account numbers, URLs with
   query strings, or a library's error message. Errors to the window use

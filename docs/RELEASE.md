@@ -112,3 +112,14 @@ To check a download on Windows (PowerShell):
 `Get-FileHash .\CoinLeak-Setup.exe` must match the line in
 `SHA256SUMS.txt`. With the GitHub CLI, `gh attestation verify
 CoinLeak-Setup.exe --repo matanyaw9/CoinLeak` checks the provenance stamp.
+
+## Send report
+
+The **Send report** button (spec 71) posts to a small relay the project runs,
+`relay/report-worker/`. Its `README.md` says how to deploy it. Release builds
+get the address from the repository variable `COINLEAK_REPORT_URL` (GitHub,
+Settings, Secrets and variables, Actions, Variables), which
+`.github/workflows/release.yml` passes to the build. Set it before tagging:
+without it the release is built all the same, with the button greyed out
+("Sending is not set up in this build."). Forks and local builds are like
+that unless they set the variable in their environment.
