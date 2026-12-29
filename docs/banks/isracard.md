@@ -37,12 +37,21 @@ itself and every subdomain):
 |--------|-----|
 | `isracard.co.il` | Login page, personal area and the `ProxyRequestHandler.ashx` API the download calls from inside the page (`digital.`). |
 
-Third-party services allowed on purpose, exact host and path only:
+**CAPTCHA services allowed for every bank** (see [README.md](README.md)).
 
-| URL prefix | Why |
-|-----|-----|
-| ``https://www.google.com/recaptcha/`` | Google reCAPTCHA, which the login page loads (`bundles/recaptchaV3`). Only these paths: Google's ads and analytics paths on the same host stay blocked. |
-| ``https://www.gstatic.com/recaptcha/`` | reCAPTCHA's own scripts and styles. |
+A bank can add a CAPTCHA to its login page at any time. So that a CAPTCHA
+never blocks a login, every bank and card company may load these, and only
+these (spec 73):
+
+| Service | Allowed |
+|---------|---------|
+| Google reCAPTCHA | `www.google.com`, `www.gstatic.com` and `www.recaptcha.net`, only paths under `/recaptcha/` |
+| hCaptcha | `hcaptcha.com` and every subdomain, any path (it only serves CAPTCHAs) |
+| Cloudflare Turnstile | `challenges.cloudflare.com`, any path |
+
+You solve the CAPTCHA yourself in the bank's window; CoinLeak never solves
+or reads it. Everything else from Google and Cloudflare stays blocked: ads,
+analytics, tag manager, fonts and public script CDNs.
 
 Checked on 2026-11-08 by loading the login page headless with no credentials and
 nothing typed, once freely and once with only this allowlist: with the

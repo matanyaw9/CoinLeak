@@ -1,8 +1,8 @@
 // The allowlist: bank hosts pass, look-alikes and everything else are blocked.
 
 import { describe, expect, it } from "vitest";
-import { ENABLED_PROVIDERS, providerInfo, type EnabledProviderId } from "@shared/providers";
-import { ALLOWED_HOSTS, BlockedCounter, blockedLabel, hostResolverRules, isAllowedUrl, CAPTCHA_SERVICES, THIRD_PARTY } from "./allowlist";
+import { ENABLED_PROVIDERS, providerInfo } from "@shared/providers";
+import { ALLOWED_HOSTS, BlockedCounter, blockedLabel, hostResolverRules, isAllowedUrl } from "./allowlist";
 
 describe("allowlist: discount", () => {
   it.each([
@@ -108,54 +108,86 @@ describe("allowlist: every enabled provider", () => {
   });
 });
 
-describe("third-party captcha, path by path", () => {
-  const withCaptcha = Object.keys(THIRD_PARTY) as EnabledProviderId[];
+describe("CAPTCHA services, the same for every provider (spec 73)", () => {
+  const allowed = [
+    "https://www.google.com/recaptcha/api.js",
+    "https://www.google.com/recaptcha/api2/anchor?k=x",
+    "https://www.gstatic.com/recaptcha/releases/abc/recaptcha__en.js",
+    "https://www.recaptcha.net/recaptcha/api.js",
+    "https://hcaptcha.com/1/api.js?render=explicit",
+    "https://js.hcaptcha.com/1/api.js",
+    "https://newassets.hcaptcha.com/captcha/v1/abc/static/hcaptcha.html",
+    "https://api.hcaptcha.com/checksiteconfig?v=1",
+    "https://imgs3.hcaptcha.com/tip/x.png",
+    "https://challenges.cloudflare.com/turnstile/v0/api.js",
+    "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/orchestrate",
+  ];
 
-  it("is given only to providers whose login page runs reCAPTCHA", () => {
-    expect(withCaptcha.sort()).toEqual(["amex", "behatsdaa", "isracard", "max"]);
-  });
+  const blocked = [
+    // Google: only /recaptcha/, on the exact hosts.
+    "https://www.google.com/",
+    "https://www.google.com/pagead/1p-user-list/1/",
+    "https://www.google.com/rmkt/collect/1/",
+    "https://www.google.com/recaptcha/../pagead/x",
+    "https://www.google.com/recaptcha/%2e%2e/ccm/collect",
+    "https://www.google.com/RECAPTCHA/api.js",
+    "https://google.com/recaptcha/api.js",
+    "https://evil.google.com/recaptcha/api.js",
+    "https://www.google.com.evil.com/recaptcha/api.js",
+    "https://www.gstatic.com/og/x.js",
+    "https://fonts.gstatic.com/s/roboto.woff2",
+    "https://fonts.googleapis.com/css",
+    "https://www.recaptcha.net/",
+    "https://www.recaptcha.net/recaptcha/../x",
+    "https://recaptcha.net/recaptcha/api.js",
+    "https://evil.recaptcha.net/recaptcha/api.js",
+    "https://www.recaptcha.net.evil.com/recaptcha/api.js",
+    "http://www.google.com/recaptcha/api.js",
+    "https://www.google.com:8443/recaptcha/api.js",
+    // hCaptcha look-alikes, http, other ports.
+    "http://hcaptcha.com/1/api.js",
+    "https://hcaptcha.com.evil.com/",
+    "https://hcaptcha.com.evil.com/1/api.js",
+    "https://evilhcaptcha.com/1/api.js",
+    "https://hcaptcha.com:8443/1/api.js",
+    // Cloudflare: only the challenge host.
+    "https://www.cloudflare.com/",
+    "https://cloudflare.com/",
+    "https://cdnjs.cloudflare.com/x.js",
+    "https://static.cloudflareinsights.com/beacon.min.js",
+    "https://evil.challenges.cloudflare.com/turnstile/v0/api.js",
+    "https://challenges.cloudflare.com.evil.com/",
+    "http://challenges.cloudflare.com/turnstile/v0/api.js",
+    "https://challenges.cloudflare.com:8443/turnstile/v0/api.js",
+  ];
 
-  it.each(withCaptcha)("%s may load reCAPTCHA and nothing else from Google", (provider) => {
-    for (const url of [
-      "https://www.google.com/recaptcha/api.js",
-      "https://www.google.com/recaptcha/api2/anchor?k=x",
-      "https://www.gstatic.com/recaptcha/releases/abc/recaptcha__en.js",
-    ]) {
+  it.each(ENABLED_PROVIDERS)("%s may load every CAPTCHA service", (provider) => {
+    for (const url of allowed) {
       expect(isAllowedUrl(provider, url), url).toBe(true);
     }
-    for (const url of [
-      "https://www.google.com/",
-      "https://www.google.com/pagead/1p-user-list/1/",
-      "https://www.google.com/rmkt/collect/1/",
-      "https://www.google.com/recaptcha/../pagead/x",
-      "https://www.google.com/recaptcha/%2e%2e/ccm/collect",
-      "https://www.google.com/RECAPTCHA/api.js",
-      "https://google.com/recaptcha/api.js",
-      "https://evil.google.com/recaptcha/api.js",
-      "https://www.google.com.evil.com/recaptcha/api.js",
-      "https://www.recaptcha.net/recaptcha/api.js",
-      "https://fonts.gstatic.com/s/roboto.woff2",
-      "http://www.google.com/recaptcha/api.js",
-    ]) {
+  });
+
+  it.each(ENABLED_PROVIDERS)("%s may load nothing else from Google or Cloudflare", (provider) => {
+    for (const url of blocked) {
       expect(isAllowedUrl(provider, url), url).toBe(false);
     }
   });
 
-  it("is not given to banks that do not need it", () => {
-    for (const provider of ENABLED_PROVIDERS.filter((p) => !withCaptcha.includes(p))) {
-      expect(isAllowedUrl(provider, "https://www.google.com/recaptcha/api.js"), provider).toBe(false);
-    }
+  it.each(ENABLED_PROVIDERS)("%s lets exactly the CAPTCHA hosts resolve", (provider) => {
+    const rules = hostResolverRules(provider).split(", ");
+    const captcha = rules.filter((rule) => /google|gstatic|recaptcha|hcaptcha|cloudflare/.test(rule));
+    expect(captcha).toEqual([
+      "EXCLUDE www.google.com",
+      "EXCLUDE www.gstatic.com",
+      "EXCLUDE www.recaptcha.net",
+      "EXCLUDE hcaptcha.com",
+      "EXCLUDE *.hcaptcha.com",
+      "EXCLUDE challenges.cloudflare.com",
+    ]);
   });
+});
 
-  it("lets the captcha hosts resolve exactly, without their other subdomains", () => {
-    const rules = hostResolverRules("isracard");
-    expect(rules).toContain("EXCLUDE www.google.com");
-    expect(rules).toContain("EXCLUDE www.gstatic.com");
-    expect(rules).not.toContain("*.google.com");
-    expect(rules).not.toContain("*.gstatic.com");
-    expect(hostResolverRules("hapoalim")).not.toContain("google");
-  });
-
+describe("blocked paths", () => {
   it("blocks Isracard's automation detector even on its own host, as the library does", () => {
     for (const provider of ["isracard", "amex"] as const) {
       expect(isAllowedUrl(provider, "https://digital.isracard.co.il/gb-isracard/js-glassbox/prod/detector-dom.min.js")).toBe(
@@ -199,50 +231,16 @@ describe("blocked counting", () => {
 });
 
 describe("host resolver rules", () => {
-  it("maps everything to NOTFOUND except the provider's suffixes", () => {
+  it("maps everything to NOTFOUND except the provider's suffixes and the CAPTCHA hosts", () => {
+    const captcha =
+      "EXCLUDE www.google.com, EXCLUDE www.gstatic.com, EXCLUDE www.recaptcha.net, " +
+      "EXCLUDE hcaptcha.com, EXCLUDE *.hcaptcha.com, EXCLUDE challenges.cloudflare.com";
     expect(hostResolverRules("discount")).toBe(
       "MAP * ~NOTFOUND, EXCLUDE telebank.co.il, EXCLUDE *.telebank.co.il, " +
-        "EXCLUDE discountbank.co.il, EXCLUDE *.discountbank.co.il",
+        `EXCLUDE discountbank.co.il, EXCLUDE *.discountbank.co.il, ${captcha}`,
     );
     expect(hostResolverRules("visaCal")).toBe(
-      "MAP * ~NOTFOUND, EXCLUDE cal-online.co.il, EXCLUDE *.cal-online.co.il",
+      `MAP * ~NOTFOUND, EXCLUDE cal-online.co.il, EXCLUDE *.cal-online.co.il, ${captcha}`,
     );
-  });
-});
-
-describe("whole CAPTCHA services (a user report: Max's bot check asks for hCaptcha)", () => {
-  it("is given only to Max", () => {
-    expect(Object.keys(CAPTCHA_SERVICES)).toEqual(["max"]);
-  });
-
-  it("lets Max load hCaptcha and its subdomains over https, on any path", () => {
-    for (const url of [
-      "https://hcaptcha.com/1/api.js?render=explicit",
-      "https://js.hcaptcha.com/1/api.js",
-      "https://newassets.hcaptcha.com/captcha/v1/abc/static/hcaptcha.html",
-      "https://api.hcaptcha.com/checksiteconfig?v=1",
-      "https://imgs3.hcaptcha.com/tip/x.png",
-    ]) {
-      expect(isAllowedUrl("max", url), url).toBe(true);
-    }
-    for (const url of [
-      "http://hcaptcha.com/1/api.js",
-      "https://hcaptcha.com.evil.com/1/api.js",
-      "https://evilhcaptcha.com/1/api.js",
-      "https://hcaptcha.com:8443/1/api.js",
-    ]) {
-      expect(isAllowedUrl("max", url), url).toBe(false);
-    }
-  });
-
-  it("is not given to any other provider", () => {
-    for (const provider of ENABLED_PROVIDERS.filter((p) => p !== "max")) {
-      expect(isAllowedUrl(provider, "https://hcaptcha.com/1/api.js"), provider).toBe(false);
-      expect(hostResolverRules(provider)).not.toContain("hcaptcha");
-    }
-  });
-
-  it("lets hCaptcha's names resolve for Max", () => {
-    expect(hostResolverRules("max")).toContain("EXCLUDE hcaptcha.com, EXCLUDE *.hcaptcha.com");
   });
 });

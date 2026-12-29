@@ -26,6 +26,9 @@ login and download (`base-beinleumi-group.js` L399-430).
 
 ## Allowlist
 
+Besides the hosts below, every bank gets the
+[CAPTCHA services](README.md#captcha-services-allowed-for-every-bank).
+
 The sync browser may reach only these host suffixes (each covers the name
 itself and every subdomain):
 
