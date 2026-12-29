@@ -254,3 +254,27 @@ describe("saving the data from before (spec 57)", () => {
     expect(documents.state().oldProfiles.map((p) => p.id)).toEqual(["me"]);
   });
 });
+
+describe("a bank's own file (spec 72)", () => {
+  it("imports through the channels and logs counts and the layout, never a cell", async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
+    const ask = setup();
+    const file = { name: "PRIVATE-NAME.csv", bytes: Buffer.from("Date,PRIVATE-COLUMN,Amount\n05/03/2026,PRIVATE-SHOP,-12.34\n99/99/2026,x,1\n") };
+    const read = await ask("import:read", file);
+    if (read.kind !== "table") throw new Error("not a table");
+    const account = { name: "PRIVATE-ACCOUNT", kind: "bank", provider: "other", number: "5550001" } as const;
+    const input = { ...file, account, mapping: { ...read.guess, columns: ["date", "description", "amount"] as const } };
+    const preview = await ask("import:preview", { ...input, mapping: { ...input.mapping, columns: [...input.mapping.columns] } });
+    expect(preview).toMatchObject({ added: 1, unreadable: 1 });
+    const done = await ask("import:run", { ...input, mapping: { ...input.mapping, columns: [...input.mapping.columns] } });
+    expect(done).not.toHaveProperty("layout");
+
+    const logged = lines.filter((l) => l.includes(" import file "));
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toMatch(/ import file rows=2 added=1 skipped=0 unreadable=1 layout=[0-9a-f]{8}$/);
+    expect(lines.join("\n")).not.toMatch(/PRIVATE|12\.34|1234|5550001/);
+
+    expect(await ask("import:undo", { undoId: done.undoId })).toEqual({ removed: 1 });
+  });
+});

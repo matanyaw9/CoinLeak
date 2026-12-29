@@ -41,6 +41,8 @@ const EVENTS = {
   window: { failed: "error", dropped: "warn" },
   update: { checked: "log", available: "log", downloaded: "log", failed: "warn", blocked: "warn", installing: "log" },
   db: { open_failed: "error" },
+  // spec 72: a bank's own file, in counts.
+  import: { file: "log" },
   // spec 61: the one-time rematch of a file's card bills, in counts.
   card_bills: { upgraded: "log" },
   // spec 56: CoinLeak files. Never a path or a file name.
@@ -103,6 +105,11 @@ const CHECKS: Record<string, (v: unknown) => boolean> = {
   rows: isCount,
   transactions: isCount,
   n: isCount,
+  added: isCount,
+  skipped: isCount,
+  unreadable: isCount,
+  // The first 8 characters of a header row's hash (spec 72).
+  layout: (v) => typeof v === "string" && /^[0-9a-f]{8}$/.test(v),
   matched: isCount,
   flagged: isCount,
   handed_back: isCount,
