@@ -1,8 +1,9 @@
 // Sync building blocks shared by the top bar and the Money accounts page: the
 // stage stepper, the live note, the "log in now" note, Sync all (spec 63), and one row per provider with its
 // Sync and Cancel buttons, "Download everything again" (spec 32) and a tooltip
-// of its money accounts' last syncs.
+// of its money accounts' last syncs. A row whose sync failed says why and offers Send report (spec 71).
 
+import { useState } from "react";
 import { AppWindow, Check, LoaderCircle, RefreshCw } from "lucide-react";
 import type { Account, ProviderId, SyncStage } from "@shared/types";
 import { s } from "@/strings";
@@ -14,6 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ProviderBadge, lastDigits } from "@/components/common/chips";
 import { ProviderTag } from "@/components/accounts/provider-tag";
 import { accountSyncedText } from "@/components/accounts/sync-time";
+import { SendReportDialog } from "@/components/common/send-report-dialog";
 import { useFileState } from "@/components/files/use-file";
 import { runningProviders } from "./sync-runs";
 import { formatRangeDay, scopeText, useLastSyncRun, useQuickStart, useSyncStart } from "./sync-range";
@@ -155,6 +157,20 @@ export function SyncAll({ providers, className }: { providers: readonly Provider
   );
 }
 
+/** Under a provider whose last sync failed: why, and Send report (spec 71). */
+function FailedLine({ message }: { message: string }) {
+  const [reporting, setReporting] = useState(false);
+  return (
+    <div className="mt-2 ms-12 text-xs leading-relaxed text-pretty">
+      <span className="text-destructive">{message}</span>{" "}
+      <Button variant="link" size="xs" className="h-auto px-0.5 py-0 text-xs underline" onClick={() => setReporting(true)}>
+        {s.sendReport.button}
+      </Button>
+      {reporting && <SendReportDialog onClose={() => setReporting(false)} />}
+    </div>
+  );
+}
+
 export function ProviderSyncRow({
   provider,
   accounts,
@@ -177,6 +193,7 @@ export function ProviderSyncRow({
   const quickStart = useQuickStart(provider);
   const sync = useSync();
   const run = sync.runs[provider];
+  const failure = sync.failures[provider];
   const elapsed = useSyncElapsed(provider);
   // With several running, a row is one line and SyncAll holds the notes (spec 63).
   const several = runningProviders(sync.runs).length > 1;
@@ -250,6 +267,7 @@ export function ProviderSyncRow({
       ) : (
         head
       )}
+      {!run && failure && <FailedLine message={failure} />}
       {!several && stage && STEPS.includes(stage) && <LiveNote provider={provider} className="mt-4 ms-12" />}
       {!several && stage && stage !== "failed" && <SyncSteps stage={stage} className="mt-4 ms-12" />}
       {!several && stage === "waiting_for_login" && <LoginNote className="mt-4 ms-12" />}
