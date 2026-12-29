@@ -318,7 +318,7 @@ export const s = {
     devBuild: "Development build",
     privacyTitle: "Privacy",
     privacy:
-      "CoinLeak has no account, no cloud and no tracking. It only goes online while you sync, and then only to your bank.",
+      "CoinLeak has no account, no cloud and no tracking. It goes online to sync, with your bank and any \"I'm not a robot\" check on its login page, and to check for updates.",
     aboutBody:
       "Design and ideas from Spent by Shaya16. Transactions are downloaded with israeli-bank-scrapers.",
   },

@@ -120,8 +120,8 @@ puts it on that service's servers.
   something that looks like CoinLeak asks for it, it is not CoinLeak.
 - **Nothing leaves your computer.** The CoinLeak window is blocked from
   the internet. The sync browser may only reach your bank's or card
-  company's own websites (the Isracard, Amex and Behatsdaa logins also
-  need Google's "I'm not a robot" check). The update check asks GitHub
+  company's own websites, plus the "I'm not a robot" checks a login
+  page may use (Google reCAPTCHA, hCaptcha, Cloudflare Turnstile). The update check asks GitHub
   whether a newer version exists and sends nothing about you; you can turn
   it off in Settings.
 - **The sync browser starts empty** and is deleted after each sync.

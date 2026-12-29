@@ -107,5 +107,5 @@ The window is sandboxed with context isolation and no Node. It loads only
 `app://coinleak/` files with a strict CSP (`src/main/protocol.ts`), cannot
 navigate away or open windows, and every permission and remote request is
 refused (`src/main/security.ts`, decisions in `policy.ts`). Only the sync
-browser talks to the internet, and only to the bank's own domains. The app
+browser talks to the internet, and only to the bank's own domains (and the CAPTCHA services, spec 73). The app
 never sees a bank password: the user types it into the bank's page.

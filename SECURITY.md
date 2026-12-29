@@ -38,7 +38,7 @@ The rules CoinLeak promises to keep (from `REQUIREMENTS.md`, section 3):
   or log a bank password. Any way to make it do so is a security problem.
 - **Data leaving the computer.** The CoinLeak window must not reach the
   network. The sync browser may only reach the bank's own websites (plus
-  Google's "I'm not a robot" check for the few banks whose login needs it).
+  the CAPTCHA services listed in `docs/banks/README.md`).
   Any way around this is a security problem.
 - **The sync browser.** It must start with a fresh profile, be reachable
   only by CoinLeak (no debugging port), and be closed and deleted after
