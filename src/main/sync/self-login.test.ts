@@ -16,9 +16,11 @@ import {
   ISRACARD_NEW_SITE,
   LEUMI_LOGON_URL,
   libraryOptions,
+  loginPlace,
   waitForLogin,
   type SelfLoginHooks,
 } from "./self-login";
+import { logEvent } from "../log";
 
 const never = new Promise<never>(() => {});
 
@@ -38,6 +40,7 @@ class FakePage extends EventEmitter {
   /** Selectors `$` finds. */
   elements = new Set<string>();
   closed = false;
+  private readonly frame = { url: (): string => this.currentUrl };
 
   constructor(
     private readonly answer: Answer,
@@ -62,6 +65,14 @@ class FakePage extends EventEmitter {
   }
   url(): string {
     return this.currentUrl;
+  }
+  mainFrame(): { url(): string } {
+    return this.frame;
+  }
+  /** The tab navigates, as the user clicking would. */
+  navigate(url: string): void {
+    this.currentUrl = url;
+    this.emit("framenavigated", this.frame);
   }
   async evaluate(fn: unknown, ...args: unknown[]): Promise<unknown> {
     return this.answer(args[0], fn);
@@ -531,6 +542,8 @@ describe("Hapoalim self-login with the real library", () => {
   const day = ymd(daysAgo(4), "");
   const answer: Answer = (arg, fn) => {
     const source = String(fn);
+    // Our ready check is a string; the library passes functions.
+    if (typeof fn === "string") return true;
     if (arg === undefined && source.includes("restContext")) return "/ServerServices";
     if (arg === undefined && source.includes("bnhpApp")) return true;
     const url = String(arg);
@@ -571,6 +584,193 @@ describe("Hapoalim self-login with the real library", () => {
       [-5000, "completed"],
       [-700, "pending"],
     ]);
+  });
+});
+
+describe("Hapoalim: the login is seen by the app data, not one exact URL (spec 70)", () => {
+  const BASE = "https://login.bankhapoalim.co.il";
+
+  /** A logged-in page where `window.bnhpApp.restContext` is there once `app.ready`. */
+  function hapoalimPage(app: { ready: boolean }): FakePage {
+    return new FakePage((_arg, fn) => {
+      if (typeof fn === "string") return app.ready;
+      throw new Error("no data in this test");
+    });
+  }
+
+  it.each([
+    `${BASE}/ng-portals/rb/he/homepage?x=1`,
+    `${BASE}/ng-portals/rb/en/homepage`,
+    `${BASE}/ng-portals/rb/he/homepage/`,
+    `${BASE}/portalserver/HomePage#top`,
+  ])("%s counts once bnhpApp.restContext is set, and not before", async (url) => {
+    const app = { ready: false };
+    const page = hapoalimPage(app);
+    const events: string[] = [];
+    await new Promise<void>((resolve) => {
+      const h = hooks(page, {
+        onWaitingForLogin: () => {
+          userLogsIn(page, url);
+          setTimeout(() => {
+            events.push("app data");
+            app.ready = true;
+          }, 80);
+        },
+        onLoggedIn: () => {
+          events.push("logged in");
+          resolve();
+        },
+      });
+      // The library's download fails on this fake page; this test stops at login.
+      scraperFor("hapoalim", page, h).scrape().catch(() => {});
+    });
+    expect(events).toEqual(["app data", "logged in"]);
+  });
+
+  it.each([
+    `${BASE}/ng-portals/auth/he/`,
+    `${BASE}/NG-Portals/Auth/he/`,
+    `${BASE}/AUTHENTICATE/LOGON?flow=AUTHENTICATE`,
+    `${BASE}/cgi-bin/poalwwwc?reqName=getLogonPage`,
+    `${BASE}/MCP/START?flow=MCP`,
+    "https://login.bankhapoalim.co.il.evil.example/ng-portals/rb/he/homepage",
+    "https://www.bankhapoalim.co.il/ng-portals/rb/he/homepage",
+  ])("%s never counts, even with bnhpApp", async (url) => {
+    const page = hapoalimPage({ ready: true });
+    const h = hooks(page, { loginTimeoutMs: 60, onWaitingForLogin: () => userLogsIn(page, url) });
+    await scraperFor("hapoalim", page, h).scrape();
+    expect(h.failure).toBe("LOGIN_TIMEOUT");
+  });
+});
+
+describe("string success URLs of the other providers (spec 70)", () => {
+  const max = "https://www.max.co.il/homepage/personal";
+
+  it.each([`${max}?x=1`, `${max}#section`, `${max}/`, `${max}/?lang=he#top`])("counts %s", async (url) => {
+    const page = new FakePage(() => null);
+    page.currentUrl = url;
+    await waitForLogin(asPage(page), [max], never, 500, 5);
+  });
+
+  it("ignores them on the success URL's side too", async () => {
+    const page = new FakePage(() => null);
+    page.currentUrl = "https://www.hist.org.il";
+    await waitForLogin(asPage(page), ["https://www.hist.org.il/"], never, 500, 5);
+  });
+
+  it("keeps the hash where a success URL names its page there (Discount, Yahav)", async () => {
+    const home = "https://digital.yahav.co.il/BaNCSDigitalUI/app/index.html#/main/home";
+    const page = new FakePage(() => null);
+    page.currentUrl = "https://digital.yahav.co.il/BaNCSDigitalUI/app/index.html?v=2#/main/home/?tab=1";
+    await waitForLogin(asPage(page), [home], never, 500, 5);
+    page.currentUrl = "https://digital.yahav.co.il/BaNCSDigitalUI/app/index.html#/change-password";
+    await expect(waitForLogin(asPage(page), [home], never, 30, 5)).rejects.toMatchObject({ code: "LOGIN_TIMEOUT" });
+  });
+});
+
+describe("where a login stopped (spec 70)", () => {
+  const BASE = "https://login.bankhapoalim.co.il";
+  const account = `${BASE}/ng-portals/auth/account/12-345-678901/${"a1".repeat(30)}?token=SECRET&n=99#frag`;
+
+  it("masks account numbers and long tokens, and drops the query and hash", () => {
+    expect(loginPlace("hapoalim", account)).toEqual({
+      host: "login.bankhapoalim.co.il",
+      path: "/ng-portals/auth/account/#-#-#/*",
+    });
+  });
+
+  it("drops session ids, encoded text and e-mail addresses in the path", () => {
+    expect(loginPlace("hapoalim", `${BASE}/a;jsessionid=AbC123/%D7%90/me@example.com/x=y`).path).toBe("/a/*/*/x_y");
+  });
+
+  it("keeps at most 6 segments and 120 characters", () => {
+    expect(loginPlace("hapoalim", `${BASE}/a/b/c/d/e/f/g/h`).path).toBe("/a/b/c/d/e/f/...");
+    expect(loginPlace("hapoalim", `${BASE}/${Array(6).fill("x".repeat(40)).join("/")}`).path).toHaveLength(120);
+  });
+
+  it("names no host outside the bank's, and nothing of a page that is not a web page", () => {
+    expect(loginPlace("hapoalim", "https://www.example.com/ng-portals/x")).toEqual({
+      host: "other",
+      path: "/ng-portals/x",
+    });
+    for (const url of ["data:text/html,SECRET", "about:blank", "chrome-error://chromewebdata/", "not a url"]) {
+      expect(loginPlace("hapoalim", url)).toEqual({ host: "other", path: "/" });
+    }
+  });
+
+  it("passes the log's own field rules as it is", () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "warn").mockImplementation((line: string) => void lines.push(line));
+    logEvent("sync", "login_at", { provider: "hapoalim", ...loginPlace("hapoalim", account), ready: "no" });
+    logEvent("sync", "login_at", { provider: "hapoalim", host: "other", path: "/a/12345?x=1", ready: "maybe" });
+    vi.restoreAllMocks();
+    expect(lines[0]).toMatch(
+      / sync login_at provider=hapoalim host=login\.bankhapoalim\.co\.il path=\/ng-portals\/auth\/account\/#-#-#\/\* ready=no$/,
+    );
+    expect(lines[1]).toMatch(/ host=other path=\? ready=\?$/);
+  });
+
+  function stoppedPlaces(page: FakePage, overrides: Partial<SelfLoginHooks>) {
+    const places: unknown[] = [];
+    const h = hooks(page, { loginTimeoutMs: 60, onLoginStopped: (place) => places.push(place), ...overrides });
+    return { h, places };
+  }
+
+  it("reports the last place and ready=no when the wait times out", async () => {
+    const page = new FakePage(() => false);
+    const { h, places } = stoppedPlaces(page, {
+      onWaitingForLogin: () => userLogsIn(page, `${BASE}/ng-portals/rb/en/homepage?id=123456`),
+    });
+    await scraperFor("hapoalim", page, h).scrape();
+    expect(h.failure).toBe("LOGIN_TIMEOUT");
+    expect(places).toEqual([{ host: "login.bankhapoalim.co.il", path: "/ng-portals/rb/en/homepage", ready: "no" }]);
+  });
+
+  it("reports it when the user closes the window, with ready=yes on a page that never counts", async () => {
+    const page = new FakePage(() => true);
+    page.currentUrl = `${BASE}/ng-portals/auth/he/`;
+    let close: (e: CodedError) => void = () => {};
+    const stopped = new Promise<never>((_, reject) => {
+      close = reject;
+    });
+    stopped.catch(() => {});
+    page.goto = async () => ({ ok: () => true, status: () => 200 });
+    const { h, places } = stoppedPlaces(page, {
+      stopped,
+      loginTimeoutMs: 60_000,
+      onWaitingForLogin: () => setTimeout(() => close(new CodedError("LOGIN_CANCELLED")), 30),
+    });
+    await scraperFor("hapoalim", page, h).scrape();
+    expect(h.failure).toBe("LOGIN_CANCELLED");
+    expect(places).toEqual([{ host: "login.bankhapoalim.co.il", path: "/ng-portals/auth/he", ready: "yes" }]);
+  });
+
+  it("says ready=none for a provider without a ready check, and nothing after a login", async () => {
+    const page = new FakePage(() => null);
+    const { h, places } = stoppedPlaces(page, {});
+    await scraperFor("max", page, h).scrape();
+    expect(places).toEqual([{ host: "www.max.co.il", path: "/login", ready: "none" }]);
+
+    const ok = new FakePage(() => null);
+    const done = stoppedPlaces(ok, { onWaitingForLogin: () => userLogsIn(ok, "https://www.max.co.il/homepage/personal") });
+    await scraperFor("max", ok, done.h).scrape();
+    expect(done.places).toEqual([]);
+  });
+
+  it("reports the tab's navigations during the wait, at most 10, and not the frames inside it", async () => {
+    const page = new FakePage(() => null);
+    const seen: unknown[] = [];
+    const h = hooks(page, {
+      loginTimeoutMs: 40,
+      onLoginNavigation: (place) => seen.push(place),
+      onWaitingForLogin: () => {
+        page.emit("framenavigated", { url: () => "https://www.example.com/ad" });
+        for (let i = 0; i < 12; i++) page.navigate(`https://www.max.co.il/step/${i}?q=1`);
+      },
+    });
+    await scraperFor("max", page, h).scrape();
+    expect(seen).toEqual(Array(10).fill({ host: "www.max.co.il", path: "/step/#" }));
+    expect(page.listenerCount("framenavigated")).toBe(0);
   });
 });
 
