@@ -69,6 +69,12 @@ import type {
   SharedImportResult,
   SharedMatchState,
   SharedSettleUp,
+  // spec 72
+  BankFile,
+  BankFileImported,
+  BankFileInput,
+  BankFilePreview,
+  BankFileRead,
   // spec 58
   InstallResult,
   InstallState,
@@ -289,6 +295,12 @@ export interface IpcContract {
   "shared:restore": { args: { states: SharedMatchState[] }; result: null };
   /** Deletes the group and its rows. The window asks first. */
   "shared:remove": { args: { accountId: number }; result: { deleted: number } };
+  // ---- spec 72: a bank's own CSV or Excel file. Main reads the bytes; nothing is saved before `import:run`. ----
+  "import:read": { args: BankFile; result: BankFileRead };
+  "import:preview": { args: BankFileInput; result: BankFilePreview };
+  "import:run": { args: BankFileInput; result: BankFileImported };
+  /** Takes out what that import added. BAD_REQUEST once another file is open. */
+  "import:undo": { args: { undoId: number }; result: { removed: number } };
   // ---- spec 51: in-app updates (F108). Nothing downloads or installs without a click. ----
   /** The current update state. */
   "updates:get": { args: undefined; result: UpdateState };
@@ -418,6 +430,11 @@ export const CHANNELS = [
   "shared:setTracked",
   "shared:restore",
   "shared:remove",
+  // spec 72
+  "import:read",
+  "import:preview",
+  "import:run",
+  "import:undo",
   "diag:report",
   "diag:copy",
   "diag:save",

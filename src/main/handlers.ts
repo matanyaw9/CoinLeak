@@ -44,16 +44,20 @@ import {
   updateRule,
 } from "@core/rules";
 import {
+  importBankFile,
   importShared,
   listSharedGroups,
   matchShared,
+  previewBankFile,
   previewSharedImport,
+  readBankFile,
   readSharedFile,
   removeSharedGroup,
   restoreSharedMatches,
   setSharedRate,
   setSharedTracked,
   settleUps,
+  undoBankImport,
   unmatchShared,
 } from "@core/import";
 import { getSetting, setSetting } from "@core/settings";
@@ -64,6 +68,7 @@ import { NEW_FILE_NAME, electronDialogs, fileHandlers, refuseDataFolder, type Fi
 import type { Documents } from "./documents";
 import { rememberSaved, showSaved } from "./saved-file";
 import { openAppLink } from "./links";
+import { logEvent } from "./log";
 import { MAC_INSTALL_COMMAND } from "./mac";
 import type { Handlers } from "./ipc";
 import { fileName } from "./profiles";
@@ -288,6 +293,15 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     "shared:setTracked": ({ ids, tracked }) => setSharedTracked(getDb(), ids, tracked),
     "shared:restore": ({ states }) => restoreSharedMatches(getDb(), states),
     "shared:remove": ({ accountId }) => removeSharedGroup(getDb(), accountId),
+    // spec 72: a bank's own file
+    "import:read": (file) => readBankFile(getDb(), file),
+    "import:preview": (input) => previewBankFile(getDb(), input),
+    "import:run": (input) => {
+      const { rows, layout, ...done } = importBankFile(getDb(), input, now());
+      logEvent("import", "file", { rows, added: done.added, skipped: done.already, unreadable: done.unreadable, layout });
+      return done;
+    },
+    "import:undo": (args) => undoBankImport(getDb(), args?.undoId, now()),
     // spec 24
     "accounts:balanceChecks": () => balanceChecks(getDb()),
     // spec 23

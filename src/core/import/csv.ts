@@ -1,8 +1,12 @@
 // Reads CSV text into rows of fields: quotes, commas and line breaks inside
 // quotes, a BOM, any line ends. Knows nothing about whose file it is.
 
-/** Every line that is not empty. Null when a quote is never closed or is followed by more text. */
-export function readCsv(text: string): string[][] | null {
+/**
+ * Every line that is not empty, or with `keepEmpty` every line, so a row's place
+ * is its line number. Null when a quote is never closed or is followed by more text.
+ */
+export function readCsv(text: string, delimiter = ",", keepEmpty = false): string[][] | null {
+  const ends = `${delimiter}\r\n`;
   const rows: string[][] = [];
   let row: string[] = [];
   let at = text.startsWith("\uFEFF") ? 1 : 0;
@@ -21,23 +25,23 @@ export function readCsv(text: string): string[][] | null {
         field += '"';
         at++;
       }
-      if (at < text.length && !",\r\n".includes(text[at] as string)) return null;
+      if (at < text.length && !ends.includes(text[at] as string)) return null;
     } else {
       const start = at;
-      while (at < text.length && !",\r\n".includes(text[at] as string)) at++;
+      while (at < text.length && !ends.includes(text[at] as string)) at++;
       field = text.slice(start, at);
     }
     row.push(field);
 
-    if (text[at] === ",") {
+    if (text[at] === delimiter) {
       at++;
-      // A comma at the very end still starts one more, empty, field.
+      // A delimiter at the very end still starts one more, empty, field.
       if (at < text.length) continue;
       row.push("");
     }
     if (text[at] === "\r" && text[at + 1] === "\n") at++;
     at++;
-    if (row.length > 1 || row[0] !== "") rows.push(row);
+    if (keepEmpty || row.length > 1 || row[0] !== "") rows.push(row);
     row = [];
   }
   return rows;
