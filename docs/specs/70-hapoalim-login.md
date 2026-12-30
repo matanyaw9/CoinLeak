@@ -27,11 +27,11 @@ Keep the library's own three URLs working (they still count, with the
 `bnhpApp` check as `ready`). Build it with the existing `ProviderLogin`
 `plan` and `ready` hooks in `src/main/sync/self-login.ts`; no new mechanism.
 
-Also, for every provider, compare string success URLs ignoring the query
-string, the hash and one trailing slash on both sides. Regex and function
-conditions are unchanged. (Check that no provider's success string has a
-query string it depends on; if one does, keep exact matching for it and say so
-in the report.)
+Other providers' string success URLs stay exact matches. (Built first for
+every provider, then taken back after review: a home page with a query string
+can be a page before the login, for example `https://www.hist.org.il/?returnUrl=`.)
+The ready check gets 3 seconds per poll, so a page stuck on an alert box
+cannot stop the timeout or Cancel.
 
 ## 2. Log where a login stopped
 
@@ -72,8 +72,7 @@ rule must allow `path`, `docs/banks/hapoalim.md`.
 - Unit: `waitForLogin` with a fake page: Hapoalim home page with `?x=1`, with
   `/en/` and with a trailing slash, each counts once `bnhpApp.restContext` is set,
   and not before; `/ng-portals/auth/he/` never counts even with `bnhpApp`.
-- Unit: query, hash and trailing slash ignored for string conditions of
-  another provider.
+- Unit: string conditions of other providers stay exact.
 - Unit: the masking of `path` and `host=other`.
 - `npm run check` green.
 

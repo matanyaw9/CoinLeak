@@ -22,8 +22,9 @@ logged in (below).
   reads the form.
 - Logged in means all of these:
   - the tab is on `login.bankhapoalim.co.il`;
-  - the path is not the login flow: it does not start with `/ng-portals/auth`,
-    `/AUTHENTICATE`, `/cgi-bin` or `/MCP` (any case);
+  - the path is not the login or password flow: it does not start with
+    `/ng-portals/auth`, `/ng-portals-bt/auth`, `/AUTHENTICATE`, `/cgi-bin`,
+    `/MCP` or `/ABOUTTOEXPIRE` (any case);
   - `window.bnhpApp.restContext` is a non-empty string. This is what the
     library's download waits for first (`getRestContext`, L68-76), so it is the
     real "ready" signal. Only its presence is read.

@@ -633,6 +633,8 @@ describe("Hapoalim: the login is seen by the app data, not one exact URL (spec 7
     `${BASE}/AUTHENTICATE/LOGON?flow=AUTHENTICATE`,
     `${BASE}/cgi-bin/poalwwwc?reqName=getLogonPage`,
     `${BASE}/MCP/START?flow=MCP`,
+    `${BASE}/ABOUTTOEXPIRE/START`,
+    `${BASE}/ng-portals-bt/auth/he/`,
     "https://login.bankhapoalim.co.il.evil.example/ng-portals/rb/he/homepage",
     "https://www.bankhapoalim.co.il/ng-portals/rb/he/homepage",
   ])("%s never counts, even with bnhpApp", async (url) => {
@@ -643,28 +645,52 @@ describe("Hapoalim: the login is seen by the app data, not one exact URL (spec 7
   });
 });
 
-describe("string success URLs of the other providers (spec 70)", () => {
-  const max = "https://www.max.co.il/homepage/personal";
-
-  it.each([`${max}?x=1`, `${max}#section`, `${max}/`, `${max}/?lang=he#top`])("counts %s", async (url) => {
+describe("string success URLs of the other providers stay exact", () => {
+  it.each([
+    ["https://www.hist.org.il/?returnUrl=x", "https://www.hist.org.il/"],
+    ["https://www.max.co.il/homepage/personal?x=1", "https://www.max.co.il/homepage/personal"],
+    ["https://digital.yahav.co.il/BaNCSDigitalUI/app/index.html#/change-password", "https://digital.yahav.co.il/BaNCSDigitalUI/app/index.html#/main/home"],
+  ])("%s does not count for %s", async (url, home) => {
     const page = new FakePage(() => null);
     page.currentUrl = url;
-    await waitForLogin(asPage(page), [max], never, 500, 5);
-  });
-
-  it("ignores them on the success URL's side too", async () => {
-    const page = new FakePage(() => null);
-    page.currentUrl = "https://www.hist.org.il";
-    await waitForLogin(asPage(page), ["https://www.hist.org.il/"], never, 500, 5);
-  });
-
-  it("keeps the hash where a success URL names its page there (Discount, Yahav)", async () => {
-    const home = "https://digital.yahav.co.il/BaNCSDigitalUI/app/index.html#/main/home";
-    const page = new FakePage(() => null);
-    page.currentUrl = "https://digital.yahav.co.il/BaNCSDigitalUI/app/index.html?v=2#/main/home/?tab=1";
-    await waitForLogin(asPage(page), [home], never, 500, 5);
-    page.currentUrl = "https://digital.yahav.co.il/BaNCSDigitalUI/app/index.html#/change-password";
     await expect(waitForLogin(asPage(page), [home], never, 30, 5)).rejects.toMatchObject({ code: "LOGIN_TIMEOUT" });
+  });
+
+  it("counts the exact URL in any case", async () => {
+    const page = new FakePage(() => null);
+    page.currentUrl = "https://WWW.max.co.il/homepage/personal";
+    await waitForLogin(asPage(page), ["https://www.max.co.il/homepage/personal"], never, 500, 5);
+  });
+});
+
+describe("a ready check that never answers (an alert box on the page)", () => {
+  const hang = (): Promise<boolean> => new Promise<boolean>(() => {});
+
+  it("still times out", async () => {
+    vi.useFakeTimers();
+    try {
+      const page = new FakePage(() => null);
+      page.currentUrl = "https://login.bankhapoalim.co.il/ng-portals/rb/he/homepage";
+      const wait = waitForLogin(asPage(page), [page.currentUrl], never, 5_000, 100, hang);
+      const caught = expect(wait).rejects.toMatchObject({ code: "LOGIN_TIMEOUT" });
+      await vi.advanceTimersByTimeAsync(20_000);
+      await caught;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("still stops on Cancel", async () => {
+    const page = new FakePage(() => null);
+    page.currentUrl = "https://login.bankhapoalim.co.il/ng-portals/rb/he/homepage";
+    let cancel: (e: unknown) => void = () => {};
+    const stopped = new Promise<never>((_r, reject) => {
+      cancel = reject;
+    });
+    stopped.catch(() => {});
+    const wait = waitForLogin(asPage(page), [page.currentUrl], stopped, 60_000, 100, hang);
+    setTimeout(() => cancel(new Error("cancelled")), 20);
+    await expect(wait).rejects.toThrow("cancelled");
   });
 });
 

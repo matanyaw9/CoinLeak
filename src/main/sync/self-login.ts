@@ -109,17 +109,10 @@ interface ProviderLogin {
   capture?(scraper: LibraryScraper): Capture;
 }
 
-/** A URL without its query and one trailing slash, and without its hash unless `keepHash`. */
-function comparable(url: string, keepHash: boolean): string {
-  const [beforeHash = "", ...hash] = url.toLowerCase().split("#");
-  const trim = (part: string): string => (part.split("?")[0] ?? "").replace(/\/$/, "");
-  return keepHash && hash.length > 0 ? `${trim(beforeHash)}#${trim(hash.join("#"))}` : trim(beforeHash);
-}
-
-/** The library's getKeyByValue() rules, but a string ignores what comparable() drops (spec 70). */
-async function matches(condition: SuccessCondition, url: string, page: Page, keepHash: boolean): Promise<boolean> {
+/** The library's getKeyByValue() rules: a string is a case-insensitive full match. */
+async function matches(condition: SuccessCondition, url: string, page: Page): Promise<boolean> {
   if (condition instanceof RegExp) return condition.test(url);
-  if (typeof condition === "string") return comparable(url, keepHash) === comparable(condition, keepHash);
+  if (typeof condition === "string") return url.toLowerCase() === condition.toLowerCase();
   try {
     // The library passes { page, value } although its type only names page.
     return await condition({ page, value: url } as { page: Page });
@@ -128,12 +121,20 @@ async function matches(condition: SuccessCondition, url: string, page: Page, kee
   }
 }
 
+/** A ready check gets this long; a page stuck on an alert box answers never. */
+const READY_CHECK_MS = 3_000;
+
+/** False when the check throws or does not answer in time, so the wait keeps its deadline and Cancel. */
 async function holds(check: ((page: Page) => Promise<boolean>) | undefined, page: Page): Promise<boolean> {
   if (!check) return true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), READY_CHECK_MS);
+  });
   try {
-    return await check(page);
-  } catch {
-    return false;
+    return await Promise.race([check(page).catch(() => false), late]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -158,17 +159,15 @@ export async function waitForLogin(
   onPoll?: (poll: LoginPoll) => void,
 ): Promise<void> {
   if (conditions.length === 0) throw new CodedError("BANK_CHANGED");
-  // Discount and Yahav name their home page in the hash: there it has to match.
-  const keepHash = conditions.some((c) => typeof c === "string" && c.includes("#"));
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const url = page.url();
     // Asked on every page, so a stuck login can say whether the page was ready.
-    const isReady = ready ? await holds(ready, page) : null;
+    const isReady = ready ? await Promise.race([holds(ready, page), stopped]) : null;
     onPoll?.({ url, ready: isReady });
     if (isReady !== false) {
       for (const condition of conditions) {
-        if (await matches(condition, url, page, keepHash)) return;
+        if (await matches(condition, url, page)) return;
       }
     }
     const left = deadline - Date.now();
@@ -306,8 +305,9 @@ function captureCalToken(scraper: LibraryScraper): Capture {
   };
 }
 
-/** Any page of the bank's host except its login, password and error flow. */
-const HAPOALIM_AFTER_LOGIN = /^https:\/\/login\.bankhapoalim\.co\.il\/(?!ng-portals\/auth|authenticate|cgi-bin|mcp)/i;
+/** Any page of the bank's host except its login and password flows (the library's own list included). */
+const HAPOALIM_AFTER_LOGIN =
+  /^https:\/\/login\.bankhapoalim\.co\.il\/(?!ng-portals(?:-bt)?\/auth|authenticate|cgi-bin|mcp|abouttoexpire)/i;
 
 /**
  * The home page's URL is not stable (a user report: logged in, never seen), so
