@@ -263,7 +263,7 @@ migrations are never edited.
 | 31 | `64-honest-sync-results` | Built 2026-12-26. A login page that answers with an error stays open; an account the bank left out says so |
 | 32 | `65-splitwise` | Built 2026-12-26, tested by the owner 2026-12-27. Shared expenses from a Splitwise export, imported from the Sync panel or Finance accounts: its rows are among the others and only the user's share counts; settle-ups count as neither. Part C (without exporting by hand) is not built |
 | 32 | `69-whats-new` | Built 2026-12-27. A small window says what is new, once after an update, and again from About |
-| 33 | `70-hapoalim-login` | Building 2026-12-30. Bank Hapoalim login seen by the page's own app being ready; a stuck login logs where it stopped |
+| 33 | `70-hapoalim-login` | Merged 2026-12-30. Bank Hapoalim login seen by the page's own app being ready; a stuck login logs where it stopped |
 | 33 | `71-send-report` | Merged 2026-12-30. Send report: the troubleshooting report and a note, on the user's click, through a small relay that files an issue |
 | 33 | `72-import-bank-file` | Merged 2026-12-30. Import a bank's or card's own CSV or Excel file: match the columns once per layout, rows already here are skipped |
 | 33 | `73-captcha-for-every-bank` | Merged 2026-12-30. reCAPTCHA, hCaptcha and Cloudflare Turnstile allowed for every bank |
