@@ -1,0 +1,15 @@
+# The report relay (spec 71). README.md says how to deploy it.
+name = "coinleak-report"
+main = "worker.ts"
+compatibility_date = "2026-12-01"
+
+# 5 reports a minute from one address. namespace_id is any number not used by
+# another rate limit in your Cloudflare account.
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }
+
+[vars]
+# The private repository that gets the issues, as "owner/name".
+REPORT_REPO = "owner/coinleak-reports"

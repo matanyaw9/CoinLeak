@@ -11,12 +11,14 @@ import { s } from "@/strings";
 import { showFailure } from "@/lib/failure";
 import { loadAddedProviders, type AddedStore } from "@/components/sync/added-providers";
 import { IDLE, elapsedMs, formatElapsed, ticking } from "@/components/sync/sync-clock";
-import { withCancel, withProgress, withStart, withoutRun, type SyncRuns } from "@/components/sync/sync-runs";
+import { withCancel, withFailure, withProgress, withStart, withoutFailure, withoutRun, type SyncFailures, type SyncRuns } from "@/components/sync/sync-runs";
 import { ApiError, call, listen } from "./api";
 
 interface SyncState {
   /** The syncs running now, by provider. */
   runs: SyncRuns;
+  /** Why a provider's last sync failed, until it syncs again (spec 71). */
+  failures: SyncFailures;
   /** Quick unless `mode` is full (spec 32). */
   start: (provider: ProviderId, mode?: SyncMode) => void;
   /** Starts a quick sync of each one not already syncing, all at once (spec 63). */
@@ -58,6 +60,7 @@ const SyncContext = createContext<SyncState | null>(null);
 export function SyncProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   const [runs, setRuns] = useState<SyncRuns>({});
+  const [failures, setFailures] = useState<SyncFailures>({});
   const [panelOpen, setPanelOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [added, setAdded] = useState<ProviderId[]>([]);
@@ -88,6 +91,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       active.current.add(id);
       const at = Date.now();
       setRuns((now) => withStart(now, id, at));
+      setFailures((now) => withoutFailure(now, id));
       const name = s.providers[id].short;
       call("sync:start", { provider: id, mode })
         .then((r) => {
@@ -100,6 +104,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         .catch((e: unknown) => {
           if (e instanceof ApiError && e.code === "LOGIN_CANCELLED") toast(`${name}: ${e.message}`);
           else showFailure(e, s.errors.failed.sync, name);
+          const coded = e instanceof ApiError ? e : undefined;
+          setFailures((now) => withFailure(now, id, coded?.message ?? s.errors.failed.sync, coded?.code));
         })
         .finally(() => {
           active.current.delete(id);
@@ -147,6 +153,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       runs,
+      failures,
       start,
       startAll,
       cancel,
@@ -158,7 +165,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       addProvider,
       removeProvider,
     }),
-    [runs, start, startAll, cancel, panelOpen, pickerOpen, added, addProvider, removeProvider],
+    [runs, failures, start, startAll, cancel, panelOpen, pickerOpen, added, addProvider, removeProvider],
   );
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
 }

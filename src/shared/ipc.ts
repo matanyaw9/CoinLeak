@@ -224,7 +224,9 @@ export interface IpcContract {
   "budgets:setTotal": { args: { total: Agorot | null }; result: BudgetChange };
   // ---- spec 47: troubleshooting log and report (F101). Main keeps the text; the window never sends it back. ----
   /** Builds the report from the log and fixed facts, and keeps it as the one Copy and Save use. */
-  "diag:report": { args: undefined; result: TroubleshootingReport };
+  "diag:report": { args: undefined; result: TroubleshootingReport & { canSend: boolean; waitSeconds: number } };
+  /** spec 71: sends the last built report and the note to the project's relay, on the user's click only. */
+  "diag:send": { args: { note: string }; result: { id: number } };
   /** Puts the last built report on the clipboard. BAD_REQUEST when none was built. */
   "diag:copy": { args: undefined; result: null };
   /** Asks where to save, then writes the last built report. Null when the user cancels. */
@@ -419,6 +421,7 @@ export const CHANNELS = [
   "diag:report",
   "diag:copy",
   "diag:save",
+  "diag:send",
   "files:showSaved",
   "diag:windowError",
   // spec 51

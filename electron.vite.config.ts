@@ -17,7 +17,12 @@ export default defineConfig({
     resolve: { alias },
     // True only in builds made by the release workflow (it sets COINLEAK_RELEASE=1); every other build shows "dev"
     // and what it was built from (scripts/build-info.ts), and never updates itself (it is tested with git).
-    define: { __COINLEAK_RELEASE__: JSON.stringify(release), __COINLEAK_BUILD__: JSON.stringify(release ? null : buildInfo(pkg.version)) },
+    // __COINLEAK_REPORT_URL__: the relay "Send report" posts to (spec 71); empty means the build cannot send.
+    define: {
+      __COINLEAK_RELEASE__: JSON.stringify(release),
+      __COINLEAK_BUILD__: JSON.stringify(release ? null : buildInfo(pkg.version)),
+      __COINLEAK_REPORT_URL__: JSON.stringify(process.env["COINLEAK_REPORT_URL"] ?? ""),
+    },
     build: { externalizeDeps: true },
   },
   preload: {

@@ -1,6 +1,7 @@
 // The troubleshooting report (spec 47, F101): plain text built from counts,
-// provider ids and the log tail, and the four diag:* handlers. Never a name,
-// a path, a note or an amount. The app never sends it anywhere.
+// provider ids and the log tail, and the five diag:* handlers. Never a name,
+// a path, a note or an amount. It leaves the computer only when the user
+// presses Send report (spec 71), and report-relay.ts posts it.
 
 import { basename } from "node:path";
 import type { Db } from "@core/db";
@@ -13,10 +14,16 @@ import type { FileDialogs } from "./backup";
 import { refuseDataFolder, writeWholeFile } from "./backup";
 import type { Handlers } from "./ipc";
 import { logEvent, readLogTail } from "./log";
+import { canSend, postReport, RelayError, type Relay } from "./report-relay";
 import { rememberSaved } from "./saved-file";
 
 const LOG_LINES = 300;
 const DAY_MS = 86_400_000;
+/** The relay takes this much of a report (spec 71). */
+const MAX_REPORT_CHARS = 60_000;
+const MAX_NOTE_CHARS = 1000;
+/** At most one send in this long, to stop double clicks and loops. */
+const SEND_GAP_MS = 60_000;
 /** At most this many window failure lines a minute; the rest are counted. */
 const WINDOW_LINES_PER_MINUTE = 20;
 
@@ -62,6 +69,19 @@ export function buildReport(input: ReportInput): string {
   return `${lines.join("\n")}\n`;
 }
 
+/**
+ * At most `max` characters. The head (versions, counts, banks) stays, since
+ * the relay checks its first line; the oldest log lines go first.
+ */
+export function cutReport(text: string, max = MAX_REPORT_CHARS): string {
+  if (text.length <= max) return text;
+  const log = text.indexOf("\nLog (last ");
+  const head = text.slice(0, text.indexOf("\n", log + 1) + 1);
+  const newest = text.slice(-(max - head.length));
+  // Whole lines only.
+  return head + newest.slice(newest.indexOf("\n") + 1);
+}
+
 function schemaVersion(db: Db): number {
   const row = db.prepare("SELECT MAX(version) AS v FROM schema_migrations").get() as { v: number | null };
   return row.v ?? 0;
@@ -104,14 +124,17 @@ export interface DiagDeps {
   now(): Date;
   /** Electron's clipboard unless a test passes a fake. */
   writeClipboard(text: string): void;
+  /** Where diag:send posts (spec 71). */
+  relay: Relay;
   /** What the running app is made of; Electron's and Node's own values unless a test passes fakes. */
   system(): { electron: string; chrome: string; osName: string; osRelease: string; arch: string };
 }
 
-type DiagChannel = "diag:report" | "diag:copy" | "diag:save" | "diag:windowError";
+type DiagChannel = "diag:report" | "diag:send" | "diag:copy" | "diag:save" | "diag:windowError";
 
 export function diagHandlers(deps: DiagDeps): Pick<Handlers, DiagChannel> {
   let kept: string | undefined;
+  let lastSend: number | undefined;
   let windowStart = 0;
   let windowLines = 0;
   let dropped = 0;
@@ -124,6 +147,12 @@ export function diagHandlers(deps: DiagDeps): Pick<Handlers, DiagChannel> {
     if (kept === undefined) throw new CodedError("BAD_REQUEST");
     return kept;
   };
+  /** Seconds until another send is allowed; 0 when one is. A clock set back never locks it. */
+  const waitSeconds = (): number => {
+    if (lastSend === undefined) return 0;
+    const since = deps.now().getTime() - lastSend;
+    return since < 0 || since >= SEND_GAP_MS ? 0 : Math.ceil((SEND_GAP_MS - since) / 1000);
+  };
 
   return {
     "diag:report": () => {
@@ -135,16 +164,36 @@ export function diagHandlers(deps: DiagDeps): Pick<Handlers, DiagChannel> {
         db = undefined;
       }
       const { open, recent } = deps.files();
-      kept = buildReport({
-        version: deps.version,
-        ...deps.system(),
-        now: deps.now(),
-        db,
-        open,
-        recentCount: recent,
-        logLines: readLogTail(LOG_LINES),
-      });
-      return { text: kept };
+      kept = cutReport(
+        buildReport({
+          version: deps.version,
+          ...deps.system(),
+          now: deps.now(),
+          db,
+          open,
+          recentCount: recent,
+          logLines: readLogTail(LOG_LINES),
+        }),
+      );
+      return { text: kept, canSend: canSend(deps.relay.url), waitSeconds: waitSeconds() };
+    },
+    "diag:send": async (args) => {
+      const { note } = (args ?? {}) as { note?: unknown };
+      if (typeof note !== "string" || note.length > MAX_NOTE_CHARS) throw new CodedError("BAD_REQUEST");
+      // The text the window showed: it was built here, and never comes back from the window.
+      const report = keptText();
+      if (!canSend(deps.relay.url)) throw new CodedError("REPORT_NOT_SET_UP");
+      if (waitSeconds() > 0) throw new CodedError("REPORT_TOO_SOON");
+      lastSend = deps.now().getTime();
+      try {
+        const id = await postReport(deps.relay, { report, note, version: deps.version });
+        logEvent("report", "sent", { id });
+        return { id };
+      } catch (e) {
+        const status = e instanceof RelayError ? e.status : undefined;
+        logEvent("report", "send_failed", { code: "REPORT_SEND_FAILED", ...(status !== undefined && { status }) });
+        throw new CodedError("REPORT_SEND_FAILED");
+      }
     },
     "diag:copy": () => {
       deps.writeClipboard(keptText());
