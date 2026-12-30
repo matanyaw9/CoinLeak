@@ -4,7 +4,7 @@
 // Every use of library internals lives in this file. Recheck it on upgrade.
 
 import { createRequire } from "node:module";
-import type { BrowserContext, HTTPRequest, Page, PuppeteerLifeCycleEvent } from "puppeteer";
+import type { BrowserContext, Frame, HTTPRequest, Page, PuppeteerLifeCycleEvent } from "puppeteer";
 import type { ScraperOptions, ScraperScrapingResult } from "israeli-bank-scrapers";
 import type * as BaseModule from "israeli-bank-scrapers/lib/scrapers/base-scraper-with-browser.js";
 import type * as DefinitionsModule from "israeli-bank-scrapers/lib/definitions.js";
@@ -12,6 +12,7 @@ import type * as ErrorsModule from "israeli-bank-scrapers/lib/scrapers/errors.js
 import type * as FactoryModule from "israeli-bank-scrapers/lib/scrapers/factory.js";
 import { CodedError, type ErrorCode } from "@shared/errors";
 import { isEnabledProvider, type EnabledProviderId } from "@shared/providers";
+import { isAllowedHost } from "./allowlist";
 import { codeForThrown } from "./errors";
 
 // The library is CommonJS without an exports map; require keeps its default
@@ -27,6 +28,7 @@ const createLibraryScraper = (cjsRequire("israeli-bank-scrapers/lib/scrapers/fac
 
 export const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
 const POLL_MS = 500;
+const MAX_NAV_REPORTS = 10;
 
 /** Copy of the library's SSO_AUTHORIZATION_REQUEST_ENDPOINT (visa-cal.js L31). */
 export const CAL_SSO_URL = "https://connect.cal-online.co.il/col-rest/calconnect/authentication/SSO";
@@ -50,6 +52,10 @@ export interface SelfLoginHooks {
   /** The login page answered with an HTTP error, often a bot check the user can solve (spec 64). The window stays open. */
   onLoginPageError?(httpStatus: number): void;
   onLoggedIn(): void;
+  /** A main-frame navigation during the login wait, masked; at most 10 per sync (spec 70). */
+  onLoginNavigation?(place: LoginPlace): void;
+  /** The wait ended without a login: where the tab was last, masked (spec 70). */
+  onLoginStopped?(place: LoginPlace & { ready: "yes" | "no" | "none" }): void;
   /** Our own failure during login. The library only sees a generic failure. */
   onLoginFailed(code: ErrorCode): void;
   /** The library starts its own cleanup (it closes its tab), after the download. */
@@ -103,10 +109,17 @@ interface ProviderLogin {
   capture?(scraper: LibraryScraper): Capture;
 }
 
-/** Same rules as the library's getKeyByValue(): string is a case-insensitive full match. */
-async function matches(condition: SuccessCondition, url: string, page: Page): Promise<boolean> {
+/** A URL without its query and one trailing slash, and without its hash unless `keepHash`. */
+function comparable(url: string, keepHash: boolean): string {
+  const [beforeHash = "", ...hash] = url.toLowerCase().split("#");
+  const trim = (part: string): string => (part.split("?")[0] ?? "").replace(/\/$/, "");
+  return keepHash && hash.length > 0 ? `${trim(beforeHash)}#${trim(hash.join("#"))}` : trim(beforeHash);
+}
+
+/** The library's getKeyByValue() rules, but a string ignores what comparable() drops (spec 70). */
+async function matches(condition: SuccessCondition, url: string, page: Page, keepHash: boolean): Promise<boolean> {
   if (condition instanceof RegExp) return condition.test(url);
-  if (typeof condition === "string") return url.toLowerCase() === condition.toLowerCase();
+  if (typeof condition === "string") return comparable(url, keepHash) === comparable(condition, keepHash);
   try {
     // The library passes { page, value } although its type only names page.
     return await condition({ page, value: url } as { page: Page });
@@ -128,6 +141,12 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** The tab's URL at one poll, and the ready check's answer (null: no check). */
+export interface LoginPoll {
+  url: string;
+  ready: boolean | null;
+}
+
 /** Polls the tab's URL until it matches the provider's success result (and `ready` holds). */
 export async function waitForLogin(
   page: Page,
@@ -136,18 +155,75 @@ export async function waitForLogin(
   timeoutMs = LOGIN_TIMEOUT_MS,
   pollMs = POLL_MS,
   ready?: (page: Page) => Promise<boolean>,
+  onPoll?: (poll: LoginPoll) => void,
 ): Promise<void> {
   if (conditions.length === 0) throw new CodedError("BANK_CHANGED");
+  // Discount and Yahav name their home page in the hash: there it has to match.
+  const keepHash = conditions.some((c) => typeof c === "string" && c.includes("#"));
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const url = page.url();
-    for (const condition of conditions) {
-      if ((await matches(condition, url, page)) && (await holds(ready, page))) return;
+    // Asked on every page, so a stuck login can say whether the page was ready.
+    const isReady = ready ? await holds(ready, page) : null;
+    onPoll?.({ url, ready: isReady });
+    if (isReady !== false) {
+      for (const condition of conditions) {
+        if (await matches(condition, url, page, keepHash)) return;
+      }
     }
     const left = deadline - Date.now();
     if (left <= 0) throw new CodedError("LOGIN_TIMEOUT");
     await Promise.race([sleep(Math.min(pollMs, left)), stopped]);
   }
+}
+
+/** A place in the sync window that is safe to log. */
+export interface LoginPlace {
+  host: string;
+  path: string;
+}
+
+const MAX_SEGMENTS = 6;
+const MAX_SEGMENT_LENGTH = 40;
+const MAX_PATH_LENGTH = 120;
+
+/** A path segment without account numbers, tokens or encoded text. */
+function maskSegment(segment: string): string {
+  // ";jsessionid=..." and the like carry a session token.
+  const name = segment.split(";")[0] ?? "";
+  if (name.length > MAX_SEGMENT_LENGTH || /[%@]/.test(name)) return "*";
+  return name.replace(/\d+/g, "#").replace(/[^A-Za-z#_.~-]/g, "_");
+}
+
+/** Host and masked path only: never the query, the hash or a host outside the provider's allowlist. */
+export function loginPlace(provider: EnabledProviderId, url: string): LoginPlace {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return { host: "other", path: "/" };
+  }
+  // about:, data: and the like keep their whole content in the "path".
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return { host: "other", path: "/" };
+  const segments = parsed.pathname.split("/").filter((s) => s !== "");
+  const kept = segments.slice(0, MAX_SEGMENTS).map(maskSegment);
+  if (segments.length > MAX_SEGMENTS) kept.push("...");
+  return {
+    host: isAllowedHost(provider, parsed.hostname) ? parsed.hostname : "other",
+    path: `/${kept.join("/")}`.slice(0, MAX_PATH_LENGTH),
+  };
+}
+
+/** Reports the bank tab's own navigations until the returned function is called. */
+function watchNavigations(page: Page, provider: EnabledProviderId, hooks: SelfLoginHooks): () => void {
+  let left = MAX_NAV_REPORTS;
+  const onNavigated = (frame: Frame): void => {
+    if (left <= 0 || frame !== page.mainFrame()) return;
+    left -= 1;
+    hooks.onLoginNavigation?.(loginPlace(provider, frame.url()));
+  };
+  page.on("framenavigated", onNavigated);
+  return () => page.off("framenavigated", onNavigated);
 }
 
 /** The library's own login page and success list, from getLoginOptions(). */
@@ -230,6 +306,24 @@ function captureCalToken(scraper: LibraryScraper): Capture {
   };
 }
 
+/** Any page of the bank's host except its login, password and error flow. */
+const HAPOALIM_AFTER_LOGIN = /^https:\/\/login\.bankhapoalim\.co\.il\/(?!ng-portals\/auth|authenticate|cgi-bin|mcp)/i;
+
+/**
+ * The home page's URL is not stable (a user report: logged in, never seen), so
+ * any page past the login counts once the app data the download waits for first
+ * is there (getRestContext, hapoalim.js). The library's own URLs stay.
+ */
+const HAPOALIM: ProviderLogin = {
+  plan: (scraper) => {
+    const plan = libraryPlan(scraper);
+    return { ...plan, success: [...plan.success, HAPOALIM_AFTER_LOGIN] };
+  },
+  ready: async (page) =>
+    (await page.evaluate("typeof window.bnhpApp?.restContext === 'string' && window.bnhpApp.restContext !== ''")) ===
+    true,
+};
+
 /** The library's login page and success list are enough. */
 const PLAIN: ProviderLogin = {};
 
@@ -237,7 +331,7 @@ const PLAIN: ProviderLogin = {};
 const PROVIDER_LOGIN: Readonly<Record<EnabledProviderId, ProviderLogin>> = {
   discount: PLAIN,
   mercantile: PLAIN,
-  hapoalim: PLAIN,
+  hapoalim: HAPOALIM,
   beinleumi: PLAIN,
   massad: PLAIN,
   otsarHahayal: PLAIN,
@@ -275,21 +369,30 @@ async function openLoginPage(scraper: LibraryScraper, plan: LoginPlan, hooks: Se
 }
 
 async function selfLogin(
+  provider: EnabledProviderId,
   scraper: LibraryScraper,
-  login: ProviderLogin,
   hooks: SelfLoginHooks,
 ): Promise<ScraperScrapingResult> {
+  const login = PROVIDER_LOGIN[provider];
   const page = scraper.page;
   let capture: Capture | undefined;
+  let lastPoll: LoginPoll | undefined;
   try {
     const plan = login.plan ? login.plan(scraper) : libraryPlan(scraper);
     capture = login.capture?.(scraper);
     if (plan.userAgent) await page.setUserAgent(plan.userAgent);
     // The library fixes a 1024x768 viewport; give the user a normal window instead.
     await page.setViewport(null);
-    await openLoginPage(scraper, plan, hooks);
-    hooks.onWaitingForLogin();
-    await waitForLogin(page, plan.success, hooks.stopped, hooks.loginTimeoutMs, hooks.pollMs, login.ready);
+    const stopWatching = watchNavigations(page, provider, hooks);
+    try {
+      await openLoginPage(scraper, plan, hooks);
+      hooks.onWaitingForLogin();
+      await waitForLogin(page, plan.success, hooks.stopped, hooks.loginTimeoutMs, hooks.pollMs, login.ready, (poll) => {
+        lastPoll = poll;
+      });
+    } finally {
+      stopWatching();
+    }
     if (plan.thenOpen && new URL(page.url()).origin !== new URL(plan.thenOpen).origin) {
       // If it fails, the download's own requests fail and say so.
       await page.goto(plan.thenOpen, { waitUntil: "domcontentloaded" }).catch(() => {});
@@ -298,7 +401,13 @@ async function selfLogin(
     hooks.onLoggedIn();
     return { success: true };
   } catch (e) {
-    hooks.onLoginFailed(codeForThrown(e));
+    const code = codeForThrown(e);
+    // From the last poll: a closed window can no longer be asked.
+    if (lastPoll && (code === "LOGIN_TIMEOUT" || code === "LOGIN_CANCELLED")) {
+      const ready = lastPoll.ready === null ? "none" : lastPoll.ready ? "yes" : "no";
+      hooks.onLoginStopped?.({ ...loginPlace(provider, lastPoll.url), ready });
+    }
+    hooks.onLoginFailed(code);
     return { success: false, errorType: ScraperErrorTypes.General };
   } finally {
     capture?.dispose();
@@ -351,12 +460,11 @@ export function createSelfLoginScraper(
   // A scraper without a browser logs in from Node with the password: never ours.
   if (!(created instanceof BaseScraperWithBrowser)) throw new CodedError("BAD_REQUEST");
   const scraper = created as unknown as LibraryScraper;
-  const login = PROVIDER_LOGIN[provider];
   const terminate = scraper.terminate.bind(scraper);
   scraper.terminate = async (success) => {
     hooks.onFinishing?.();
     await terminate(success);
   };
-  scraper.login = () => selfLogin(scraper, login, hooks);
+  scraper.login = () => selfLogin(provider, scraper, hooks);
   return { scrape: () => scraper.scrape(NO_CREDENTIALS) };
 }

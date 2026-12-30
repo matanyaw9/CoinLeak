@@ -30,6 +30,9 @@ const EVENTS = {
     library_failed: "error",
     // The bank's login page answered with an HTTP error; the window stays open for a bot check (spec 64).
     login_page_error: "warn",
+    // Where the sync window went during the login wait, and where it was when the wait gave up (spec 70).
+    nav: "log",
+    login_at: "warn",
     // A host the sync window blocked, after a failed sync: which outside service the bank page wanted.
     blocked_host: "warn",
     scan_failed: "warn",
@@ -83,6 +86,9 @@ const FRAMES = new RegExp(`^(${FRAME}(,${FRAME}){0,4})?$`);
 // A bare host name ("www.google.com"): labels of letters, digits and dashes. Never a path, port or query.
 const HOST = /^(?=.{1,80}$)[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 
+// A masked URL path (spec 70): no digit, query, "%", "=" or "@" can pass.
+const SAFE_PATH = /^\/[A-Za-z#_.~*/-]{0,119}$/;
+
 /** Each field key and what it may hold. A key not listed here is written as `key=?`. */
 const CHECKS: Record<string, (v: unknown) => boolean> = {
   code: (v) => typeof v === "string" && Object.hasOwn(ERROR_MESSAGES, v),
@@ -96,7 +102,10 @@ const CHECKS: Record<string, (v: unknown) => boolean> = {
   failure: isOneOf(WINDOW_FAILURES),
   via: isOneOf(["exception", "rejection"]),
   frames: (v) => typeof v === "string" && FRAMES.test(v),
-  host: (v) => typeof v === "string" && HOST.test(v),
+  // "other" stands for a host that is not the bank's (spec 70).
+  host: (v) => v === "other" || (typeof v === "string" && HOST.test(v)),
+  path: (v) => typeof v === "string" && SAFE_PATH.test(v),
+  ready: isOneOf(["yes", "no", "none"]),
   version: (v) => typeof v === "string" && UPDATE_VERSION.test(v),
   // spec 71: a report's number.
   id: isCount,

@@ -108,6 +108,8 @@ async function download(
       stopped: session.stopped,
       onWaitingForLogin: () => progress("waiting_for_login"),
       onLoginPageError: (status) => logEvent("sync", "login_page_error", { provider, status }),
+      onLoginNavigation: (place) => logEvent("sync", "nav", { provider, ...place }),
+      onLoginStopped: (place) => logEvent("sync", "login_at", { provider, ...place }),
       onLoggedIn: () => {
         loggedInAt = Date.now();
         progress("downloading");
