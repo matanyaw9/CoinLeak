@@ -1,15 +1,18 @@
 # Bank Hapoalim (`hapoalim`)
 
 Status: **experimental**. Self-login is built from the library's own code
-and tested against fake pages; nobody has confirmed it with a real account
-yet. How CoinLeak syncs Bank Hapoalim with israeli-bank-scrapers 6.12.2 and self-login.
+and tested against fake pages; no real sync has worked yet, and the status
+stays experimental until one does (a user report: logged in, but the sync
+never started; spec 70). How CoinLeak syncs Bank Hapoalim with
+israeli-bank-scrapers 6.12.2 and self-login.
 
 ## Classification
 
 `self-login`. `HapoalimScraper` is browser-based (`lib/scrapers/hapoalim.js`
 L180). Its `getLoginOptions()` (L184-192) gives the login page and the
 success URLs (L164-170), and its download runs in the logged-in page
-(`fetchAccountData`, L129-163). Nothing provider-specific is needed.
+(`fetchAccountData`, L129-163). Self-login adds its own way to see that you
+logged in (below).
 
 ## Login
 
@@ -17,14 +20,30 @@ success URLs (L164-170), and its download runs in the logged-in page
   `/ng-portals/auth/he/`).
 - You type your user code, password and any SMS code into that page yourself. CoinLeak never fills or
   reads the form.
-- Logged in means the tab reaches one of the library's success URLs
-  (`possibleResults`), compared as full URLs, case-insensitive:
+- Logged in means all of these:
+  - the tab is on `login.bankhapoalim.co.il`;
+  - the path is not the login flow: it does not start with `/ng-portals/auth`,
+    `/AUTHENTICATE`, `/cgi-bin` or `/MCP` (any case);
+  - `window.bnhpApp.restContext` is a non-empty string. This is what the
+    library's download waits for first (`getRestContext`, L68-76), so it is the
+    real "ready" signal. Only its presence is read.
+- The library's own success URLs (`possibleResults`) still count, with the
+  same `bnhpApp` check:
   - `https://login.bankhapoalim.co.il/portalserver/HomePage`
   - `https://login.bankhapoalim.co.il/ng-portals-bt/rb/he/homepage`
   - `https://login.bankhapoalim.co.il/ng-portals/rb/he/homepage`
+- Why not those URLs alone: they were compared exactly, so a query string, a
+  trailing slash, `/en/` or a new home page path was never seen.
 - If the site shows something else after login (messages, a "change your
   password" page), finish it in the window and go to your account's home
   page. The sync waits up to 5 minutes.
+
+## When a login is not seen
+
+The log (`coinleak.log`) says where the window was. `sync nav` lines (at most
+10) show the pages it went through, and `sync login_at` the last one, with
+`ready=yes|no` for the `bnhpApp` check. Only the host and a masked path are
+written: no query, no hash, digits as `#`, long segments as `*`.
 
 ## Allowlist
 
