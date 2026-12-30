@@ -221,6 +221,37 @@ describe("importBankFile", () => {
   });
 });
 
+describe("review fixes", () => {
+  it("completes a pending row the file has with the same day, amount and text", () => {
+    const db = newDb();
+    ingest(db, [bank([txn({ date: "2026-03-05", amount: -1800, description: "Cafe Demo", status: "pending" })])], { now: NOW });
+    const account = { accountId: accountId(db, "discount", BANK_NUMBER) };
+    const file = csv("Date,Description,Amount\n05/03/2026,Cafe Demo,-18\n");
+    expect(importBankFile(db, inputOf(db, file, account), NOW)).toMatchObject({ added: 0, completed: 1, already: 0 });
+    expect(countRows(db)).toBe(1);
+    expect(stored(db, idOf(db, "Cafe Demo"))).toMatchObject({ status: "completed" });
+  });
+
+  it("a later sync takes over the file's account when the file had only the last digits", () => {
+    const db = newDb();
+    const file = csv("Date,Description,Amount\n05/03/2026,Cafe Demo,-18\n");
+    const target: ImportTarget = { name: "Main", kind: "bank", provider: "discount", number: "0300" };
+    const { accountId: fileAccount } = importBankFile(db, inputOf(db, file, target), NOW);
+    const result = ingest(db, [bank([txn({ date: "2026-03-05", amount: -1800, description: "Cafe Demo" })])], { now: NOW });
+    expect(result.newRows).toBe(0);
+    expect(accountId(db, "discount", BANK_NUMBER)).toBe(fileAccount);
+    expect(listAccounts(db)).toHaveLength(1);
+  });
+
+  it("a file whose number is the end of a synced account's goes into that account", () => {
+    const { db } = synced();
+    const target: ImportTarget = { name: "Main", kind: "bank", provider: "discount", number: "200300" };
+    const result = importBankFile(db, inputOf(db, csv(STATEMENT), target), NOW);
+    expect(result.accountId).toBe(accountId(db, "discount", BANK_NUMBER));
+    expect(result).toMatchObject({ added: 2, already: 2 });
+  });
+});
+
 describe("a sync after an import", () => {
   it("adds nothing twice, and takes over the file's rows with the bank's facts", () => {
     const db = newDb();

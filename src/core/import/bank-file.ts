@@ -16,7 +16,7 @@ import type {
   ScrapedTransaction,
 } from "@shared/types";
 import { transaction, type Db } from "../db";
-import { applyAutomatic, ingestFile, planFile, type FilePlan } from "../ledger/ingest";
+import { applyAutomatic, ingestFile, numberDigits, planFile, type FilePlan } from "../ledger/ingest";
 import { normalizeDescription } from "../ledger/dedup";
 import { check, isId } from "../ledger/validate";
 import { cellText, parseDateCell, parseMoneyCell } from "./cells";
@@ -231,6 +231,27 @@ function checkMapping(mapping: ColumnMapping, width: number): ColumnMapping {
  * The account of the target, made if it is new. A provider and number already
  * here are that account. Only a bank account or a card takes a file.
  */
+/**
+ * The account a typed number means: the exact one, or for a real bank the one
+ * synced account whose number ends with the typed digits ("678901" is
+ * "12-345-678901"), so a file and a sync of one account meet.
+ */
+function sameAccount(db: Db, provider: string, typed: string): { id: number; kind: string } | undefined {
+  const exact = db.prepare("SELECT id, kind FROM accounts WHERE provider = ? AND account_number = ?").get(provider, typed) as
+    | { id: number; kind: string }
+    | undefined;
+  if (exact || provider === "other") return exact;
+  const digits = numberDigits(typed);
+  const fits = (
+    db.prepare("SELECT id, kind, account_number FROM accounts WHERE provider = ?").all(provider) as {
+      id: number;
+      kind: string;
+      account_number: string;
+    }[]
+  ).filter((r) => numberDigits(r.account_number).endsWith(digits));
+  return fits.length === 1 ? fits[0] : undefined;
+}
+
 function accountOf(db: Db, target: ImportTarget, at: string): { id: number; made: boolean } {
   if ("accountId" in target) {
     check(isId(target.accountId));
@@ -243,9 +264,7 @@ function accountOf(db: Db, target: ImportTarget, at: string): { id: number; made
   const [title, digits] = [name.trim(), number.trim()];
   check(title.length > 0 && title.length <= ACCOUNT_NAME_MAX);
   check(digits.replace(/\D/g, "").length >= 4 && digits.length <= ACCOUNT_NUMBER_MAX);
-  const known = db.prepare("SELECT id, kind FROM accounts WHERE provider = ? AND account_number = ?").get(provider, digits) as
-    | { id: number; kind: string }
-    | undefined;
+  const known = sameAccount(db, provider, digits);
   if (known) {
     check(known.kind === kind);
     return { id: known.id, made: false };

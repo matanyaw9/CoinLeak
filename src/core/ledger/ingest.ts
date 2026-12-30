@@ -290,6 +290,7 @@ export interface FilePlan {
  * are the same, whatever brought it: each stored row stands for one row of the
  * file, so two identical purchases on one day stay two. Rows in Trash, or
  * emptied from it, count as here. A dropped row that counts nowhere does not.
+ * A pending row is not "here": the file's completed row settles it below.
  * Saves nothing.
  */
 export function planFile(db: Db, accountId: number, rows: ScrapedTransaction[]): FilePlan {
@@ -303,7 +304,8 @@ export function planFile(db: Db, accountId: number, rows: ScrapedTransaction[]):
   const stored = db
     .prepare(
       `SELECT id, date, amount, description FROM transactions
-       WHERE account_id = ? AND (gone_at IS NULL OR gone_counted = 1) ORDER BY status <> 'completed', id`,
+       WHERE account_id = ? AND (gone_at IS NULL OR gone_counted = 1)
+         AND (status = 'completed' OR gone_at IS NOT NULL) ORDER BY id`,
     )
     .all(accountId) as { id: number; date: IsoDate; amount: number; description: string }[];
   const here = new Map<string, number[]>();
@@ -383,6 +385,7 @@ function earliestDate(rows: Incoming[]): IsoDate | null {
  *  sync time; name and card mode belong to the user. */
 function upsertAccount(db: Db, provider: ProviderId, a: ScrapedAccount, now: string): number {
   const kind = PROVIDER_KIND[provider];
+  adoptFileAccount(db, provider, a.accountNumber);
   const row = db
     .prepare(
       `INSERT INTO accounts (provider, kind, account_number, card_mode, balance, last_synced_at, created_at)
@@ -394,6 +397,34 @@ function upsertAccount(db: Db, provider: ProviderId, a: ScrapedAccount, now: str
     )
     .get(provider, kind, a.accountNumber, kind === "card" ? "credit" : null, a.balance, now, now) as { id: number };
   return row.id;
+}
+
+/** Only the digits of an account number: files and syncs write it differently. */
+export function numberDigits(number: string): string {
+  return number.replace(/\D/g, "");
+}
+
+/**
+ * Spec 72: an account made by importing a file, never synced, whose number is
+ * the end of the one this sync brings (a file may give only the last digits,
+ * the library writes "bank-branch-account") becomes the synced account, so the
+ * same purchases do not land in two accounts. Only when exactly one fits.
+ */
+function adoptFileAccount(db: Db, provider: ProviderId, accountNumber: string): void {
+  if (db.prepare("SELECT 1 FROM accounts WHERE provider = ? AND account_number = ?").get(provider, accountNumber)) return;
+  const synced = numberDigits(accountNumber);
+  const fits = (
+    db.prepare("SELECT id, account_number FROM accounts WHERE provider = ? AND last_synced_at IS NULL").all(provider) as {
+      id: number;
+      account_number: string;
+    }[]
+  ).filter((r) => {
+    const digits = numberDigits(r.account_number);
+    return digits.length >= 4 && synced.endsWith(digits);
+  });
+  const [only] = fits;
+  if (fits.length !== 1 || !only) return;
+  db.prepare("UPDATE accounts SET account_number = ? WHERE id = ?").run(accountNumber, only.id);
 }
 
 /** Keeps the balance the bank sent with this sync (spec 24). An account
